@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Current Milestone
 
-2: Value-Refined Cluster Confidence
+3: Order-Independent Type Merging
 
 ## Progress
 
-All tasks complete. Added confidence_is_set flag to TypeCluster, set it in refine_by_values() after splitting, and added skip guard in variant_detector.cpp confidence loop. New test ValueRefinedSubClustersHaveHighConfidence uses 3-group scenario (2 similar groups + 1 dissimilar) to trigger value refinement path without discriminator detection. 349 tests pass. Code review: 0 critical/important issues. Deviation from plan: test redesigned to use 3-group scenario instead of 2-group (plan's original test data triggered discriminator detection, not value refinement).
+(starting fresh)
 
 ## Completed Milestones
+
+QP-2: Value-Refined Cluster Confidence — Added confidence_is_set flag to TypeCluster, set it in refine_by_values() after splitting, added skip guard in variant_detector.cpp confidence loop. New test ValueRefinedSubClustersHaveHighConfidence uses 3-group scenario (2 similar groups + 1 dissimilar) to trigger value refinement path without discriminator detection. 349 tests pass. Code review: 0 critical, 0 important. Minor notes: confidence_is_set not propagated through Refiner merge to RegisteredType (not needed now since numeric result is correct), plan checklist items not checked off (cosmetic). Deviation from plan: test redesigned to use 3-group scenario instead of 2-group (plan's original test data triggered discriminator detection, not value refinement). Branch: `milestone-1-array-element-type-refs` (continued).
 
 QP-1: Array Element Type References — Added array_element_type_refs to RegisteredType, Refiner detection of array-of-objects patterns, StatisticsComputer resolution of element_type "object" to type index (including polymorphic case), JSON Schema $ref/$anyOf emission for array items, 4 E2E golden file updates, integration test, frequency distribution fix for polymorphic arrays. Review: 0 critical issues. Fixed: fallback to {"type":"object"} on failed type_names lookup in JSON Schema serializer, added documentation comments for equal-split frequency approximation. Minor notes: unused variable `used_names` and unused `type_name` method in json_schema_serializer (pre-existing). 348 tests, all passing. Branch: `milestone-1-array-element-type-refs`.
 
@@ -72,7 +74,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
 - E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
 - E2E test boilerplate is repetitive — parameterized tests (TEST_P) would reduce duplication. Acceptable for now with 11 tests.
-- Value-refined sub-clusters from the same Jaccard cluster may receive lower confidence scores than ideal, since the inter-cluster distance is computed on the refined set. Consider setting confidence to 1.0 for value-refined (discriminator-based) sub-clusters.
+- Value-refined sub-clusters now get confidence=1.0 via the `confidence_is_set` flag (fixed in QP-2). The flag is not propagated to RegisteredType since the numeric value is preserved correctly through the Refiner merge.
 - No CLI flag for --max-depth; the default of 64 is sufficient for all realistic use cases. Add if user demand arises.
 - Polymorphic array element type frequencies use an equal-split approximation (total object count / number of registered types). Actual per-type counts would require re-examining each array element against its discriminator, which is deferred.
 - JSON Schema serializer has pre-existing unused code: `used_names` variable (line 329) and `type_name` method (reimplemented inline in `serialize`). Clean up in a future milestone.
