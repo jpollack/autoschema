@@ -2,17 +2,19 @@
 
 ## Phase
 
-REVIEW
+COMPLETE
 
 ## Current Milestone
 
-9: Edge Cases, Robustness & Polish
+All milestones complete.
 
 ## Progress
 
-All 16 tasks implemented. Recursion depth limit (default 64) in Collector, VariantDetector, and Refiner. Always-empty arrays produce element_type "unknown". Always-null fields produce type "null". Empty objects handled as valid type with zero fields. Clustering confidence indicator (1.0 for discriminator, Jaccard distance-based for field-set clustering) propagated through TypeCluster → RegisteredType → serialized output (omitted when 1.0). 8 new E2E tests (empty input, empty objects, always-empty arrays, always-null field, single-record stats, deep recursive, messy JSONC, 100K performance). 300 tests total, all passing (up from 259). Code review batch 1: 0 critical, 1 important (depth guard >= vs > — justified deviation). Code review batch 2: 0 critical, 1 important (float comparison for confidence — low risk given current code paths). Batch 3 pending.
+(n/a)
 
 ## Completed Milestones
+
+9: Edge Cases, Robustness & Polish — Recursion depth limit (default 64, configurable) in Collector, VariantDetector, and Refiner. Always-empty arrays produce element_type "unknown". Always-null fields produce type "null". Empty objects handled as valid type with zero fields. Clustering confidence indicator (1.0 for discriminator, Jaccard distance-based for field-set clustering) propagated through TypeCluster → RegisteredType → serialized output (omitted when 1.0). 7 new E2E tests (empty objects, always-empty arrays, always-null field, single-record stats, deep recursive, messy JSONC, 100K performance). 300 tests total, all passing (up from 259). Final review: 0 critical issues. Fixed: Refiner depth limit changed from hardcoded 64 to configurable member for consistency. Noted: value-refined sub-clusters may get lower confidence than ideal (design tradeoff), no CLI flag for --max-depth (default 64 is sufficient). Branch: `milestone-3-recursive-data-collection` (continued).
 
 8: CLI, Configuration & End-to-End Testing — AnalysisConfig struct, configurable CardinalityClassifier threshold, StatisticsComputer cardinality/sample_count threading, CLI11 rewrite of main.cpp (--version, --help, --jaccard-threshold, --cardinality-threshold, --sample-count, --compact, stdin/file), 10 CLI smoke tests, E2E golden-file test infrastructure with 15 E2E tests (11 golden-file + 4 CLI), 10K-record large input stress test. 259 tests total, all passing. Code review: no critical issues. Minor notes: E2E test helper suppresses stderr (reduces debuggability on failure), large input test cleans up temp file before assertions, VersionFlag test doesn't check exit code, stdin path lacks E2E coverage. Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -52,15 +54,17 @@ All 16 tasks implemented. Recursion depth limit (default 64) in Collector, Varia
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
 - ObjectObservation stores full JSON values (duplicating memory from input records). This is by design for Pass 2 clustering. Consider optimizing to store indices into the original records vector if memory becomes a concern.
-- Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1.
+- Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1. All three components use configurable members.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
 - Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
-- Context-based type splitting (design doc Section 4) is deferred to a future milestone. The design doc notes it is "the less common case."
-- Array-of-objects field references are not yet captured in `field_type_refs` — only direct object-valued fields are mapped. This gap should be addressed in the output serialization milestone.
+- Context-based type splitting (design doc Section 4) is deferred. The design doc notes it is "the less common case."
+- Array-of-objects field references are not yet captured in `field_type_refs` — only direct object-valued fields are mapped.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
 - `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
 - `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
 - E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
 - E2E test boilerplate is repetitive — parameterized tests (TEST_P) would reduce duplication. Acceptable for now with 11 tests.
+- Value-refined sub-clusters from the same Jaccard cluster may receive lower confidence scores than ideal, since the inter-cluster distance is computed on the refined set. Consider setting confidence to 1.0 for value-refined (discriminator-based) sub-clusters.
+- No CLI flag for --max-depth; the default of 64 is sufficient for all realistic use cases. Add if user demand arises.
