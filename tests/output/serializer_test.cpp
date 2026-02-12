@@ -539,6 +539,47 @@ TEST(SerializerTest, ConfidenceSerializedWhenBelowOne) {
     EXPECT_DOUBLE_EQ(output["types"][0]["confidence"].get<double>(), 0.75);
 }
 
+TEST(SerializerTest, ArrayFieldWithObjectElementTypeRef) {
+    TypeRegistry registry;
+
+    // Type 0: parent with "items" array pointing to type 1
+    RegisteredType parent;
+    parent.contexts.push_back(ContextPath());
+    parent.count = 2;
+    parent.field_union = {"items"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 2;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "array";
+    fd.has_array_stats = true;
+    fd.length_min = 1;
+    fd.length_max = 3;
+    fd.length_mean = 2.0;
+    fd.has_uniform_element_type = true;
+    fd.uniform_element_type.is_primitive = false;
+    fd.uniform_element_type.type_index = 1;
+    parent.field_descriptors["items"] = fd;
+    registry.add_type(std::move(parent));
+
+    // Type 1: item
+    RegisteredType child;
+    child.contexts.push_back(ContextPath().child_field("items").child_element());
+    child.count = 5;
+    child.field_union = {"sku"};
+    registry.add_type(std::move(child));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 2, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["items"];
+    // element_type should be integer type ref, not "object" string
+    EXPECT_EQ(field["element_type"], 1);
+    EXPECT_FALSE(field.contains("element_types"));
+}
+
 TEST(SerializerTest, ConfidenceOmittedWhenOne) {
     TypeRegistry registry;
     RegisteredType rt;
