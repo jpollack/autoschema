@@ -83,6 +83,15 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
             }
         }
 
+        // Use minimum confidence from merged clusters (most uncertain)
+        double min_confidence = 1.0;
+        for (size_t idx : group) {
+            if (all_clusters[idx].cluster.confidence < min_confidence) {
+                min_confidence = all_clusters[idx].cluster.confidence;
+            }
+        }
+        rt.confidence = min_confidence;
+
         registry_.add_type(std::move(rt));
     }
 

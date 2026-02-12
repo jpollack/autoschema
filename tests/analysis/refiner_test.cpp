@@ -337,6 +337,37 @@ TEST(RefinerTest, TypeIndicesAreSequential) {
     }
 }
 
+TEST(RefinerTest, ConfidencePropagatedFromClustersToTypes) {
+    // Create NodeVariants with clusters that have known confidence values
+    TypeCluster tc1;
+    tc1.objects = {
+        make_obs({"a", "b"}, {{"a", 1}, {"b", 2}}),
+    };
+    tc1.field_union = {"a", "b"};
+    tc1.confidence = 0.85;
+
+    TypeCluster tc2;
+    tc2.objects = {
+        make_obs({"x", "y"}, {{"x", 1}, {"y", 2}}),
+    };
+    tc2.field_union = {"x", "y"};
+    tc2.confidence = 0.7;
+
+    NodeVariants nv;
+    nv.context = ContextPath{};
+    nv.clusters = {tc1, tc2};
+
+    CollectionNode root(ContextPath{});
+
+    Refiner refiner;
+    int rc = refiner.refine({nv}, root);
+    ASSERT_EQ(rc, 0);
+
+    ASSERT_EQ(refiner.registry().size(), 2u);
+    EXPECT_DOUBLE_EQ(refiner.registry().at(0).confidence, 0.85);
+    EXPECT_DOUBLE_EQ(refiner.registry().at(1).confidence, 0.7);
+}
+
 TEST(RefinerTest, LowJaccardTypesRemainSeparate) {
     // Two clusters at different contexts: one has {a, b, c}, other has {a, b, d}
     // Jaccard = 2/4 = 0.5 < 0.9 => NOT merged (different types)
