@@ -2,17 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-7: Output Serialization
+8: CLI, Configuration & End-to-End Testing
 
 ## Progress
 
-Tasks 1-9 complete. Serializer class with serialize(), serialize_field(), serialize_type_ref(). 22 new tests (17 unit + 5 integration), 257 total, all passing. Full 4-pass pipeline wired in main.cpp producing JSON output to stdout. Smoke tests updated for JSON output. Code review fix: added missing count, min_length, max_length fields to serialization (design doc mandates these but plan omitted them). Minor review notes: no default case in InputFormat switch (compiler warns on missing cases anyway), mixed-types test doesn't verify second entry's frequency.
+(starting fresh)
 
 ## Completed Milestones
+
+7: Output Serialization — Serializer class with serialize(), serialize_field(), serialize_type_ref(). 22 new tests (17 unit + 5 integration), 257 total, all passing. Full 4-pass pipeline wired in main.cpp producing JSON output to stdout. Smoke tests updated for JSON output. Review fixes: added missing count, min_length, max_length fields to serialization (design doc mandates these but plan omitted them); integer min/max now serialize as int64_t when is_integer is true (matching design doc example format); added return-code assertions to integration test run_pipeline helper. Minor review notes: mixed-types test doesn't verify second entry's frequency, some string stats unit tests don't assert min_length/max_length explicitly (covered by integration tests), nlohmann/json alphabetical key ordering differs from design doc example (cosmetic). Branch: `milestone-3-recursive-data-collection` (continued).
 
 6: Pass 4: Statistics & Format Detection — FieldDescriptor data structure, StringFormatDetector (10 formats with regex, priority ordering, early elimination), CardinalityClassifier (empty/constant/categorical/unique/freeform), StatisticsComputer (Pass 4 driver: presence rate, type frequencies, string/number/boolean/array stats, format detection, cardinality, JSON-in-string detection, integer refinement). 59 new tests (234 total), all passing. Integration tests exercise full 4-pass pipeline with design doc example data. Code review fixes: added `registry_mut()` to Refiner (eliminated const_cast), stored cardinality in FieldDescriptor, guarded is_integer with `std::isfinite()`. Minor items noted: IPv6 regex only matches full-form addresses, `<regex>` perf on large datasets, multiple passes over objects in compute_field_stats. Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -57,3 +59,4 @@ Tasks 1-9 complete. Serializer class with serialize(), serialize_field(), serial
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
 - `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
 - `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
+- nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).

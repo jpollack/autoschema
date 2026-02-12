@@ -144,8 +144,13 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
 
     // Number stats
     if (fd.has_number_stats) {
-        field["min"] = fd.num_min;
-        field["max"] = fd.num_max;
+        if (fd.is_integer) {
+            field["min"] = static_cast<int64_t>(fd.num_min);
+            field["max"] = static_cast<int64_t>(fd.num_max);
+        } else {
+            field["min"] = fd.num_min;
+            field["max"] = fd.num_max;
+        }
         field["mean"] = fd.num_mean;
         field["is_integer"] = fd.is_integer;
         field["unique_values"] = fd.num_unique_values;

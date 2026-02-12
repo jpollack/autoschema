@@ -8,6 +8,7 @@
 #include "parser/json_parser.h"
 #include "parser/input_reader.h"
 #include <nlohmann/json.hpp>
+#include <cassert>
 #include <string>
 
 using namespace autoschema;
@@ -17,7 +18,8 @@ using json = nlohmann::json;
 static json run_pipeline(const std::vector<json>& records, InputFormat format) {
     // Pass 1: Collect
     Collector collector;
-    collector.collect(records);
+    int rc = collector.collect(records);
+    assert(rc == 0 && "collector.collect() failed");
 
     // Pass 2: Variant detection
     VariantDetector vd;
@@ -25,12 +27,14 @@ static json run_pipeline(const std::vector<json>& records, InputFormat format) {
 
     // Pass 3: Refinement
     Refiner refiner;
-    refiner.refine(node_variants, collector.root());
+    rc = refiner.refine(node_variants, collector.root());
+    assert(rc == 0 && "refiner.refine() failed");
 
     // Pass 4: Statistics
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    sc.compute(reg);
+    rc = sc.compute(reg);
+    assert(rc == 0 && "sc.compute() failed");
 
     // Serialize
     Serializer serializer;
