@@ -63,3 +63,100 @@ TEST(RefinerTest, SingleTypeAtRoot) {
     EXPECT_EQ(refiner.registry().at(0).contexts[0].str(), "root");
     EXPECT_EQ(refiner.registry().at(0).field_union.size(), 2u);
 }
+
+TEST(RefinerTest, SameTypeAtTwoPaths_Merged) {
+    // "address" at root.shipping_address and root.billing_address with identical fields
+    NodeVariants nv1;
+    nv1.context = ContextPath{}.child_field("shipping_address");
+    nv1.clusters.push_back(make_cluster({
+        make_obs({"street", "city", "state", "zip"}),
+        make_obs({"street", "city", "state", "zip"})
+    }));
+
+    NodeVariants nv2;
+    nv2.context = ContextPath{}.child_field("billing_address");
+    nv2.clusters.push_back(make_cluster({
+        make_obs({"street", "city", "state", "zip"}),
+        make_obs({"street", "city", "state", "zip"}),
+        make_obs({"street", "city", "state", "zip"})
+    }));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv1, nv2}, root);
+    EXPECT_EQ(result, 0);
+    // Should be merged into ONE type with two contexts
+    ASSERT_EQ(refiner.registry().size(), 1u);
+    EXPECT_EQ(refiner.registry().at(0).count, 5u);
+    EXPECT_EQ(refiner.registry().at(0).contexts.size(), 2u);
+}
+
+TEST(RefinerTest, DifferentTypesAtDifferentPaths_NotMerged) {
+    // "user" at root, "product" at root.items[] — different fields
+    NodeVariants nv1;
+    nv1.context = ContextPath{};
+    nv1.clusters.push_back(make_cluster({
+        make_obs({"name", "email", "age"})
+    }));
+
+    NodeVariants nv2;
+    nv2.context = ContextPath{}.child_field("items").child_element();
+    nv2.clusters.push_back(make_cluster({
+        make_obs({"sku", "price", "quantity"})
+    }));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv1, nv2}, root);
+    EXPECT_EQ(result, 0);
+    // Should remain as TWO separate types
+    ASSERT_EQ(refiner.registry().size(), 2u);
+    EXPECT_EQ(refiner.registry().at(0).contexts.size(), 1u);
+    EXPECT_EQ(refiner.registry().at(1).contexts.size(), 1u);
+}
+
+TEST(RefinerTest, TwoTypesAtSamePath_RemainSeparate) {
+    // Two clusters at root (from discriminator split) — stay separate
+    NodeVariants nv;
+    nv.context = ContextPath{};
+    nv.clusters.push_back(make_cluster(
+        {make_obs({"type", "name", "email"}),
+         make_obs({"type", "name", "email"})},
+        Discriminator{"type", "user"}));
+    nv.clusters.push_back(make_cluster(
+        {make_obs({"type", "name", "tax_id"}),
+         make_obs({"type", "name", "tax_id"})},
+        Discriminator{"type", "org"}));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv}, root);
+    EXPECT_EQ(result, 0);
+    // Same context, different clusters — remain separate
+    ASSERT_EQ(refiner.registry().size(), 2u);
+    EXPECT_TRUE(refiner.registry().at(0).discriminator.has_value());
+    EXPECT_TRUE(refiner.registry().at(1).discriminator.has_value());
+}
+
+TEST(RefinerTest, MergePreservesDiscriminator) {
+    // Same type at two paths, one has discriminator — merged type keeps discriminator
+    NodeVariants nv1;
+    nv1.context = ContextPath{};
+    nv1.clusters.push_back(make_cluster(
+        {make_obs({"type", "name", "email"})},
+        Discriminator{"type", "user"}));
+
+    NodeVariants nv2;
+    nv2.context = ContextPath{}.child_field("related").child_element();
+    nv2.clusters.push_back(make_cluster(
+        {make_obs({"type", "name", "email"})}));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv1, nv2}, root);
+    EXPECT_EQ(result, 0);
+    ASSERT_EQ(refiner.registry().size(), 1u);
+    EXPECT_TRUE(refiner.registry().at(0).discriminator.has_value());
+    EXPECT_EQ(refiner.registry().at(0).discriminator->field, "type");
+    EXPECT_EQ(refiner.registry().at(0).discriminator->value, "user");
+}
