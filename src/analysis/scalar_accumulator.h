@@ -34,8 +34,7 @@ public:
     double numeric_min() const { return num_min_; }
     double numeric_max() const { return num_max_; }
     double numeric_sum() const { return num_sum_; }
-    size_t numeric_count() const { return number_count_; }
-    bool all_integers() const { return all_integers_; }
+    bool all_integers() const { return number_count_ > 0 && all_integers_; }
 
     // Boolean stats (valid only when boolean_count > 0)
     size_t true_count() const { return true_count_; }

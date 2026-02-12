@@ -2,23 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-3: Pass 1: Recursive Data Collection
+4: Pass 2: Variant Detection
 
 ## Progress
 
-All 13 tasks complete. 88 tests (46 previous + 42 new), all passing.
-
-Deviations from plan:
-- Added `field_children_mut()` accessor to CollectionNode to fix const-correctness issue when marking absent fields in Collector::walk.
-- Fixed Collector to skip `get_element_child()` for empty arrays (plan didn't guard against empty array creating phantom child).
-- Added `<cassert>` and debug asserts to `element_child()` / `element_child_mut()` per code review.
-- Removed unused `<vector>` include from context_path.h per code review.
+(starting fresh)
 
 ## Completed Milestones
+
+3: Pass 1: Recursive Data Collection — ContextPath, ScalarAccumulator, CollectionNode, and Collector for recursive JSON data walking. 42 new tests (88 total), all passing. Review fixes: made `all_integers()` self-guarding (returns false when no numbers observed), removed redundant `numeric_count()` accessor. Branch: `milestone-3-recursive-data-collection`.
 
 2: JSON Parsing & Input Detection — File reading, format detection (NDJSON/JSON array/single object), strict-then-lenient parsing (comment stripping, trailing comma removal), BOM handling. 46 tests (43 unit + 3 smoke), all passing. Branch: `milestone-2-json-parsing`.
 
@@ -45,3 +41,5 @@ Deviations from plan:
 - `strip_comments` and `remove_trailing_commas` are exposed in the public header for testability. Consider moving to a `detail` namespace if the API surface becomes a concern.
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
+- ObjectObservation stores full JSON values (duplicating memory from input records). This is by design for Pass 2 clustering. Consider optimizing to store indices into the original records vector if memory becomes a concern.
+- No recursion depth limit in Collector::walk() — pathological deeply-nested JSON could cause stack overflow. Consider adding a depth guard in a robustness milestone.
