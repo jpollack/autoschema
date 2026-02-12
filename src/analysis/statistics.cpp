@@ -257,7 +257,12 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             }
         }
 
-        if (elem_type_counts.size() == 1) {
+        if (elem_type_counts.empty()) {
+            // Always-empty arrays: no elements observed, element type is unknown
+            fd.has_uniform_element_type = true;
+            fd.uniform_element_type.is_primitive = true;
+            fd.uniform_element_type.primitive_name = "unknown";
+        } else if (elem_type_counts.size() == 1) {
             fd.has_uniform_element_type = true;
             fd.uniform_element_type.is_primitive = true;
             fd.uniform_element_type.primitive_name = elem_type_counts.begin()->first;

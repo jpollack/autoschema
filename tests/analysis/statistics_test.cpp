@@ -523,6 +523,34 @@ TEST(StatisticsComputerTest, MultipleTypes) {
     EXPECT_TRUE(reg.at(1).field_descriptors.at("score").has_number_stats);
 }
 
+TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
+    // Create a type with one field "tags" that is always an empty array
+    autoschema::RegisteredType rt;
+    rt.index = 0;
+    rt.count = 2;
+    rt.field_union = {"tags"};
+    rt.objects = {
+        make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
+        make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
+    };
+
+    autoschema::TypeRegistry reg;
+    reg.add_type(std::move(rt));
+
+    autoschema::StatisticsComputer sc;
+    int rc = sc.compute(reg);
+    ASSERT_EQ(rc, 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("tags");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_EQ(fd.length_min, 0u);
+    EXPECT_EQ(fd.length_max, 0u);
+    // Element type should be "unknown" for always-empty arrays
+    EXPECT_TRUE(fd.has_uniform_element_type);
+    EXPECT_TRUE(fd.uniform_element_type.is_primitive);
+    EXPECT_EQ(fd.uniform_element_type.primitive_name, "unknown");
+}
+
 TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     // Build a type with a string field that has 6 unique values out of 200 observations
     RegisteredType type;
