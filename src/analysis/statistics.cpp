@@ -271,7 +271,9 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                     fd.uniform_element_type.is_primitive = false;
                     fd.uniform_element_type.type_index = ref_it->second[0];
                 } else if (ref_it != type.array_element_type_refs.end() && ref_it->second.size() > 1) {
-                    // Polymorphic: multiple registered types in this array
+                    // Polymorphic: multiple registered types in this array.
+                    // Frequency is an equal-split approximation — we know the total
+                    // "object" count but not per-type counts without re-examining elements.
                     fd.has_uniform_element_type = false;
                     for (size_t tidx : ref_it->second) {
                         TypeFrequency tf;
@@ -294,6 +296,8 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                 if (tname == "object") {
                     auto ref_it = type.array_element_type_refs.find(field_name);
                     if (ref_it != type.array_element_type_refs.end()) {
+                        // Equal-split approximation: total object count divided evenly
+                        // among registered types (actual per-type counts not available).
                         double per_type_count = static_cast<double>(tcount) / static_cast<double>(ref_it->second.size());
                         for (size_t tidx : ref_it->second) {
                             TypeFrequency tf;

@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Current Milestone
 
-1: Array Element Type References
+2: Value-Refined Cluster Confidence
 
 ## Progress
 
-All 10 tasks complete. 348 tests passing (up from 300). Added array_element_type_refs to RegisteredType, Refiner detection, StatisticsComputer resolution, native serializer pass-through, JSON Schema $ref emission, 4 E2E golden file updates, integration test, and frequency distribution fix for polymorphic arrays. Code review: 0 critical issues, 2 important issues fixed (frequency sum > 1.0 bug, missing test coverage), 3 minor issues noted (dead variable, silent lookup failures, unused method).
+(starting fresh)
 
 ## Completed Milestones
+
+QP-1: Array Element Type References — Added array_element_type_refs to RegisteredType, Refiner detection of array-of-objects patterns, StatisticsComputer resolution of element_type "object" to type index (including polymorphic case), JSON Schema $ref/$anyOf emission for array items, 4 E2E golden file updates, integration test, frequency distribution fix for polymorphic arrays. Review: 0 critical issues. Fixed: fallback to {"type":"object"} on failed type_names lookup in JSON Schema serializer, added documentation comments for equal-split frequency approximation. Minor notes: unused variable `used_names` and unused `type_name` method in json_schema_serializer (pre-existing). 348 tests, all passing. Branch: `milestone-1-array-element-type-refs`.
 
 9: Edge Cases, Robustness & Polish — Recursion depth limit (default 64, configurable) in Collector, VariantDetector, and Refiner. Always-empty arrays produce element_type "unknown". Always-null fields produce type "null". Empty objects handled as valid type with zero fields. Clustering confidence indicator (1.0 for discriminator, Jaccard distance-based for field-set clustering) propagated through TypeCluster → RegisteredType → serialized output (omitted when 1.0). 7 new E2E tests (empty objects, always-empty arrays, always-null field, single-record stats, deep recursive, messy JSONC, 100K performance). 300 tests total, all passing (up from 259). Final review: 0 critical issues. Fixed: Refiner depth limit changed from hardcoded 64 to configurable member for consistency. Noted: value-refined sub-clusters may get lower confidence than ideal (design tradeoff), no CLI flag for --max-depth (default 64 is sufficient). Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -72,3 +74,5 @@ All 10 tasks complete. 348 tests passing (up from 300). Added array_element_type
 - E2E test boilerplate is repetitive — parameterized tests (TEST_P) would reduce duplication. Acceptable for now with 11 tests.
 - Value-refined sub-clusters from the same Jaccard cluster may receive lower confidence scores than ideal, since the inter-cluster distance is computed on the refined set. Consider setting confidence to 1.0 for value-refined (discriminator-based) sub-clusters.
 - No CLI flag for --max-depth; the default of 64 is sufficient for all realistic use cases. Add if user demand arises.
+- Polymorphic array element type frequencies use an equal-split approximation (total object count / number of registered types). Actual per-type counts would require re-examining each array element against its discriminator, which is deferred.
+- JSON Schema serializer has pre-existing unused code: `used_names` variable (line 329) and `type_name` method (reimplemented inline in `serialize`). Clean up in a future milestone.

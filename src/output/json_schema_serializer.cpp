@@ -134,6 +134,8 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
                     auto it = type_names.find(fd.uniform_element_type.type_index);
                     if (it != type_names.end()) {
                         schema["items"] = {{"$ref", "#/$defs/" + it->second}};
+                    } else {
+                        schema["items"] = {{"type", "object"}};
                     }
                 } else if (fd.uniform_element_type.primitive_name != "unknown") {
                     json items;
@@ -148,6 +150,8 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
                         auto it = type_names.find(tf.type_ref.type_index);
                         if (it != type_names.end()) {
                             item["$ref"] = "#/$defs/" + it->second;
+                        } else {
+                            item["type"] = "object";
                         }
                     } else {
                         item["type"] = tf.type_ref.primitive_name;
