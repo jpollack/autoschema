@@ -1,5 +1,7 @@
 #include <cstdio>
 #include <string>
+#include <CLI/CLI.hpp>
+#include "config.h"
 #include "parser/input_reader.h"
 #include "parser/json_parser.h"
 #include "analysis/collector.h"
@@ -9,21 +11,41 @@
 #include "output/serializer.h"
 
 int main(int argc, char* argv[]) {
-    if (argc < 2) {
-        std::fprintf(stderr, "autoschema version 0.1.0\n");
-        std::fprintf(stderr, "Usage: autoschema <file>\n");
-        return 0;
-    }
+    CLI::App app{"autoschema — analyze JSON/NDJSON data structure"};
+    app.set_version_flag("--version", "autoschema version 0.1.0");
 
-    std::string path = argv[1];
+    std::string file_path;
+    app.add_option("file", file_path, "Input JSON/NDJSON file (reads stdin if omitted)");
+
+    autoschema::AnalysisConfig config;
+    app.add_option("--jaccard-threshold", config.jaccard_threshold,
+                   "Jaccard similarity threshold for clustering (0.0-1.0)")
+        ->default_val(0.8)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--cardinality-threshold", config.cardinality_threshold,
+                   "Max unique values for categorical classification")
+        ->default_val(50);
+    app.add_option("--sample-count", config.sample_count,
+                   "Max sample values to include in output")
+        ->default_val(10);
+    app.add_flag("--compact", config.compact, "Compact JSON output (no indentation)");
+
+    CLI11_PARSE(app, argc, argv);
+
+    // Read input
     std::string content, error;
-
-    int rc = autoschema::read_file(path, content, error);
+    int rc;
+    if (file_path.empty()) {
+        rc = autoschema::read_stdin(content, error);
+    } else {
+        rc = autoschema::read_file(file_path, content, error);
+    }
     if (rc != 0) {
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         return 1;
     }
 
+    // Parse
     autoschema::ParseResult result;
     rc = autoschema::parse_json(content, result, error);
     if (rc != 0) {
@@ -31,7 +53,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // Print warnings to stderr
     for (const auto& w : result.warnings) {
         std::fprintf(stderr, "Warning: %s\n", w.c_str());
     }
@@ -45,7 +66,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Pass 2: Variant detection
-    autoschema::VariantDetector vd;
+    autoschema::VariantDetector vd(config.jaccard_threshold);
     auto node_variants = vd.detect_all(collector.root());
 
     // Pass 3: Refinement
@@ -59,6 +80,8 @@ int main(int argc, char* argv[]) {
     // Pass 4: Statistics
     autoschema::TypeRegistry& reg = refiner.registry_mut();
     autoschema::StatisticsComputer sc;
+    sc.set_sample_count(config.sample_count);
+    sc.set_cardinality_threshold(config.cardinality_threshold);
     rc = sc.compute(reg);
     if (rc != 0) {
         std::fprintf(stderr, "Error: statistics computation failed\n");
@@ -70,7 +93,8 @@ int main(int argc, char* argv[]) {
     nlohmann::json output = serializer.serialize(
         reg, result.records.size(), result.format);
 
-    std::printf("%s\n", output.dump(2).c_str());
+    int indent = config.compact ? -1 : 2;
+    std::printf("%s\n", output.dump(indent).c_str());
 
     return 0;
 }

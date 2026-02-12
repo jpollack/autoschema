@@ -41,9 +41,9 @@ target_compile_definitions(autoschema_tests PRIVATE
 include(GoogleTest)
 gtest_discover_tests(autoschema_tests)
 
-# Smoke test: run the binary and verify it prints the version string
-add_test(NAME smoke_test COMMAND $<TARGET_FILE:autoschema>)
-set_tests_properties(smoke_test PROPERTIES
+# Smoke test: --version flag shows version string
+add_test(NAME smoke_version COMMAND $<TARGET_FILE:autoschema> --version)
+set_tests_properties(smoke_version PROPERTIES
     PASS_REGULAR_EXPRESSION "autoschema version"
 )
 
