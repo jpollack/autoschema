@@ -24,6 +24,7 @@ add_executable(autoschema_tests
     analysis/cardinality_classifier_test.cpp
     analysis/statistics_test.cpp
     analysis/statistics_integration_test.cpp
+    output/serializer_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE

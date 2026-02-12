@@ -53,6 +53,7 @@ add_library(autoschema_lib STATIC
     src/analysis/string_format_detector.cpp
     src/analysis/cardinality_classifier.cpp
     src/analysis/statistics.cpp
+    src/output/serializer.cpp
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)

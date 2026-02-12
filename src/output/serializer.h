@@ -1,0 +1,23 @@
+// src/output/serializer.h
+#pragma once
+
+#include "analysis/type_registry.h"
+#include "parser/parse_result.h"
+#include <nlohmann/json.hpp>
+
+namespace autoschema {
+
+class Serializer {
+public:
+    Serializer() = default;
+
+    // Serialize analysis results to the output JSON format.
+    // registry: the TypeRegistry after Pass 4 (with FieldDescriptors)
+    // total_records: number of input records
+    // format: detected input format
+    nlohmann::json serialize(const TypeRegistry& registry,
+                             size_t total_records,
+                             InputFormat format) const;
+};
+
+} // namespace autoschema
