@@ -208,6 +208,36 @@ TEST(E2ETest, ApiEnvelope) {
     EXPECT_EQ(actual["meta"]["total_records"], 1);
 }
 
+TEST(E2ETest, StringFormats) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/string_formats.ndjson", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    std::string expected_str = read_file(std::string(TEST_DATA_DIR) + "/expected/string_formats.expected.json");
+    json expected = json::parse(expected_str, nullptr, false);
+    ASSERT_FALSE(expected.is_discarded());
+
+    expect_json_eq(actual, expected);
+
+    // Verify format detection on known fields
+    bool found = false;
+    for (const auto& type : actual["types"]) {
+        if (!type["fields"].contains("uuid_field")) continue;
+        found = true;
+        EXPECT_EQ(type["fields"]["uuid_field"]["format"], "uuid");
+        EXPECT_EQ(type["fields"]["email_field"]["format"], "email");
+        EXPECT_EQ(type["fields"]["ipv4_field"]["format"], "ipv4");
+        EXPECT_EQ(type["fields"]["datetime_field"]["format"], "date-time");
+        EXPECT_EQ(type["fields"]["date_field"]["format"], "date");
+        EXPECT_EQ(type["fields"]["uri_field"]["format"], "uri");
+        break;
+    }
+    EXPECT_TRUE(found) << "Should find a type with format fields";
+}
+
 TEST(E2ETest, LogData) {
     std::string output;
     int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/log_data.ndjson", output);

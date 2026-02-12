@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "input_format": "ndjson",
+    "total_records": 4
+  },
+  "root": {
+    "count": 4,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 4,
+      "discriminator": null,
+      "fields": {
+        "date_field": {
+          "count": 4,
+          "format": "date",
+          "max_length": 10,
+          "min_length": 10,
+          "presence": 1.0,
+          "sample_values": [
+            "2024-01-15",
+            "2024-02-20",
+            "2024-03-01",
+            "2024-04-01"
+          ],
+          "type": "string",
+          "unique_values": 4
+        },
+        "datetime_field": {
+          "count": 4,
+          "format": "date-time",
+          "max_length": 25,
+          "min_length": 20,
+          "presence": 1.0,
+          "sample_values": [
+            "2024-01-15T10:30:00Z",
+            "2024-02-20T14:00:00Z",
+            "2024-03-01T09:00:00Z",
+            "2024-04-01T08:00:00+05:30"
+          ],
+          "type": "string",
+          "unique_values": 4
+        },
+        "email_field": {
+          "count": 4,
+          "format": "email",
+          "max_length": 17,
+          "min_length": 12,
+          "presence": 1.0,
+          "sample_values": [
+            "alice@example.com",
+            "bob@test.org",
+            "carol@domain.net",
+            "dave@company.io"
+          ],
+          "type": "string",
+          "unique_values": 4
+        },
+        "ipv4_field": {
+          "count": 4,
+          "format": "ipv4",
+          "max_length": 13,
+          "min_length": 8,
+          "presence": 1.0,
+          "sample_values": [
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "255.255.255.0"
+          ],
+          "type": "string",
+          "unique_values": 4
+        },
+        "uri_field": {
+          "count": 4,
+          "format": "uri",
+          "max_length": 31,
+          "min_length": 25,
+          "presence": 1.0,
+          "sample_values": [
+            "ftp://files.example.com/data",
+            "http://api.example.com/v2/users",
+            "https://example.com/page1",
+            "https://example.com/page2"
+          ],
+          "type": "string",
+          "unique_values": 4
+        },
+        "uuid_field": {
+          "count": 4,
+          "format": "uuid",
+          "max_length": 36,
+          "min_length": 36,
+          "presence": 1.0,
+          "sample_values": [
+            "550e8400-e29b-41d4-a716-446655440000",
+            "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+            "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+          ],
+          "type": "string",
+          "unique_values": 4
+        }
+      }
+    }
+  ]
+}

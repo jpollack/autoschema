@@ -1,0 +1,4 @@
+{"uuid_field":"550e8400-e29b-41d4-a716-446655440000","email_field":"alice@example.com","ipv4_field":"192.168.1.1","datetime_field":"2024-01-15T10:30:00Z","date_field":"2024-01-15","uri_field":"https://example.com/page1"}
+{"uuid_field":"6ba7b810-9dad-11d1-80b4-00c04fd430c8","email_field":"bob@test.org","ipv4_field":"10.0.0.1","datetime_field":"2024-02-20T14:00:00Z","date_field":"2024-02-20","uri_field":"https://example.com/page2"}
+{"uuid_field":"f47ac10b-58cc-4372-a567-0e02b2c3d479","email_field":"carol@domain.net","ipv4_field":"172.16.0.1","datetime_field":"2024-03-01T09:00:00Z","date_field":"2024-03-01","uri_field":"ftp://files.example.com/data"}
+{"uuid_field":"7c9e6679-7425-40de-944b-e07fc1f90ae7","email_field":"dave@company.io","ipv4_field":"255.255.255.0","datetime_field":"2024-04-01T08:00:00+05:30","date_field":"2024-04-01","uri_field":"http://api.example.com/v2/users"}
