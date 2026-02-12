@@ -2,20 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-1: Project Foundation
+2: JSON Parsing & Input Detection
 
 ## Progress
 
-Tasks 1-2 complete. All tests passing (2/2). No deviations from plan.
-Decision: Worked on feature branch `milestone-1-project-foundation` instead of master.
+(starting fresh)
 
 ## Completed Milestones
 
-(none)
+1: Project Foundation — Build system, directory structure, dependencies, skeleton binary, 2 passing tests. Zero deviations from plan. Branch: `milestone-1-project-foundation`.
 
 ## Known Bugs
 
@@ -28,7 +27,10 @@ Decision: Worked on feature branch `milestone-1-project-foundation` instead of m
 - Google Test for testing.
 - CLI11 for argument parsing.
 - CMake with FetchContent for dependency management.
+- Development on feature branches named `milestone-N-short-name`.
 
 ## Learnings
 
-(none yet)
+- Version string is hardcoded in both CMakeLists.txt and main.cpp. Consider consolidating via `configure_file()` in a future milestone.
+- Smoke test regex `"autoschema version"` is loose — could tighten to include version number pattern.
+- FetchContent pins exact tags (v3.11.3, v1.14.0, v2.4.1) for reproducibility — maintain this practice.

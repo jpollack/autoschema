@@ -1,0 +1,48 @@
+# autoschema
+
+Command-line tool that analyzes unknown JSON/NDJSON data and produces a comprehensive, machine-readable description of its structure, types, value characteristics, and object variants.
+
+## Build Commands
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Binary: `./build/autoschema`
+Tests: `./build/tests/autoschema_tests`
+
+## Architecture
+
+Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions.
+
+## Code Conventions
+
+- **No exceptions.** Functions return `int` (0 = success) or `bool` (true = success). Output via reference parameters. Use nlohmann/json no-throw APIs: `json::parse(input, nullptr, false)`, `json::accept(input)`.
+- **C++20 without dogma.** Use modern features when they earn their place. Plain pointers, bools, and integers are fine.
+- **Test files mirror source files:** `src/parser/format_detector.cpp` → `tests/parser/format_detector_test.cpp`
+- **Test data fixtures** live in `test_data/`.
+
+## Dependencies (via CMake FetchContent)
+
+- nlohmann/json v3.11.3
+- GoogleTest v1.14.0
+- CLI11 v2.4.1
+
+## Project Structure
+
+```
+src/           — Source files
+include/       — Public headers (include/autoschema/)
+tests/         — GoogleTest test files
+test_data/     — Test fixtures
+docs/plans/    — Milestone plans and master project plan
+docs/status.md — Current development status and phase
+```
+
+## Key Documents
+
+- `docs/plans/2026-02-11-master-project-plan.md` — Full project plan with 9 milestones
+- `docs/plans/2026-02-11-autoschema-design.md` — Design specification
+- `docs/status.md` — Current phase, progress, decisions, learnings
