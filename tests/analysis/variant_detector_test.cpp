@@ -220,3 +220,49 @@ TEST(VariantDetectorDetectAllTest, ScalarOnlyNodesSkipped) {
     auto results = vd.detect_all(c.root());
     EXPECT_TRUE(results.empty());  // root has no objects
 }
+
+TEST(VariantDetectorTest, AllIdenticalObjects) {
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects;
+    for (int i = 0; i < 10; ++i) {
+        objects.push_back(make_obs({"name", "age"}, {{"name", "Same"}, {"age", 30}}));
+    }
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 1u);
+    EXPECT_EQ(clusters[0].objects.size(), 10u);
+}
+
+TEST(VariantDetectorTest, EmptyObjectsInCollection) {
+    // Objects with zero fields
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({}, {}),
+        make_obs({}, {})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 1u);
+    EXPECT_EQ(clusters[0].objects.size(), 2u);
+}
+
+TEST(VariantDetectorTest, ManySmallClusters) {
+    // Three distinct types with no common fields
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a1", "a2", "a3"}, {{"a1", "x"}, {"a2", "y"}, {"a3", "z"}}),
+        make_obs({"b1", "b2", "b3"}, {{"b1", "x"}, {"b2", "y"}, {"b3", "z"}}),
+        make_obs({"c1", "c2", "c3"}, {{"c1", "x"}, {"c2", "y"}, {"c3", "z"}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    EXPECT_EQ(clusters.size(), 3u);
+}
+
+TEST(VariantDetectorTest, CustomThreshold) {
+    // With a very low threshold, objects that would normally be separate get merged
+    VariantDetector vd(0.3);
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b", "c", "d", "e"}, {{"a", "1"}, {"b", "2"}, {"c", "3"}, {"d", "4"}, {"e", "5"}}),
+        make_obs({"a", "b", "c", "d", "f"}, {{"a", "1"}, {"b", "2"}, {"c", "3"}, {"d", "4"}, {"f", "5"}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 1u);  // 4/6 = 0.67 > 0.3 threshold
+}
