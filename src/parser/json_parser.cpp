@@ -1,4 +1,112 @@
 #include "parser/json_parser.h"
+#include "parser/input_reader.h"
+#include "parser/format_detector.h"
+#include <sstream>
 
 namespace autoschema {
+
+std::string strip_comments(const std::string& input) {
+    // Stub — implemented in Task 7
+    return input;
+}
+
+std::string remove_trailing_commas(const std::string& input) {
+    // Stub — implemented in Task 7
+    return input;
+}
+
+static int parse_ndjson(const std::string& content, std::vector<nlohmann::json>& records,
+                        std::string& error) {
+    std::istringstream stream(content);
+    std::string line;
+    int line_num = 0;
+
+    while (std::getline(stream, line)) {
+        ++line_num;
+        // Trim whitespace
+        size_t start = line.find_first_not_of(" \t\r");
+        if (start == std::string::npos) continue;
+        size_t end = line.find_last_not_of(" \t\r");
+        std::string trimmed = line.substr(start, end - start + 1);
+        if (trimmed.empty()) continue;
+
+        auto parsed = nlohmann::json::parse(trimmed, nullptr, false);
+        if (parsed.is_discarded()) {
+            error = "Invalid JSON on line " + std::to_string(line_num);
+            return 1;
+        }
+        records.push_back(std::move(parsed));
+    }
+    return 0;
+}
+
+static int parse_json_array(const std::string& content, std::vector<nlohmann::json>& records,
+                            std::string& error) {
+    // Stub — implemented in Task 6
+    error = "JSON array parsing not yet implemented";
+    return 1;
+}
+
+static int parse_single(const std::string& content, std::vector<nlohmann::json>& records,
+                        std::string& error) {
+    // Stub — implemented in Task 6
+    error = "Single object parsing not yet implemented";
+    return 1;
+}
+
+static int parse_by_format(const std::string& content, InputFormat format,
+                           std::vector<nlohmann::json>& records, std::string& error) {
+    switch (format) {
+        case InputFormat::ndjson:        return parse_ndjson(content, records, error);
+        case InputFormat::json_array:    return parse_json_array(content, records, error);
+        case InputFormat::single_object: return parse_single(content, records, error);
+        case InputFormat::empty:         return 0;
+    }
+    return 1;
+}
+
+int parse_json(const std::string& raw_content, ParseResult& out, std::string& out_error) {
+    std::string content = raw_content;
+
+    // Strip BOM
+    if (strip_bom(content)) {
+        out.warnings.push_back("Stripped UTF-8 BOM from input");
+    }
+
+    // Detect format
+    out.format = detect_format(content);
+    if (out.format == InputFormat::empty) {
+        return 0;
+    }
+
+    // Try strict parsing
+    int rc = parse_by_format(content, out.format, out.records, out_error);
+    if (rc == 0) return 0;
+
+    // Strict failed — try lenient
+    std::string after_comments = strip_comments(content);
+    std::string cleaned = remove_trailing_commas(after_comments);
+
+    if (after_comments != content) {
+        out.warnings.push_back("Removed comments from input");
+    }
+    if (cleaned != after_comments) {
+        out.warnings.push_back("Removed trailing commas from input");
+    }
+
+    // Re-detect format on cleaned content
+    InputFormat cleaned_format = detect_format(cleaned);
+    if (cleaned_format != InputFormat::empty) {
+        out.format = cleaned_format;
+    }
+
+    out_error.clear();
+    out.records.clear();
+    rc = parse_by_format(cleaned, out.format, out.records, out_error);
+    if (rc != 0) {
+        out_error = "Failed to parse JSON: " + out_error;
+    }
+    return rc;
+}
+
 } // namespace autoschema
