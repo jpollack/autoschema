@@ -37,3 +37,7 @@ FetchContent_MakeAvailable(json googletest cli11)
 add_executable(autoschema src/main.cpp)
 target_include_directories(autoschema PRIVATE include)
 target_link_libraries(autoschema PRIVATE nlohmann_json::nlohmann_json CLI11::CLI11)
+
+# Tests
+enable_testing()
+add_subdirectory(tests)
