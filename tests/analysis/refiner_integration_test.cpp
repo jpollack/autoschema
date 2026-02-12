@@ -168,3 +168,60 @@ TEST(RefinerIntegrationTest, SameAddressTypeMergedAcrossContexts) {
     }
     EXPECT_TRUE(found_address_type);
 }
+
+TEST(RefinerIntegrationTest, ArrayElementTypeRefsPopulated) {
+    // Same nested orders data as the E2E test, but verifying the full
+    // pipeline produces array_element_type_refs correctly.
+    std::vector<json> records = {
+        json::parse(R"({
+            "customer": "Alice",
+            "orders": [
+                {"id": 1, "items": [{"product": "Widget", "qty": 2}]},
+                {"id": 2, "items": [{"product": "Gadget", "qty": 1}]}
+            ]
+        })"),
+        json::parse(R"({
+            "customer": "Bob",
+            "orders": [
+                {"id": 3, "items": [{"product": "Gizmo", "qty": 3}]}
+            ]
+        })")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int rc = refiner.refine(node_variants, collector.root());
+    ASSERT_EQ(rc, 0);
+
+    // Find root type and order type
+    size_t root_idx = SIZE_MAX;
+    size_t order_idx = SIZE_MAX;
+    size_t item_idx = SIZE_MAX;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        for (const auto& ctx : refiner.registry().at(i).contexts) {
+            if (ctx.str() == "root") root_idx = i;
+            if (ctx.str() == "root.orders[]") order_idx = i;
+            if (ctx.str() == "root.orders[].items[]") item_idx = i;
+        }
+    }
+    ASSERT_NE(root_idx, SIZE_MAX);
+    ASSERT_NE(order_idx, SIZE_MAX);
+    ASSERT_NE(item_idx, SIZE_MAX);
+
+    // Root type: array_element_type_refs["orders"] = {order_idx}
+    auto root_ref = refiner.registry().at(root_idx).array_element_type_refs.find("orders");
+    ASSERT_NE(root_ref, refiner.registry().at(root_idx).array_element_type_refs.end());
+    ASSERT_EQ(root_ref->second.size(), 1u);
+    EXPECT_EQ(root_ref->second[0], order_idx);
+
+    // Order type: array_element_type_refs["items"] = {item_idx}
+    auto order_ref = refiner.registry().at(order_idx).array_element_type_refs.find("items");
+    ASSERT_NE(order_ref, refiner.registry().at(order_idx).array_element_type_refs.end());
+    ASSERT_EQ(order_ref->second.size(), 1u);
+    EXPECT_EQ(order_ref->second[0], item_idx);
+}
