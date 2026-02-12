@@ -44,7 +44,11 @@ std::string strip_comments(const std::string& input) {
         if (i + 1 < input.size() && input[i] == '/' && input[i + 1] == '*') {
             i += 2;
             while (i + 1 < input.size() && !(input[i] == '*' && input[i + 1] == '/')) ++i;
-            if (i + 1 < input.size()) i += 2;
+            if (i + 1 < input.size()) {
+                i += 2;  // skip past */
+            } else {
+                i = input.size();  // unterminated comment, consume rest of input
+            }
             continue;
         }
 
