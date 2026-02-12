@@ -26,6 +26,11 @@ struct RegisteredType {
     // that its values belong to (only for object-valued fields).
     std::map<std::string, size_t> field_type_refs;
 
+    // Array-element-to-child-type mappings: for each array field whose elements
+    // are registered types, the indices of those types. Uses vector<size_t>
+    // because arrays may contain multiple registered types (polymorphic).
+    std::map<std::string, std::vector<size_t>> array_element_type_refs;
+
     // Clustering confidence: 1.0 = high (clean discriminator or clear clusters),
     // lower values indicate ambiguous variant boundaries.
     double confidence = 1.0;
