@@ -631,3 +631,46 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     sc_custom.compute(reg2);
     EXPECT_TRUE(reg2.at(0).field_descriptors.at("status").value_distribution.empty());
 }
+
+TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
+    // A type with an "items" array field containing objects.
+    // array_element_type_refs maps "items" -> {1}.
+    // After statistics, the FieldDescriptor should have
+    // uniform_element_type.is_primitive == false, type_index == 1.
+    TypeRegistry registry;
+
+    // Type 0: root with "items" array
+    RegisteredType root_type;
+    root_type.contexts.push_back(ContextPath());
+    root_type.count = 2;
+    root_type.field_union = {"items"};
+    root_type.array_element_type_refs["items"] = {1};
+
+    ObjectObservation obs1;
+    obs1.field_names = {"items"};
+    obs1.field_values["items"] = json::parse(R"([{"sku":"A"},{"sku":"B"}])");
+    root_type.objects.push_back(obs1);
+
+    ObjectObservation obs2;
+    obs2.field_names = {"items"};
+    obs2.field_values["items"] = json::parse(R"([{"sku":"C"}])");
+    root_type.objects.push_back(obs2);
+
+    registry.add_type(std::move(root_type));
+
+    // Type 1: item type (just needs to exist for the ref)
+    RegisteredType item_type;
+    item_type.contexts.push_back(ContextPath().child_field("items").child_element());
+    item_type.count = 3;
+    item_type.field_union = {"sku"};
+    registry.add_type(std::move(item_type));
+
+    StatisticsComputer stats;
+    stats.compute(registry);
+
+    const auto& fd = registry.at(0).field_descriptors.at("items");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_TRUE(fd.has_uniform_element_type);
+    EXPECT_FALSE(fd.uniform_element_type.is_primitive);
+    EXPECT_EQ(fd.uniform_element_type.type_index, 1u);
+}

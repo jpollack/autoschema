@@ -264,11 +264,48 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             fd.uniform_element_type.primitive_name = "unknown";
         } else if (elem_type_counts.size() == 1) {
             fd.has_uniform_element_type = true;
-            fd.uniform_element_type.is_primitive = true;
-            fd.uniform_element_type.primitive_name = elem_type_counts.begin()->first;
+            const std::string& elem_type_name = elem_type_counts.begin()->first;
+            if (elem_type_name == "object") {
+                auto ref_it = type.array_element_type_refs.find(field_name);
+                if (ref_it != type.array_element_type_refs.end() && ref_it->second.size() == 1) {
+                    fd.uniform_element_type.is_primitive = false;
+                    fd.uniform_element_type.type_index = ref_it->second[0];
+                } else if (ref_it != type.array_element_type_refs.end() && ref_it->second.size() > 1) {
+                    // Polymorphic: multiple registered types in this array
+                    fd.has_uniform_element_type = false;
+                    for (size_t tidx : ref_it->second) {
+                        TypeFrequency tf;
+                        tf.type_ref.is_primitive = false;
+                        tf.type_ref.type_index = tidx;
+                        tf.frequency = 1.0 / static_cast<double>(ref_it->second.size());
+                        fd.mixed_element_types.push_back(tf);
+                    }
+                } else {
+                    fd.uniform_element_type.is_primitive = true;
+                    fd.uniform_element_type.primitive_name = "object";
+                }
+            } else {
+                fd.uniform_element_type.is_primitive = true;
+                fd.uniform_element_type.primitive_name = elem_type_name;
+            }
         } else if (elem_type_counts.size() > 1) {
             fd.has_uniform_element_type = false;
             for (const auto& [tname, tcount] : elem_type_counts) {
+                if (tname == "object") {
+                    auto ref_it = type.array_element_type_refs.find(field_name);
+                    if (ref_it != type.array_element_type_refs.end()) {
+                        for (size_t tidx : ref_it->second) {
+                            TypeFrequency tf;
+                            tf.type_ref.is_primitive = false;
+                            tf.type_ref.type_index = tidx;
+                            tf.frequency = total_elements > 0
+                                ? static_cast<double>(tcount) / static_cast<double>(total_elements)
+                                : 0.0;
+                            fd.mixed_element_types.push_back(tf);
+                        }
+                        continue;
+                    }
+                }
                 TypeFrequency tf;
                 tf.type_ref.is_primitive = true;
                 tf.type_ref.primitive_name = tname;
