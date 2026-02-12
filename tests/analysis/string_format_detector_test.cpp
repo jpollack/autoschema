@@ -20,6 +20,55 @@ TEST(StringFormatDetectorTest, DetectsEmail) {
     EXPECT_EQ(StringFormatDetector::detect(values), "email");
 }
 
+TEST(StringFormatDetectorTest, EmailWithPlus) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "user+tag@example.com", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailWithDots) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "first.last@sub.domain.org", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailNoAt) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "userexample.com", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailNoDomain) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "user@", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailNoLocal) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "@example.com", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailNoTLD) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "user@example", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailShortTLD) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "user@example.a", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailEmpty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailMultipleAts) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "user@@example.com", "email"));
+}
+
+TEST(StringFormatDetectorTest, EmailHyphenInDomain) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "user@my-domain.com", "email"));
+}
+
 TEST(StringFormatDetectorTest, MixedUUIDAndNonUUID_NoFormat) {
     std::vector<std::string> values = {
         "550e8400-e29b-41d4-a716-446655440000",

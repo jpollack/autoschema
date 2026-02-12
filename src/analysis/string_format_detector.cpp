@@ -24,10 +24,62 @@ bool is_uuid(const std::string& s) {
     return true;
 }
 
-const std::regex& email_regex() {
-    static const std::regex r(
-        "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$");
-    return r;
+bool is_email_hand_rolled(const std::string& s) {
+    // Email: local@domain.tld
+    // Local: [a-zA-Z0-9._%+-]+
+    // Domain: [a-zA-Z0-9.-]+ with at least one dot
+    // TLD: [a-zA-Z]{2,}
+    if (s.empty()) return false;
+
+    // Find the @ sign (must be exactly one)
+    size_t at_pos = std::string::npos;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '@') {
+            if (at_pos != std::string::npos) return false; // multiple @
+            at_pos = i;
+        }
+    }
+    if (at_pos == std::string::npos || at_pos == 0) return false;
+
+    // Validate local part: [a-zA-Z0-9._%+-]+
+    for (size_t i = 0; i < at_pos; ++i) {
+        char c = s[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' ||
+              c == '%' || c == '+' || c == '-'))
+            return false;
+    }
+
+    // Validate domain part
+    size_t domain_start = at_pos + 1;
+    if (domain_start >= s.size()) return false;
+
+    // Find last dot for TLD check
+    size_t last_dot = std::string::npos;
+    for (size_t i = domain_start; i < s.size(); ++i) {
+        char c = s[i];
+        if (c == '.') {
+            last_dot = i;
+        } else if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                     (c >= '0' && c <= '9') || c == '-')) {
+            return false;
+        }
+    }
+
+    // Must have at least one dot in domain
+    if (last_dot == std::string::npos || last_dot <= domain_start) return false;
+
+    // TLD must be >= 2 alpha characters
+    size_t tld_start = last_dot + 1;
+    size_t tld_len = s.size() - tld_start;
+    if (tld_len < 2) return false;
+    for (size_t i = tld_start; i < s.size(); ++i) {
+        char c = s[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')))
+            return false;
+    }
+
+    return true;
 }
 
 const std::regex& ipv4_regex() {
@@ -88,7 +140,7 @@ bool is_valid_json(const std::string& value) {
 
 bool test_format(const std::string& value, const std::string& format) {
     if (format == "uuid") return is_uuid(value);
-    if (format == "email") return std::regex_match(value, email_regex());
+    if (format == "email") return is_email_hand_rolled(value);
     if (format == "ipv4") return std::regex_match(value, ipv4_regex());
     if (format == "ipv6") return std::regex_match(value, ipv6_regex());
     if (format == "date-time") return std::regex_match(value, datetime_regex());
