@@ -15,6 +15,7 @@ int read_file(const std::string& path, std::string& out_content, std::string& ou
     ss << file.rdbuf();
     if (file.bad()) {
         out_error = "Error reading file: " + path;
+        out_content.clear();
         return 1;
     }
     out_content = ss.str();
