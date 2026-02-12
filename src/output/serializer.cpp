@@ -46,8 +46,12 @@ json Serializer::serialize(const TypeRegistry& registry,
             type_obj["discriminator"] = nullptr;
         }
 
-        // Fields (empty for now — populated in Task 3)
-        type_obj["fields"] = json::object();
+        // Fields
+        json fields_obj = json::object();
+        for (const auto& [field_name, fd] : rt.field_descriptors) {
+            fields_obj[field_name] = serialize_field(fd);
+        }
+        type_obj["fields"] = fields_obj;
 
         types_array.push_back(std::move(type_obj));
     }
@@ -57,6 +61,89 @@ json Serializer::serialize(const TypeRegistry& registry,
     output["root"] = {{"count", total_records}};
 
     return output;
+}
+
+json Serializer::serialize_type_ref(const TypeRef& ref) {
+    if (ref.is_primitive) {
+        return json(ref.primitive_name);
+    }
+    return json(ref.type_index);
+}
+
+json Serializer::serialize_field(const FieldDescriptor& fd) const {
+    json field;
+    field["presence"] = fd.presence;
+
+    // Type information: singular vs plural
+    if (fd.is_uniform_type) {
+        field["type"] = serialize_type_ref(fd.uniform_type);
+    } else {
+        json types_arr = json::array();
+        for (const auto& tf : fd.mixed_types) {
+            types_arr.push_back({
+                {"type", serialize_type_ref(tf.type_ref)},
+                {"frequency", tf.frequency}
+            });
+        }
+        field["types"] = types_arr;
+    }
+
+    // String stats
+    if (fd.has_string_stats) {
+        field["unique_values"] = fd.unique_values;
+        if (!fd.format.empty()) {
+            field["format"] = fd.format;
+        }
+        if (fd.cardinality == Cardinality::constant ||
+            fd.cardinality == Cardinality::categorical) {
+            json dist = json::object();
+            for (const auto& [val, freq] : fd.value_distribution) {
+                dist[val] = freq;
+            }
+            field["value_distribution"] = dist;
+        }
+        if (!fd.sample_values.empty()) {
+            field["sample_values"] = fd.sample_values;
+        }
+    }
+
+    // Number stats
+    if (fd.has_number_stats) {
+        field["min"] = fd.num_min;
+        field["max"] = fd.num_max;
+        field["mean"] = fd.num_mean;
+        field["is_integer"] = fd.is_integer;
+        field["unique_values"] = fd.num_unique_values;
+    }
+
+    // Boolean stats
+    if (fd.has_boolean_stats) {
+        field["true_rate"] = fd.true_rate;
+    }
+
+    // Array stats
+    if (fd.has_array_stats) {
+        field["length"] = {
+            {"min", fd.length_min},
+            {"max", fd.length_max},
+            {"mean", fd.length_mean}
+        };
+
+        if (fd.has_uniform_element_type) {
+            field["element_type"] = serialize_type_ref(fd.uniform_element_type);
+        } else {
+            json elem_types = json::array();
+            for (const auto& tf : fd.mixed_element_types) {
+                elem_types.push_back({
+                    {"type", serialize_type_ref(tf.type_ref)},
+                    {"frequency", tf.frequency}
+                });
+            }
+            field["element_types"] = elem_types;
+        }
+    }
+
+    return field;
 }
 
 } // namespace autoschema

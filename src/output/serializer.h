@@ -18,6 +18,10 @@ public:
     nlohmann::json serialize(const TypeRegistry& registry,
                              size_t total_records,
                              InputFormat format) const;
+
+private:
+    nlohmann::json serialize_field(const FieldDescriptor& fd) const;
+    static nlohmann::json serialize_type_ref(const TypeRef& ref);
 };
 
 } // namespace autoschema

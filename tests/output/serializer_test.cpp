@@ -77,3 +77,111 @@ TEST(SerializerTest, TypeWithMultipleContexts) {
 
     EXPECT_EQ(output["types"][0]["contexts"], json::array({"root", "root.orders[]"}));
 }
+
+TEST(SerializerTest, FieldWithUniformPrimitiveType) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 3;
+    rt.field_union = {"name"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 3;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.unique_values = 3;
+    fd.min_length = 3;
+    fd.max_length = 5;
+    fd.sample_values = {"Alice", "Bob", "Carol"};
+    rt.field_descriptors["name"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 3, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["name"];
+    EXPECT_DOUBLE_EQ(field["presence"].get<double>(), 1.0);
+    EXPECT_EQ(field["type"], "string");
+    EXPECT_FALSE(field.contains("types"));  // singular, not plural
+}
+
+TEST(SerializerTest, FieldWithUniformObjectType) {
+    TypeRegistry registry;
+
+    // Type 0: parent
+    RegisteredType parent;
+    parent.contexts.push_back(ContextPath());
+    parent.count = 2;
+    parent.field_union = {"address"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 2;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = false;
+    fd.uniform_type.type_index = 1;
+    parent.field_descriptors["address"] = fd;
+    registry.add_type(std::move(parent));
+
+    // Type 1: address
+    RegisteredType child;
+    child.contexts.push_back(ContextPath().child_field("address"));
+    child.count = 2;
+    child.field_union = {"street"};
+    registry.add_type(std::move(child));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 2, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["address"];
+    EXPECT_EQ(field["type"], 1);  // integer reference to type index
+}
+
+TEST(SerializerTest, FieldWithMixedTypes) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 4;
+    rt.field_union = {"value"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 3;
+    fd.is_uniform_type = false;
+
+    TypeFrequency tf_str;
+    tf_str.type_ref.is_primitive = true;
+    tf_str.type_ref.primitive_name = "string";
+    tf_str.frequency = 0.75;
+    fd.mixed_types.push_back(tf_str);
+
+    TypeFrequency tf_null;
+    tf_null.type_ref.is_primitive = true;
+    tf_null.type_ref.primitive_name = "null";
+    tf_null.frequency = 0.25;
+    fd.mixed_types.push_back(tf_null);
+
+    fd.has_string_stats = true;
+    fd.unique_values = 2;
+    fd.min_length = 1;
+    fd.max_length = 5;
+    fd.sample_values = {"a", "hello"};
+    rt.field_descriptors["value"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 4, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["value"];
+    EXPECT_FALSE(field.contains("type"));  // plural, not singular
+    ASSERT_TRUE(field.contains("types"));
+    ASSERT_EQ(field["types"].size(), 2u);
+    EXPECT_EQ(field["types"][0]["type"], "string");
+    EXPECT_DOUBLE_EQ(field["types"][0]["frequency"].get<double>(), 0.75);
+    EXPECT_EQ(field["types"][1]["type"], "null");
+}
