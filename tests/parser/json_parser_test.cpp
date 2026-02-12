@@ -206,3 +206,75 @@ TEST(JsonParserTest, ParseWithComments) {
     // Should have warnings about comments and trailing commas
     EXPECT_FALSE(result.warnings.empty());
 }
+
+TEST(JsonParserTest, EmptyInput) {
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json("", result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::empty);
+    EXPECT_TRUE(result.records.empty());
+}
+
+TEST(JsonParserTest, WhitespaceOnly) {
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json("  \n\t\n  ", result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::empty);
+    EXPECT_TRUE(result.records.empty());
+}
+
+TEST(JsonParserTest, InvalidJson) {
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json("{not valid json at all}", result, error);
+
+    EXPECT_NE(rc, 0);
+    EXPECT_FALSE(error.empty());
+}
+
+TEST(JsonParserTest, BomStripping) {
+    std::string content = "\xEF\xBB\xBF{\"name\":\"Alice\"}";
+
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    ASSERT_EQ(result.records.size(), 1u);
+    EXPECT_EQ(result.records[0]["name"], "Alice");
+    // Should have a BOM warning
+    bool has_bom_warning = false;
+    for (const auto& w : result.warnings) {
+        if (w.find("BOM") != std::string::npos) {
+            has_bom_warning = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(has_bom_warning);
+}
+
+TEST(JsonParserTest, BomPrefixedNdjson) {
+    std::string content = "\xEF\xBB\xBF{\"a\":1}\n{\"b\":2}\n";
+
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::ndjson);
+    EXPECT_EQ(result.records.size(), 2u);
+}
+
+TEST(JsonParserTest, EmptyArray) {
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json("[]", result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
+    EXPECT_TRUE(result.records.empty());
+}
