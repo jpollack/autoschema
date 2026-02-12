@@ -1,0 +1,29 @@
+// src/analysis/statistics.h
+#pragma once
+
+#include "analysis/type_registry.h"
+
+namespace autoschema {
+
+// Pass 4 driver: computes per-type, per-field statistics.
+// Enriches the TypeRegistry with FieldDescriptors on each RegisteredType.
+class StatisticsComputer {
+public:
+    StatisticsComputer() = default;
+
+    // Compute statistics for all types in the registry.
+    // Populates field_descriptors on each RegisteredType.
+    // Returns 0 on success.
+    int compute(TypeRegistry& registry);
+
+    // Configuration
+    void set_sample_count(size_t n) { sample_count_ = n; }
+    size_t sample_count() const { return sample_count_; }
+
+private:
+    void compute_field_stats(RegisteredType& type, const std::string& field_name);
+
+    size_t sample_count_ = 10;
+};
+
+} // namespace autoschema

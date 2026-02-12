@@ -22,6 +22,7 @@ add_executable(autoschema_tests
     analysis/field_descriptor_test.cpp
     analysis/string_format_detector_test.cpp
     analysis/cardinality_classifier_test.cpp
+    analysis/statistics_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
