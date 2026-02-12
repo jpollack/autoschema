@@ -2,17 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-8: CLI, Configuration & End-to-End Testing
+9: Edge Cases, Robustness & Polish
 
 ## Progress
 
-All 13 tasks complete. AnalysisConfig struct, configurable CardinalityClassifier threshold, StatisticsComputer cardinality threading, CLI11 rewrite of main.cpp (--version, --help, --jaccard-threshold, --cardinality-threshold, --sample-count, --compact, stdin/file), 10 CLI smoke tests, E2E golden-file test infrastructure with 15 E2E tests (11 golden-file: design_doc_example, nested_orders, mixed_types_nested, single_object, simple_array, with_comments, api_envelope, log_data, string_formats, deep_nested, empty + 4 CLI: compact, sample-count, error-on-bad-file, version), 10K-record large input stress test. 259 tests total, all passing. No deviations from plan. Code review: no critical or important issues. Minor notes: popen() in E2E test helper only receives hardcoded paths (no injection risk), stdin E2E test gap (existing read_stdin has no E2E coverage but was tested in Milestone 2).
+(starting fresh)
 
 ## Completed Milestones
+
+8: CLI, Configuration & End-to-End Testing — AnalysisConfig struct, configurable CardinalityClassifier threshold, StatisticsComputer cardinality/sample_count threading, CLI11 rewrite of main.cpp (--version, --help, --jaccard-threshold, --cardinality-threshold, --sample-count, --compact, stdin/file), 10 CLI smoke tests, E2E golden-file test infrastructure with 15 E2E tests (11 golden-file + 4 CLI), 10K-record large input stress test. 259 tests total, all passing. Code review: no critical issues. Minor notes: E2E test helper suppresses stderr (reduces debuggability on failure), large input test cleans up temp file before assertions, VersionFlag test doesn't check exit code, stdin path lacks E2E coverage. Branch: `milestone-3-recursive-data-collection` (continued).
 
 7: Output Serialization — Serializer class with serialize(), serialize_field(), serialize_type_ref(). 22 new tests (17 unit + 5 integration), 257 total, all passing. Full 4-pass pipeline wired in main.cpp producing JSON output to stdout. Smoke tests updated for JSON output. Review fixes: added missing count, min_length, max_length fields to serialization (design doc mandates these but plan omitted them); integer min/max now serialize as int64_t when is_integer is true (matching design doc example format); added return-code assertions to integration test run_pipeline helper. Minor review notes: mixed-types test doesn't verify second entry's frequency, some string stats unit tests don't assert min_length/max_length explicitly (covered by integration tests), nlohmann/json alphabetical key ordering differs from design doc example (cosmetic). Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -60,3 +62,5 @@ All 13 tasks complete. AnalysisConfig struct, configurable CardinalityClassifier
 - `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
 - `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
+- E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
+- E2E test boilerplate is repetitive — parameterized tests (TEST_P) would reduce duplication. Acceptable for now with 11 tests.
