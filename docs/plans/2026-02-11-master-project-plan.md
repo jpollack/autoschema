@@ -67,7 +67,8 @@
 
 ### Key Decisions
 
-- **C++20**: Use `std::optional`, `std::variant`, `std::string_view`, structured bindings, designated initializers, concepts where they clarify interfaces. Ranges are optional (can use traditional loops where clearer).
+- **C++20 without dogma**: Use modern features when they earn their place. `std::string_view` for non-owning string references, structured bindings where they clarify destructuring, `std::optional` or `std::variant` only when they genuinely simplify a specific situation (not as a style preference). Plain pointers, bools, and integers are fine.
+- **No exceptions**: Functions signal errors via integer return codes (0 = success, non-zero = error) or bool (true = success). Output goes through reference/pointer parameters. At the boundary with nlohmann/json (which throws by default), use its no-throw APIs: `json::parse(input, nullptr, false)` returns null on failure; `json::accept(input)` checks validity without throwing.
 - **nlohmann/json**: Use it for both parsing input and serializing output. Its `json` type serves as our in-memory representation of parsed records. For lenient parsing, we'll pre-process the input (strip comments/trailing commas) before handing it to the parser.
 - **Static linking preferred**: Produce a single standalone binary with no runtime dependencies.
 
@@ -95,7 +96,7 @@
   - Lenient fallback: strip `//` and `/* */` comments, remove trailing commas, re-parse
   - Log warnings about non-standard features encountered
   - Return `std::vector<nlohmann::json>` of records
-- **Result type**: A struct holding the parsed records + detected format + any warnings
+- **Result type**: A struct holding the parsed records + detected format + any warnings. Parse functions return `int` (0 on success). The struct is populated via output reference parameter.
 
 ### Testing
 
@@ -300,28 +301,44 @@ Discriminator:
 
 ```
 FieldDescriptor:
-  presence: double                               // 0.0 to 1.0
+  presence: double                         // 0.0 to 1.0
   count: size_t
-  // Type info (singular or plural):
-  uniform_type: optional<TypeRef>                // if all values same type
-  mixed_types: optional<vector<TypeFrequency>>   // if mixed types
-  // String stats (present when type is string):
-  unique_values: optional<size_t>
-  min_length, max_length: optional<size_t>
-  format: optional<string>
-  value_distribution: optional<map<string, double>>
-  sample_values: optional<vector<string>>
-  // Number stats:
-  min, max, mean: optional<double>
-  is_integer: optional<bool>
-  // Boolean stats:
-  true_rate: optional<double>
-  // Array stats:
-  length_stats: optional<LengthStats>
-  element_type / element_types: ...
+  is_uniform_type: bool                    // true = single type, false = union
+  uniform_type: TypeRef                    // valid when is_uniform_type
+  mixed_types: vector<TypeFrequency>       // valid when !is_uniform_type
 
-TypeRef:  // either a primitive keyword string or an integer type index
-  variant<string, size_t>
+  // String stats (populated when type includes string):
+  unique_values: size_t                    // 0 if not applicable
+  min_length: size_t
+  max_length: size_t
+  format: string                           // empty if no format detected
+  value_distribution: map<string, double>  // empty if not categorical
+  sample_values: vector<string>            // empty if no samples
+
+  // Number stats (populated when type includes number):
+  num_min: double
+  num_max: double
+  num_mean: double
+  is_integer: bool
+
+  // Boolean stats:
+  true_rate: double                        // -1.0 if not applicable
+
+  // Array stats:
+  length_min: size_t
+  length_max: size_t
+  length_mean: double
+  // element types follow same uniform/mixed pattern
+
+  has_string_stats: bool    // flags for which stat groups are populated
+  has_number_stats: bool
+  has_boolean_stats: bool
+  has_array_stats: bool
+
+TypeRef:
+  is_primitive: bool
+  primitive_name: string    // "string", "number", "integer", "boolean", "null", "array"
+  type_index: size_t        // index into types array (valid when !is_primitive)
 ```
 
 ### Testing
@@ -440,6 +457,17 @@ TypeRef:  // either a primitive keyword string or an integer type index
 
 ## Cross-Cutting Concerns
 
+### Error Handling Convention
+
+No exceptions. Every function that can fail returns `int` (0 = success) or `bool` (true = success). Complex return data goes through output reference parameters. Error messages go to stderr. This applies throughout the codebase, including at the nlohmann/json boundary where we use its no-throw parse APIs.
+
+Pattern:
+```cpp
+int parse_json_file(const std::string& path, std::vector<nlohmann::json>& out_records,
+                    std::string& out_error);
+// Returns 0 on success, non-zero on failure. out_error describes the problem.
+```
+
 ### Testing Strategy
 
 Every milestone includes unit tests written before or alongside the implementation (TDD within each milestone's detailed plan). Tests use Google Test and follow these conventions:
@@ -468,6 +496,16 @@ Components communicate through well-defined interfaces:
 - **Milestone 7 → 8**: `nlohmann::json` output object (or serialized string)
 
 This means each pass can be tested independently with mock inputs, and the pipeline can be validated incrementally.
+
+### LLM Development Infrastructure
+
+The project includes files specifically designed for continuity across Claude Code sessions:
+
+- **`CLAUDE.md`** (project root): Build commands, code conventions, architecture overview, current state. Claude Code reads this automatically at the start of every session.
+- **`docs/status.md`**: Living progress tracker — current milestone, completed milestones, known bugs, decisions made, learnings that affect future work. Updated at the end of every implementation session.
+- **`docs/plans/`**: Milestone plans. The master plan lives here, and each milestone gets its own detailed plan before implementation begins.
+
+The orchestration document (`docs/orchestration.md`) describes the full session workflow.
 
 ### Development with Claude Code
 
