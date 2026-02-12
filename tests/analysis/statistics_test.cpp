@@ -323,6 +323,10 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
     const auto& fd = reg.at(0).field_descriptors.at("value");
     EXPECT_FALSE(fd.is_uniform_type);
     ASSERT_EQ(fd.mixed_types.size(), 2u);
+    EXPECT_EQ(fd.mixed_types[0].type_ref.primitive_name, "string");
+    EXPECT_DOUBLE_EQ(fd.mixed_types[0].frequency, 0.5);
+    EXPECT_EQ(fd.mixed_types[1].type_ref.primitive_name, "number");
+    EXPECT_DOUBLE_EQ(fd.mixed_types[1].frequency, 0.5);
     // Both string and number stats populated
     EXPECT_TRUE(fd.has_string_stats);
     EXPECT_TRUE(fd.has_number_stats);
@@ -491,6 +495,9 @@ TEST(StatisticsComputerTest, AllNullField) {
     EXPECT_FALSE(fd.has_string_stats);
     EXPECT_FALSE(fd.has_number_stats);
     EXPECT_FALSE(fd.has_boolean_stats);
+    // All-null field should be classified as uniform type "null"
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "null");
 }
 
 TEST(StatisticsComputerTest, MultipleTypes) {

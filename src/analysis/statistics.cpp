@@ -66,12 +66,14 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     if (array_count > 0) type_counts.push_back({"array", array_count});
     if (object_count > 0) type_counts.push_back({"object", object_count});
 
-    if (type_counts.size() <= 1 && null_count == 0) {
+    if (type_counts.empty()) {
+        // All values are null (or field never present with a non-null value)
         fd.is_uniform_type = true;
-        if (type_counts.empty()) {
-            fd.uniform_type.is_primitive = true;
-            fd.uniform_type.primitive_name = "null";
-        } else {
+        fd.uniform_type.is_primitive = true;
+        fd.uniform_type.primitive_name = "null";
+    } else if (type_counts.size() == 1 && null_count == 0) {
+        fd.is_uniform_type = true;
+        {
             fd.uniform_type.is_primitive = true;
             fd.uniform_type.primitive_name = type_counts[0].first;
             if (type_counts[0].first == "object") {
