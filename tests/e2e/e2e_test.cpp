@@ -359,6 +359,26 @@ TEST(E2ETest, AlwaysNullField) {
     EXPECT_TRUE(found) << "Should find a type with deleted_at field";
 }
 
+TEST(E2ETest, SingleRecordStatsMinimal) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/single_object.json", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 1);
+    // Should have exactly one type
+    ASSERT_EQ(actual["types"].size(), 1u);
+    EXPECT_EQ(actual["types"][0]["count"], 1);
+
+    // All fields should have presence 1.0
+    for (const auto& [fname, fdesc] : actual["types"][0]["fields"].items()) {
+        EXPECT_DOUBLE_EQ(fdesc["presence"].get<double>(), 1.0)
+            << "Field " << fname << " should have presence 1.0 in single-record input";
+    }
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;
