@@ -193,13 +193,26 @@ TEST(VariantDetectorIntegrationTest, MixedTypesNested) {
         [](const NodeVariants& nv) { return nv.context.str() == "root.events[]"; });
     ASSERT_NE(events_it, results.end());
 
-    // Events should split into multiple clusters (click, view, purchase have different fields)
+    // Events should split into 3 clusters: click, view, purchase
     // "type" field is a discriminator
-    EXPECT_GE(events_it->clusters.size(), 2u);
+    ASSERT_EQ(events_it->clusters.size(), 3u);
 
     // All clusters should have discriminator on "type"
     for (const auto& cluster : events_it->clusters) {
         ASSERT_TRUE(cluster.discriminator.has_value());
         EXPECT_EQ(cluster.discriminator->field, "type");
     }
+
+    // Verify discriminator values
+    auto clusters = events_it->clusters;
+    std::sort(clusters.begin(), clusters.end(),
+              [](const auto& a, const auto& b) {
+                  return a.discriminator->value < b.discriminator->value;
+              });
+    EXPECT_EQ(clusters[0].discriminator->value, "click");
+    EXPECT_EQ(clusters[0].objects.size(), 3u);
+    EXPECT_EQ(clusters[1].discriminator->value, "purchase");
+    EXPECT_EQ(clusters[1].objects.size(), 1u);
+    EXPECT_EQ(clusters[2].discriminator->value, "view");
+    EXPECT_EQ(clusters[2].objects.size(), 3u);
 }

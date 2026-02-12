@@ -33,8 +33,13 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
         // Partition by this field
         auto partitions = partition_by_field(cluster.objects, field);
 
-        // Remove the "" (missing/non-string) partition from consideration
-        partitions.erase("");
+        // Extract and remove the "" (missing/non-string) partition from consideration
+        std::vector<ObjectObservation> missing_objects;
+        auto empty_it = partitions.find("");
+        if (empty_it != partitions.end()) {
+            missing_objects = std::move(empty_it->second);
+            partitions.erase(empty_it);
+        }
 
         if (partitions.size() < 2) continue;
 
@@ -50,16 +55,14 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
                 result.push_back(std::move(tc));
             }
             // Add back objects from the "" group (if any) to the largest cluster
-            auto full_partitions = partition_by_field(cluster.objects, field);
-            auto missing_it = full_partitions.find("");
-            if (missing_it != full_partitions.end() && !missing_it->second.empty() && !result.empty()) {
+            if (!missing_objects.empty() && !result.empty()) {
                 size_t largest = 0;
                 for (size_t i = 1; i < result.size(); ++i) {
                     if (result[i].objects.size() > result[largest].objects.size()) {
                         largest = i;
                     }
                 }
-                for (auto& obs : missing_it->second) {
+                for (auto& obs : missing_objects) {
                     result[largest].objects.push_back(std::move(obs));
                 }
                 result[largest].compute_field_union();
