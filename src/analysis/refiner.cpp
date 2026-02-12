@@ -203,6 +203,15 @@ void Refiner::split_by_context() {
         // Skip if all from one context (or no context info)
         if (groups.size() <= 1) continue;
 
+        // Skip if any group has fewer than 3 objects (distributions not meaningful)
+        {
+            bool too_small = false;
+            for (const auto& [ctx, obs_vec] : groups) {
+                if (obs_vec.size() < 3) { too_small = true; break; }
+            }
+            if (too_small) continue;
+        }
+
         // Check for divergent value distributions across groups
         bool divergent = false;
 
