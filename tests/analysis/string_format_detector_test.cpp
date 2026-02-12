@@ -226,6 +226,28 @@ TEST(StringFormatDetectorTest, DetectsDate) {
     EXPECT_EQ(StringFormatDetector::detect(values), "date");
 }
 
+TEST(StringFormatDetectorTest, DateValid) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("2024-01-15", "date"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("1999-12-31", "date"));
+}
+
+TEST(StringFormatDetectorTest, DateWrongLength) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("2024-01-1", "date"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("2024-01-150", "date"));
+}
+
+TEST(StringFormatDetectorTest, DateNonDigit) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("20X4-01-15", "date"));
+}
+
+TEST(StringFormatDetectorTest, DateWrongSeparator) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("2024/01/15", "date"));
+}
+
+TEST(StringFormatDetectorTest, DateEmpty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "date"));
+}
+
 TEST(StringFormatDetectorTest, DetectsTime) {
     std::vector<std::string> values = {"10:30:00", "14:45:30.123"};
     EXPECT_EQ(StringFormatDetector::detect(values), "time");

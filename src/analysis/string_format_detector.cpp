@@ -82,7 +82,7 @@ bool is_email(const std::string& s) {
     return true;
 }
 
-bool is_ipv4_hand_rolled(const std::string& s) {
+bool is_ipv4(const std::string& s) {
     // IPv4: four dot-separated decimal octets, each 0-255
     if (s.empty()) return false;
 
@@ -183,9 +183,15 @@ bool is_datetime(const std::string& s) {
     return pos == s.size();
 }
 
-const std::regex& date_regex() {
-    static const std::regex r("^\\d{4}-\\d{2}-\\d{2}$");
-    return r;
+bool is_date(const std::string& s) {
+    // Exactly YYYY-MM-DD (10 chars)
+    if (s.size() != 10) return false;
+    if (!are_digits(s, 0, 4)) return false;
+    if (s[4] != '-') return false;
+    if (!are_digits(s, 5, 2)) return false;
+    if (s[7] != '-') return false;
+    if (!are_digits(s, 8, 2)) return false;
+    return true;
 }
 
 const std::regex& time_regex() {
@@ -224,10 +230,10 @@ bool is_valid_json(const std::string& value) {
 bool test_format(const std::string& value, const std::string& format) {
     if (format == "uuid") return is_uuid(value);
     if (format == "email") return is_email(value);
-    if (format == "ipv4") return is_ipv4_hand_rolled(value);
+    if (format == "ipv4") return is_ipv4(value);
     if (format == "ipv6") return std::regex_match(value, ipv6_regex());
     if (format == "date-time") return is_datetime(value);
-    if (format == "date") return std::regex_match(value, date_regex());
+    if (format == "date") return is_date(value);
     if (format == "time") return std::regex_match(value, time_regex());
     if (format == "duration") return std::regex_match(value, duration_regex());
     if (format == "uri") return std::regex_match(value, uri_regex());
