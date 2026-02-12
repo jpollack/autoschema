@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Current Milestone
 
-4: Hand-Rolled Format Matchers
+5: Single-Pass Statistics & Context Splitting
 
 ## Progress
 
-All 12 tasks complete. 5 hand-rolled matchers (is_uuid, is_email, is_ipv4, is_datetime, is_date) replace std::regex for UUID, email, IPv4, date-time, and date formats. are_digits() helper shared by is_datetime and is_date. std::regex retained for ipv6, time, duration, uri. 37 new edge-case tests (388 total). Zero behavior changes vs regex. Code review: 0 critical, 0 important. Minor: renamed is_*_hand_rolled to is_* for naming consistency, updated stale comment. Deviations from plan: combined test+implementation commits (plan separated them); naming simplified from plan's *_hand_rolled convention.
+(starting fresh)
 
 ## Completed Milestones
+
+QP-4: Hand-Rolled Format Matchers — 5 hand-rolled matchers (is_uuid, is_email, is_ipv4, is_datetime, is_date) replace std::regex for UUID, email, IPv4, date-time, and date formats. are_digits() helper shared by is_datetime and is_date. std::regex retained for ipv6, time, duration, uri. 37 new edge-case tests (388 total). Zero behavior changes vs regex. Code review: 0 critical, 0 important (2 pre-existing behavioral notes: email accepts domain labels starting/ending with hyphens and consecutive dots, matching original regex). Minor: renamed is_*_hand_rolled to is_* for naming consistency, are_digits could use string_view, datetime/IPv4 don't validate value ranges (matches regex behavior). Deviations from plan: combined test+implementation commits; naming simplified from plan's *_hand_rolled convention. Branch: `milestone-1-array-element-type-refs` (continued).
 
 QP-3: Order-Independent Type Merging — Replaced greedy forward-pass pairwise merge in Refiner::refine() with union-find (path splitting, all-pairs cross-context comparison). 2 new tests (TransitiveEquivalence_UnionFind, OrderIndependence_ShuffledInput). 351 tests passing, 0 failures. No E2E golden file changes needed. Code review: 0 critical. Fixed: replaced std::function recursive find with iterative path-splitting find (removed heap allocation overhead), updated stale learnings entry referencing greedy algorithm. Minor notes: no union-by-rank (irrelevant at current scale), O(N²) comparison same as before (improvement is correctness not performance), std::map for root_to_group provides deterministic ordering. Branch: `milestone-1-array-element-type-refs` (continued).
 
@@ -71,7 +73,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Context-based type splitting (design doc Section 4) is deferred. The design doc notes it is "the less common case."
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
-- `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
+- `<regex>` retained only for ipv6, time, duration, uri formats. The 5 highest-frequency formats (uuid, email, ipv4, date-time, date) now use hand-rolled O(n) matchers (QP-4). Remaining regex usage is unlikely to be a bottleneck since these formats are rare in typical datasets.
 - `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
 - E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
@@ -80,3 +82,5 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - No CLI flag for --max-depth; the default of 64 is sufficient for all realistic use cases. Add if user demand arises.
 - Polymorphic array element type frequencies use an equal-split approximation (total object count / number of registered types). Actual per-type counts would require re-examining each array element against its discriminator, which is deferred.
 - JSON Schema serializer has pre-existing unused code: `used_names` variable (line 329) and `type_name` method (reimplemented inline in `serialize`). Clean up in a future milestone.
+- Hand-rolled email matcher accepts domain labels starting/ending with hyphens and consecutive dots in local/domain parts. This matches the original regex behavior. A stricter RFC 5321/5322-compliant validator would reject these, but for schema inference purposes this permissiveness is acceptable.
+- Hand-rolled datetime and IPv4 matchers validate structure but not value ranges (e.g., month 99 or hour 99 are accepted). This matches the original regex behavior and is appropriate for format detection (not value validation).
