@@ -19,6 +19,7 @@ add_executable(autoschema_tests
     analysis/type_registry_test.cpp
     analysis/refiner_test.cpp
     analysis/refiner_integration_test.cpp
+    analysis/field_descriptor_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE

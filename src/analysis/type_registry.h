@@ -4,6 +4,7 @@
 #include "analysis/type_cluster.h"
 #include "analysis/context_path.h"
 #include "analysis/collection_node.h"
+#include "analysis/field_descriptor.h"
 #include <cassert>
 #include <map>
 #include <set>
@@ -24,6 +25,9 @@ struct RegisteredType {
     // Field-to-child-type mappings: for each field, the index of the type
     // that its values belong to (only for object-valued fields).
     std::map<std::string, size_t> field_type_refs;
+
+    // Per-field statistics computed by Pass 4.
+    std::map<std::string, FieldDescriptor> field_descriptors;
 };
 
 // Flat array of finalized types. The Milestone 5 output.
