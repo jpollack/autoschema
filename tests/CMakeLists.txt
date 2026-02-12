@@ -46,13 +46,23 @@ set_tests_properties(smoke_test PROPERTIES
     PASS_REGULAR_EXPRESSION "autoschema version"
 )
 
-# Parser smoke test: run binary on a test file
-add_test(NAME smoke_parse_ndjson COMMAND $<TARGET_FILE:autoschema> "${CMAKE_SOURCE_DIR}/test_data/simple.ndjson")
+# Smoke test: run binary on NDJSON file and verify JSON output
+add_test(NAME smoke_parse_ndjson
+    COMMAND $<TARGET_FILE:autoschema> "${CMAKE_SOURCE_DIR}/test_data/simple.ndjson")
 set_tests_properties(smoke_parse_ndjson PROPERTIES
-    PASS_REGULAR_EXPRESSION "Parsed 5 records \\(format: ndjson\\)"
+    PASS_REGULAR_EXPRESSION "\"input_format\": \"ndjson\""
 )
 
-add_test(NAME smoke_parse_array COMMAND $<TARGET_FILE:autoschema> "${CMAKE_SOURCE_DIR}/test_data/simple_array.json")
+# Smoke test: run binary on JSON array file and verify JSON output
+add_test(NAME smoke_parse_array
+    COMMAND $<TARGET_FILE:autoschema> "${CMAKE_SOURCE_DIR}/test_data/simple_array.json")
 set_tests_properties(smoke_parse_array PROPERTIES
-    PASS_REGULAR_EXPRESSION "Parsed 5 records \\(format: json_array\\)"
+    PASS_REGULAR_EXPRESSION "\"input_format\": \"json_array\""
+)
+
+# Smoke test: run binary on design doc example and verify JSON output
+add_test(NAME smoke_design_doc_output
+    COMMAND $<TARGET_FILE:autoschema> "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_design_doc_output PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
 )

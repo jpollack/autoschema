@@ -2,6 +2,11 @@
 #include <string>
 #include "parser/input_reader.h"
 #include "parser/json_parser.h"
+#include "analysis/collector.h"
+#include "analysis/variant_detector.h"
+#include "analysis/refiner.h"
+#include "analysis/statistics.h"
+#include "output/serializer.h"
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -31,12 +36,41 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Warning: %s\n", w.c_str());
     }
 
-    std::printf("Parsed %zu records (format: %s)\n",
-                result.records.size(),
-                result.format == autoschema::InputFormat::ndjson ? "ndjson" :
-                result.format == autoschema::InputFormat::json_array ? "json_array" :
-                result.format == autoschema::InputFormat::single_object ? "single_object" :
-                "empty");
+    // Pass 1: Collect
+    autoschema::Collector collector;
+    rc = collector.collect(result.records);
+    if (rc != 0) {
+        std::fprintf(stderr, "Error: data collection failed\n");
+        return 1;
+    }
+
+    // Pass 2: Variant detection
+    autoschema::VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    // Pass 3: Refinement
+    autoschema::Refiner refiner;
+    rc = refiner.refine(node_variants, collector.root());
+    if (rc != 0) {
+        std::fprintf(stderr, "Error: type refinement failed\n");
+        return 1;
+    }
+
+    // Pass 4: Statistics
+    autoschema::TypeRegistry& reg = refiner.registry_mut();
+    autoschema::StatisticsComputer sc;
+    rc = sc.compute(reg);
+    if (rc != 0) {
+        std::fprintf(stderr, "Error: statistics computation failed\n");
+        return 1;
+    }
+
+    // Serialize and output
+    autoschema::Serializer serializer;
+    nlohmann::json output = serializer.serialize(
+        reg, result.records.size(), result.format);
+
+    std::printf("%s\n", output.dump(2).c_str());
 
     return 0;
 }
