@@ -9,6 +9,7 @@ add_executable(autoschema_tests
     analysis/collection_node_test.cpp
     analysis/collector_test.cpp
     analysis/collector_integration_test.cpp
+    analysis/type_cluster_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
