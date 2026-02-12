@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Progress
 
-(starting fresh)
+All 12 tasks complete. 5 hand-rolled matchers (is_uuid, is_email, is_ipv4, is_datetime, is_date) replace std::regex for UUID, email, IPv4, date-time, and date formats. are_digits() helper shared by is_datetime and is_date. std::regex retained for ipv6, time, duration, uri. 37 new edge-case tests (388 total). Zero behavior changes vs regex. Code review: 0 critical, 0 important. Minor: renamed is_*_hand_rolled to is_* for naming consistency, updated stale comment. Deviations from plan: combined test+implementation commits (plan separated them); naming simplified from plan's *_hand_rolled convention.
 
 ## Completed Milestones
 
