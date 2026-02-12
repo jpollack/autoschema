@@ -1,0 +1,32 @@
+// src/analysis/refiner.h
+#pragma once
+
+#include "analysis/variant_detector.h"
+#include "analysis/type_registry.h"
+#include "analysis/collection_node.h"
+#include <vector>
+
+namespace autoschema {
+
+// Pass 3 driver: collects all TypeClusters from Pass 2, runs pairwise
+// equivalence checks across different contexts, merges equivalent types,
+// records structural relationships, and populates the type registry.
+class Refiner {
+public:
+    Refiner() = default;
+
+    // Run Pass 3 on the output of Pass 2.
+    // node_variants: output of VariantDetector::detect_all()
+    // root: the collection tree from Pass 1 (for structural relationship detection)
+    // Returns 0 on success.
+    int refine(const std::vector<NodeVariants>& node_variants,
+               const CollectionNode& root);
+
+    // Access the resulting type registry.
+    const TypeRegistry& registry() const { return registry_; }
+
+private:
+    TypeRegistry registry_;
+};
+
+} // namespace autoschema

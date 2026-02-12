@@ -49,6 +49,7 @@ add_library(autoschema_lib STATIC
     src/analysis/variant_detector.cpp
     src/analysis/type_equivalence.cpp
     src/analysis/type_registry.cpp
+    src/analysis/refiner.cpp
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
