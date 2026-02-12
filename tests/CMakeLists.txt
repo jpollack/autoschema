@@ -18,6 +18,7 @@ add_executable(autoschema_tests
     analysis/type_equivalence_test.cpp
     analysis/type_registry_test.cpp
     analysis/refiner_test.cpp
+    analysis/refiner_integration_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
