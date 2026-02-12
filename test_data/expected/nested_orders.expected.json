@@ -1,0 +1,154 @@
+{
+  "meta": {
+    "input_format": "json_array",
+    "total_records": 2
+  },
+  "root": {
+    "count": 2,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 2,
+      "discriminator": null,
+      "fields": {
+        "customer": {
+          "count": 2,
+          "max_length": 5,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "Alice",
+            "Bob"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "orders": {
+          "count": 2,
+          "element_type": "object",
+          "length": {
+            "max": 2,
+            "mean": 1.5,
+            "min": 1
+          },
+          "presence": 1.0,
+          "type": "array"
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.orders[]"
+      ],
+      "count": 3,
+      "discriminator": null,
+      "fields": {
+        "id": {
+          "count": 3,
+          "is_integer": true,
+          "max": 3,
+          "mean": 2.0,
+          "min": 1,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 3
+        },
+        "items": {
+          "count": 3,
+          "element_type": "object",
+          "length": {
+            "max": 2,
+            "mean": 1.3333333333333333,
+            "min": 1
+          },
+          "presence": 1.0,
+          "type": "array"
+        },
+        "shipping": {
+          "count": 3,
+          "presence": 1.0,
+          "type": 3
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.orders[].items[]"
+      ],
+      "count": 4,
+      "discriminator": null,
+      "fields": {
+        "price": {
+          "count": 4,
+          "is_integer": false,
+          "max": 49.99,
+          "mean": 23.740000000000002,
+          "min": 9.99,
+          "presence": 1.0,
+          "type": "number",
+          "unique_values": 3
+        },
+        "product": {
+          "count": 4,
+          "max_length": 6,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "Gadget",
+            "Gizmo",
+            "Widget"
+          ],
+          "type": "string",
+          "unique_values": 3
+        },
+        "qty": {
+          "count": 4,
+          "is_integer": true,
+          "max": 5,
+          "mean": 2.25,
+          "min": 1,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 3
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.orders[].shipping"
+      ],
+      "count": 3,
+      "discriminator": null,
+      "fields": {
+        "city": {
+          "count": 3,
+          "max_length": 3,
+          "min_length": 2,
+          "presence": 1.0,
+          "sample_values": [
+            "LA",
+            "NYC"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "zip": {
+          "count": 3,
+          "max_length": 5,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "10001",
+            "90001"
+          ],
+          "type": "string",
+          "unique_values": 2
+        }
+      }
+    }
+  ]
+}

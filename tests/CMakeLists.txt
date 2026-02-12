@@ -27,6 +27,7 @@ add_executable(autoschema_tests
     analysis/statistics_integration_test.cpp
     output/serializer_test.cpp
     output/serializer_integration_test.cpp
+    e2e/e2e_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
@@ -36,6 +37,7 @@ target_link_libraries(autoschema_tests PRIVATE
 
 target_compile_definitions(autoschema_tests PRIVATE
     TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/test_data"
+    AUTOSCHEMA_BIN="$<TARGET_FILE:autoschema>"
 )
 
 include(GoogleTest)

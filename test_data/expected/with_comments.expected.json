@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "input_format": "single_object",
+    "total_records": 1
+  },
+  "root": {
+    "count": 1,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 1,
+      "discriminator": null,
+      "fields": {
+        "active": {
+          "count": 1,
+          "presence": 1.0,
+          "true_rate": 1.0,
+          "type": "boolean"
+        },
+        "age": {
+          "count": 1,
+          "is_integer": true,
+          "max": 30,
+          "mean": 30.0,
+          "min": 30,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 1
+        },
+        "name": {
+          "count": 1,
+          "max_length": 5,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "Alice"
+          ],
+          "type": "string",
+          "unique_values": 1,
+          "value_distribution": {
+            "Alice": 1.0
+          }
+        }
+      }
+    }
+  ]
+}

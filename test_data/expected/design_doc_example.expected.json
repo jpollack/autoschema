@@ -1,0 +1,180 @@
+{
+  "meta": {
+    "input_format": "ndjson",
+    "total_records": 4
+  },
+  "root": {
+    "count": 4,
+    "types": [
+      {
+        "frequency": 0.5,
+        "type": 0
+      },
+      {
+        "frequency": 0.5,
+        "type": 1
+      }
+    ]
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 2,
+      "discriminator": {
+        "field": "type",
+        "value": "org"
+      },
+      "fields": {
+        "employee_count": {
+          "count": 2,
+          "is_integer": true,
+          "max": 500,
+          "mean": 275.0,
+          "min": 50,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 2
+        },
+        "id": {
+          "count": 2,
+          "max_length": 5,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "o-001",
+            "o-002"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "name": {
+          "count": 2,
+          "max_length": 11,
+          "min_length": 9,
+          "presence": 1.0,
+          "sample_values": [
+            "Acme Corp",
+            "Widgets Inc"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "tax_id": {
+          "count": 2,
+          "max_length": 10,
+          "min_length": 10,
+          "presence": 1.0,
+          "sample_values": [
+            "12-3456789",
+            "98-7654321"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "type": {
+          "count": 2,
+          "max_length": 3,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "org"
+          ],
+          "type": "string",
+          "unique_values": 1,
+          "value_distribution": {
+            "org": 1.0
+          }
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 2,
+      "discriminator": {
+        "field": "type",
+        "value": "user"
+      },
+      "fields": {
+        "age": {
+          "count": 2,
+          "is_integer": true,
+          "max": 30,
+          "mean": 27.5,
+          "min": 25,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 2
+        },
+        "email": {
+          "count": 2,
+          "format": "email",
+          "max_length": 17,
+          "min_length": 15,
+          "presence": 1.0,
+          "sample_values": [
+            "alice@example.com",
+            "bob@example.com"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "id": {
+          "count": 2,
+          "max_length": 5,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "u-001",
+            "u-002"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "name": {
+          "count": 2,
+          "max_length": 5,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "Alice",
+            "Bob"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "phone": {
+          "count": 1,
+          "max_length": 11,
+          "min_length": 11,
+          "presence": 0.5,
+          "sample_values": [
+            "+1-555-0102"
+          ],
+          "type": "string",
+          "unique_values": 1,
+          "value_distribution": {
+            "+1-555-0102": 1.0
+          }
+        },
+        "type": {
+          "count": 2,
+          "max_length": 4,
+          "min_length": 4,
+          "presence": 1.0,
+          "sample_values": [
+            "user"
+          ],
+          "type": "string",
+          "unique_values": 1,
+          "value_distribution": {
+            "user": 1.0
+          }
+        }
+      }
+    }
+  ]
+}
