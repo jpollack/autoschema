@@ -8,7 +8,7 @@ namespace autoschema {
 
 namespace {
 
-// Compiled regex patterns (lazily initialized via static locals).
+// Format matchers: hand-rolled for high-frequency formats, regex for the rest.
 bool is_uuid(const std::string& s) {
     // UUID format: 8-4-4-4-12 hex chars with hyphens at positions 8,13,18,23
     if (s.size() != 36) return false;
@@ -24,7 +24,7 @@ bool is_uuid(const std::string& s) {
     return true;
 }
 
-bool is_email_hand_rolled(const std::string& s) {
+bool is_email(const std::string& s) {
     // Email: local@domain.tld
     // Local: [a-zA-Z0-9._%+-]+
     // Domain: [a-zA-Z0-9.-]+ with at least one dot
@@ -122,10 +122,65 @@ const std::regex& ipv6_regex() {
     return r;
 }
 
-const std::regex& datetime_regex() {
-    static const std::regex r(
-        "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+\\-]\\d{2}:\\d{2})?$");
-    return r;
+// Helper: check that N chars starting at pos are all digits
+bool are_digits(const std::string& s, size_t pos, size_t count) {
+    if (pos + count > s.size()) return false;
+    for (size_t i = pos; i < pos + count; ++i) {
+        if (s[i] < '0' || s[i] > '9') return false;
+    }
+    return true;
+}
+
+bool is_datetime(const std::string& s) {
+    // Minimum: YYYY-MM-DDThh:mm:ss (19 chars)
+    if (s.size() < 19) return false;
+
+    // YYYY-MM-DD
+    if (!are_digits(s, 0, 4)) return false;
+    if (s[4] != '-') return false;
+    if (!are_digits(s, 5, 2)) return false;
+    if (s[7] != '-') return false;
+    if (!are_digits(s, 8, 2)) return false;
+
+    // T or space separator
+    if (s[10] != 'T' && s[10] != ' ') return false;
+
+    // hh:mm:ss
+    if (!are_digits(s, 11, 2)) return false;
+    if (s[13] != ':') return false;
+    if (!are_digits(s, 14, 2)) return false;
+    if (s[16] != ':') return false;
+    if (!are_digits(s, 17, 2)) return false;
+
+    size_t pos = 19;
+
+    // Optional fractional seconds: .digits
+    if (pos < s.size() && s[pos] == '.') {
+        pos++;
+        if (pos >= s.size() || s[pos] < '0' || s[pos] > '9') return false;
+        while (pos < s.size() && s[pos] >= '0' && s[pos] <= '9') {
+            pos++;
+        }
+    }
+
+    // Optional timezone: Z or +/-hh:mm
+    if (pos < s.size()) {
+        if (s[pos] == 'Z') {
+            pos++;
+        } else if (s[pos] == '+' || s[pos] == '-') {
+            pos++;
+            if (!are_digits(s, pos, 2)) return false;
+            pos += 2;
+            if (pos >= s.size() || s[pos] != ':') return false;
+            pos++;
+            if (!are_digits(s, pos, 2)) return false;
+            pos += 2;
+        } else {
+            return false;
+        }
+    }
+
+    return pos == s.size();
 }
 
 const std::regex& date_regex() {
@@ -168,10 +223,10 @@ bool is_valid_json(const std::string& value) {
 
 bool test_format(const std::string& value, const std::string& format) {
     if (format == "uuid") return is_uuid(value);
-    if (format == "email") return is_email_hand_rolled(value);
+    if (format == "email") return is_email(value);
     if (format == "ipv4") return is_ipv4_hand_rolled(value);
     if (format == "ipv6") return std::regex_match(value, ipv6_regex());
-    if (format == "date-time") return std::regex_match(value, datetime_regex());
+    if (format == "date-time") return is_datetime(value);
     if (format == "date") return std::regex_match(value, date_regex());
     if (format == "time") return std::regex_match(value, time_regex());
     if (format == "duration") return std::regex_match(value, duration_regex());

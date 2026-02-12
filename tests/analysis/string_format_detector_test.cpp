@@ -187,6 +187,40 @@ TEST(StringFormatDetectorTest, DetectsDateTimeWithSpace) {
     EXPECT_EQ(StringFormatDetector::detect(values), "date-time");
 }
 
+TEST(StringFormatDetectorTest, DateTimeFractionalSeconds) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2024-01-15T10:30:00.123456Z", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeNoTimezone) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2024-01-15T10:30:00", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeNegativeOffset) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2024-01-15T10:30:00-05:00", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeSpaceSeparator) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2024-01-15 10:30:00Z", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeEmpty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeTooShort) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2024-01-15T10:30", "date-time"));
+}
+
+TEST(StringFormatDetectorTest, DateTimeBadSeparator) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2024-01-15X10:30:00", "date-time"));
+}
+
 TEST(StringFormatDetectorTest, DetectsDate) {
     std::vector<std::string> values = {"2024-01-15", "2024-02-20"};
     EXPECT_EQ(StringFormatDetector::detect(values), "date");
