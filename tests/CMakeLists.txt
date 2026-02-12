@@ -67,3 +67,46 @@ add_test(NAME smoke_design_doc_output
 set_tests_properties(smoke_design_doc_output PROPERTIES
     PASS_REGULAR_EXPRESSION "\"total_records\": 4"
 )
+
+# Smoke test: --help shows usage
+add_test(NAME smoke_help COMMAND $<TARGET_FILE:autoschema> --help)
+set_tests_properties(smoke_help PROPERTIES
+    PASS_REGULAR_EXPRESSION "autoschema"
+)
+
+# Smoke test: --compact produces valid JSON without newlines in values
+add_test(NAME smoke_compact
+    COMMAND $<TARGET_FILE:autoschema> --compact "${CMAKE_SOURCE_DIR}/test_data/single_object.json")
+set_tests_properties(smoke_compact PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\":1"
+)
+
+# Smoke test: invalid file path returns error
+add_test(NAME smoke_bad_file COMMAND $<TARGET_FILE:autoschema> nonexistent_file.json)
+set_tests_properties(smoke_bad_file PROPERTIES
+    WILL_FAIL true
+)
+
+# Smoke test: --jaccard-threshold is accepted
+add_test(NAME smoke_jaccard_threshold
+    COMMAND $<TARGET_FILE:autoschema> --jaccard-threshold 0.5
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_jaccard_threshold PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --sample-count is accepted
+add_test(NAME smoke_sample_count
+    COMMAND $<TARGET_FILE:autoschema> --sample-count 3
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_sample_count PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --cardinality-threshold is accepted
+add_test(NAME smoke_cardinality_threshold
+    COMMAND $<TARGET_FILE:autoschema> --cardinality-threshold 10
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_cardinality_threshold PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
