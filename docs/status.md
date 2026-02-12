@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Current Milestone
 
@@ -10,7 +10,7 @@ IMPLEMENT
 
 ## Progress
 
-(starting fresh)
+All 16 tasks implemented. Recursion depth limit (default 64) in Collector, VariantDetector, and Refiner. Always-empty arrays produce element_type "unknown". Always-null fields produce type "null". Empty objects handled as valid type with zero fields. Clustering confidence indicator (1.0 for discriminator, Jaccard distance-based for field-set clustering) propagated through TypeCluster → RegisteredType → serialized output (omitted when 1.0). 8 new E2E tests (empty input, empty objects, always-empty arrays, always-null field, single-record stats, deep recursive, messy JSONC, 100K performance). 300 tests total, all passing (up from 259). Code review batch 1: 0 critical, 1 important (depth guard >= vs > — justified deviation). Code review batch 2: 0 critical, 1 important (float comparison for confidence — low risk given current code paths). Batch 3 pending.
 
 ## Completed Milestones
 
@@ -52,7 +52,7 @@ IMPLEMENT
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
 - ObjectObservation stores full JSON values (duplicating memory from input records). This is by design for Pass 2 clustering. Consider optimizing to store indices into the original records vector if memory becomes a concern.
-- No recursion depth limit in Collector::walk() or VariantDetector::detect_recursive() — pathological deeply-nested JSON could cause stack overflow. Consider adding a depth guard in a robustness milestone.
+- Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
 - Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
