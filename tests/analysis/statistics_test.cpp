@@ -551,6 +551,33 @@ TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
     EXPECT_EQ(fd.uniform_element_type.primitive_name, "unknown");
 }
 
+TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
+    // Create a type where field "deleted_at" is always null
+    autoschema::RegisteredType rt;
+    rt.index = 0;
+    rt.count = 3;
+    rt.field_union = {"id", "deleted_at"};
+    rt.objects = {
+        make_obs({"id", "deleted_at"}, {{"id", "a"}, {"deleted_at", nullptr}}),
+        make_obs({"id", "deleted_at"}, {{"id", "b"}, {"deleted_at", nullptr}}),
+        make_obs({"id", "deleted_at"}, {{"id", "c"}, {"deleted_at", nullptr}}),
+    };
+
+    autoschema::TypeRegistry reg;
+    reg.add_type(std::move(rt));
+
+    autoschema::StatisticsComputer sc;
+    int rc = sc.compute(reg);
+    ASSERT_EQ(rc, 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("deleted_at");
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_TRUE(fd.uniform_type.is_primitive);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "null");
+    EXPECT_EQ(fd.count, 0u);  // count is non-null observations
+    EXPECT_DOUBLE_EQ(fd.presence, 1.0);
+}
+
 TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     // Build a type with a string field that has 6 unique values out of 200 observations
     RegisteredType type;
