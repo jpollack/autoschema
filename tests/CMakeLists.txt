@@ -20,6 +20,7 @@ add_executable(autoschema_tests
     analysis/refiner_test.cpp
     analysis/refiner_integration_test.cpp
     analysis/field_descriptor_test.cpp
+    analysis/string_format_detector_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
