@@ -278,3 +278,36 @@ TEST(JsonParserTest, EmptyArray) {
     EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
     EXPECT_TRUE(result.records.empty());
 }
+
+TEST(JsonParserTest, DesignDocExample) {
+    std::string file_content;
+    {
+        std::ifstream f(kTestDataDir + "/design_doc_example.ndjson");
+        ASSERT_TRUE(f.is_open()) << "Cannot open design_doc_example.ndjson";
+        std::ostringstream ss;
+        ss << f.rdbuf();
+        file_content = ss.str();
+    }
+
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(file_content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::ndjson);
+    ASSERT_EQ(result.records.size(), 4u);
+
+    // First two are users
+    EXPECT_EQ(result.records[0]["type"], "user");
+    EXPECT_EQ(result.records[1]["type"], "user");
+    // Last two are orgs
+    EXPECT_EQ(result.records[2]["type"], "org");
+    EXPECT_EQ(result.records[3]["type"], "org");
+
+    // Verify specific fields
+    EXPECT_EQ(result.records[0]["name"], "Alice");
+    EXPECT_EQ(result.records[0]["email"], "alice@example.com");
+    EXPECT_EQ(result.records[0]["age"], 30);
+    EXPECT_EQ(result.records[2]["name"], "Acme Corp");
+    EXPECT_EQ(result.records[2]["employee_count"], 500);
+}
