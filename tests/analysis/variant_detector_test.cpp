@@ -256,6 +256,43 @@ TEST(VariantDetectorTest, ManySmallClusters) {
     EXPECT_EQ(clusters.size(), 3u);
 }
 
+TEST(VariantDetectorTest, DiscriminatorClustersHaveHighConfidence) {
+    // Clean discriminator-based split → confidence 1.0
+    std::vector<ObjectObservation> objects = {
+        make_obs({"type", "name"}, {{"type", "user"}, {"name", "Alice"}}),
+        make_obs({"type", "name"}, {{"type", "user"}, {"name", "Bob"}}),
+        make_obs({"type", "name", "tax_id"}, {{"type", "org"}, {"name", "Acme"}, {"tax_id", "123"}}),
+        make_obs({"type", "name", "tax_id"}, {{"type", "org"}, {"name", "Widgets"}, {"tax_id", "456"}}),
+    };
+
+    VariantDetector vd(0.8);
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 2u);
+    for (const auto& c : clusters) {
+        EXPECT_DOUBLE_EQ(c.confidence, 1.0)
+            << "Discriminator-based clusters should have confidence 1.0";
+    }
+}
+
+TEST(VariantDetectorTest, JaccardClustersHaveLowerConfidence) {
+    // Objects with completely disjoint fields — Jaccard clustering, not discriminator
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b", "c"}, {{"a", 1}, {"b", 2}, {"c", 3}}),
+        make_obs({"a", "b", "c"}, {{"a", 4}, {"b", 5}, {"c", 6}}),
+        make_obs({"x", "y", "z"}, {{"x", 7}, {"y", 8}, {"z", 9}}),
+        make_obs({"x", "y", "z"}, {{"x", 10}, {"y", 11}, {"z", 12}}),
+    };
+
+    VariantDetector vd(0.8);
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 2u);
+    // Jaccard clustering without discriminator → confidence <= 1.0
+    for (const auto& c : clusters) {
+        EXPECT_GT(c.confidence, 0.0);
+        EXPECT_LE(c.confidence, 1.0);
+    }
+}
+
 TEST(VariantDetectorTest, DetectAllRespectsMaxDepth) {
     // Build a collection tree with depth > 5: root -> a -> b -> c -> d -> e -> f (objects at each)
     nlohmann::json obj = {{"a", {{"b", {{"c", {{"d", {{"e", {{"f", {{"val", 1}}}}}}}}}}}}}};

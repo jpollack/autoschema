@@ -3,6 +3,7 @@
 #include "analysis/discriminator.h"
 #include "analysis/jaccard_cluster.h"
 #include "analysis/value_refinement.h"
+#include <algorithm>
 
 namespace autoschema {
 
@@ -53,6 +54,27 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
         auto sub_clusters = refine_by_values(cluster);
         for (auto& sc : sub_clusters) {
             refined.push_back(std::move(sc));
+        }
+    }
+
+    // Compute confidence for Jaccard-clustered results
+    if (refined.size() == 1) {
+        refined[0].confidence = 1.0;  // single cluster = no ambiguity
+    } else {
+        for (size_t i = 0; i < refined.size(); ++i) {
+            double min_distance = 1.0;
+            for (size_t j = 0; j < refined.size(); ++j) {
+                if (i == j) continue;
+                double sim = jaccard_similarity(refined[i].field_union, refined[j].field_union);
+                double dist = 1.0 - sim;
+                if (dist < min_distance) min_distance = dist;
+            }
+            double threshold_distance = 1.0 - threshold_;
+            if (threshold_distance > 0.0) {
+                refined[i].confidence = std::min(1.0, min_distance / threshold_distance);
+            } else {
+                refined[i].confidence = 1.0;
+            }
         }
     }
 
