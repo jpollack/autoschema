@@ -160,3 +160,76 @@ TEST(RefinerTest, MergePreservesDiscriminator) {
     EXPECT_EQ(refiner.registry().at(0).discriminator->field, "type");
     EXPECT_EQ(refiner.registry().at(0).discriminator->value, "user");
 }
+
+TEST(RefinerTest, StructuralRelationship_FieldPointsToType) {
+    // Setup: use Collector + VariantDetector to build a realistic scenario.
+    // Root objects have an "address" field that is always an object with {street, city, zip}.
+    std::vector<json> records = {
+        json::parse(R"({"name":"Alice","address":{"street":"123 Main","city":"NY","zip":"10001"}})"),
+        json::parse(R"({"name":"Bob","address":{"street":"456 Oak","city":"LA","zip":"90001"}})")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+
+    // Should have 2 types: root type (name, address) and address type (street, city, zip)
+    ASSERT_EQ(refiner.registry().size(), 2u);
+
+    // Find the root type (the one at context "root")
+    size_t root_idx = SIZE_MAX;
+    size_t addr_idx = SIZE_MAX;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        for (const auto& ctx : refiner.registry().at(i).contexts) {
+            if (ctx.str() == "root") root_idx = i;
+            if (ctx.str() == "root.address") addr_idx = i;
+        }
+    }
+    ASSERT_NE(root_idx, SIZE_MAX);
+    ASSERT_NE(addr_idx, SIZE_MAX);
+
+    // The root type should have a field_type_ref mapping "address" -> addr_idx
+    auto it = refiner.registry().at(root_idx).field_type_refs.find("address");
+    ASSERT_NE(it, refiner.registry().at(root_idx).field_type_refs.end());
+    EXPECT_EQ(it->second, addr_idx);
+}
+
+TEST(RefinerTest, StructuralRelationship_ArrayOfObjects) {
+    // Root objects have an "items" array of objects
+    std::vector<json> records = {
+        json::parse(R"({"name":"Order1","items":[{"sku":"A","qty":1},{"sku":"B","qty":2}]})"),
+        json::parse(R"({"name":"Order2","items":[{"sku":"C","qty":3}]})")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+
+    // Should have 2 types: root order type and item type
+    ASSERT_EQ(refiner.registry().size(), 2u);
+
+    // Verify each type exists at the right context path
+    size_t root_idx = SIZE_MAX;
+    size_t item_idx = SIZE_MAX;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        for (const auto& ctx : refiner.registry().at(i).contexts) {
+            if (ctx.str() == "root") root_idx = i;
+            if (ctx.str() == "root.items[]") item_idx = i;
+        }
+    }
+    ASSERT_NE(root_idx, SIZE_MAX);
+    ASSERT_NE(item_idx, SIZE_MAX);
+    EXPECT_NE(root_idx, item_idx);
+}

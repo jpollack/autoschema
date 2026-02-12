@@ -5,7 +5,7 @@
 namespace autoschema {
 
 int Refiner::refine(const std::vector<NodeVariants>& node_variants,
-                    const CollectionNode& /*root*/) {
+                    const CollectionNode& root) {
     registry_ = TypeRegistry{};
 
     // Collect all clusters with their context paths
@@ -82,7 +82,52 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
         registry_.add_type(std::move(rt));
     }
 
+    // Build context-path to type-index mapping for structural relationships
+    ContextTypeMap context_to_types;
+    for (size_t i = 0; i < registry_.size(); ++i) {
+        for (const auto& ctx : registry_.at(i).contexts) {
+            context_to_types[ctx.str()].push_back(i);
+        }
+    }
+
+    // Walk the collection tree to detect structural relationships
+    detect_structural_refs(root, context_to_types);
+
     return 0;
+}
+
+void Refiner::detect_structural_refs(const CollectionNode& node,
+                                      const ContextTypeMap& context_to_types) {
+    // For each type registered at this context, check if its fields
+    // point to other registered types (via field children)
+    auto it = context_to_types.find(node.context().str());
+    if (it != context_to_types.end()) {
+        for (size_t type_idx : it->second) {
+            auto& rt = registry_.at_mut(type_idx);
+
+            // Check field children: if a field child has objects (and thus types
+            // in the registry), record the mapping
+            for (const auto& [field_name, child] : node.field_children()) {
+                // Direct object field
+                auto child_it = context_to_types.find(child.context().str());
+                if (child_it != context_to_types.end() && !child_it->second.empty()) {
+                    // If exactly one type at this child context, it's a direct ref
+                    if (child_it->second.size() == 1) {
+                        rt.field_type_refs[field_name] = child_it->second[0];
+                    }
+                    // Multiple types = polymorphic field, skip for now
+                }
+            }
+        }
+    }
+
+    // Recurse into children
+    for (const auto& [field_name, child] : node.field_children()) {
+        detect_structural_refs(child, context_to_types);
+    }
+    if (node.has_element_child()) {
+        detect_structural_refs(node.element_child(), context_to_types);
+    }
 }
 
 } // namespace autoschema

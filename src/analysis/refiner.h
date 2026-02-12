@@ -4,6 +4,7 @@
 #include "analysis/variant_detector.h"
 #include "analysis/type_registry.h"
 #include "analysis/collection_node.h"
+#include <unordered_map>
 #include <vector>
 
 namespace autoschema {
@@ -26,6 +27,11 @@ public:
     const TypeRegistry& registry() const { return registry_; }
 
 private:
+    using ContextTypeMap = std::unordered_map<std::string, std::vector<size_t>>;
+
+    void detect_structural_refs(const CollectionNode& node,
+                                const ContextTypeMap& context_to_types);
+
     TypeRegistry registry_;
 };
 
