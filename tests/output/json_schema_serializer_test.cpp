@@ -630,3 +630,119 @@ TEST(JsonSchemaSerializerTest, RequiredThresholdConfigurable) {
     EXPECT_TRUE(has_name);
     EXPECT_FALSE(has_phone);
 }
+
+TEST(JsonSchemaSerializerTest, ArrayWithObjectElementRef) {
+    TypeRegistry reg;
+
+    // Type 0: root with "items" array containing objects of type 1
+    RegisteredType rt_root = make_simple_type("root", {"name", "items"}, 5);
+    FieldDescriptor fd_name;
+    fd_name.presence = 1.0;
+    fd_name.count = 5;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    rt_root.field_descriptors["name"] = fd_name;
+
+    FieldDescriptor fd_items;
+    fd_items.presence = 1.0;
+    fd_items.count = 5;
+    fd_items.is_uniform_type = true;
+    fd_items.uniform_type.is_primitive = true;
+    fd_items.uniform_type.primitive_name = "array";
+    fd_items.has_array_stats = true;
+    fd_items.length_min = 1;
+    fd_items.length_max = 5;
+    fd_items.has_uniform_element_type = true;
+    fd_items.uniform_element_type.is_primitive = false;
+    fd_items.uniform_element_type.type_index = 1;
+    rt_root.field_descriptors["items"] = fd_items;
+
+    reg.add_type(std::move(rt_root));
+
+    // Type 1: item
+    RegisteredType rt_item = make_simple_type("root.items[]", {"sku", "qty"}, 10);
+    FieldDescriptor fd_sku;
+    fd_sku.presence = 1.0;
+    fd_sku.count = 10;
+    fd_sku.is_uniform_type = true;
+    fd_sku.uniform_type.is_primitive = true;
+    fd_sku.uniform_type.primitive_name = "string";
+    rt_item.field_descriptors["sku"] = fd_sku;
+    FieldDescriptor fd_qty;
+    fd_qty.presence = 1.0;
+    fd_qty.count = 10;
+    fd_qty.is_uniform_type = true;
+    fd_qty.uniform_type.is_primitive = true;
+    fd_qty.uniform_type.primitive_name = "integer";
+    fd_qty.has_number_stats = true;
+    fd_qty.is_integer = true;
+    fd_qty.num_min = 1;
+    fd_qty.num_max = 10;
+    rt_item.field_descriptors["qty"] = fd_qty;
+
+    reg.add_type(std::move(rt_item));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // The items field should have items: { $ref: "#/$defs/items" }
+    auto& prop = output["$defs"]["root"]["properties"]["items"];
+    EXPECT_EQ(prop["type"], "array");
+    ASSERT_TRUE(prop.contains("items"));
+    EXPECT_EQ(prop["items"]["$ref"], "#/$defs/items");
+}
+
+TEST(JsonSchemaSerializerTest, ArrayWithMixedElementRefs) {
+    TypeRegistry reg;
+
+    // Type 0: root with "data" array containing mixed object types
+    RegisteredType rt_root = make_simple_type("root", {"data"}, 5);
+    FieldDescriptor fd_data;
+    fd_data.presence = 1.0;
+    fd_data.count = 5;
+    fd_data.is_uniform_type = true;
+    fd_data.uniform_type.is_primitive = true;
+    fd_data.uniform_type.primitive_name = "array";
+    fd_data.has_array_stats = true;
+    fd_data.length_min = 1;
+    fd_data.length_max = 3;
+    fd_data.has_uniform_element_type = false;
+
+    TypeFrequency tf1;
+    tf1.type_ref.is_primitive = false;
+    tf1.type_ref.type_index = 1;
+    tf1.frequency = 0.6;
+    fd_data.mixed_element_types.push_back(tf1);
+
+    TypeFrequency tf2;
+    tf2.type_ref.is_primitive = true;
+    tf2.type_ref.primitive_name = "string";
+    tf2.frequency = 0.4;
+    fd_data.mixed_element_types.push_back(tf2);
+
+    rt_root.field_descriptors["data"] = fd_data;
+    reg.add_type(std::move(rt_root));
+
+    // Type 1: item
+    RegisteredType rt_item = make_simple_type("root.data[]", {"id"}, 3);
+    FieldDescriptor fd_id;
+    fd_id.presence = 1.0;
+    fd_id.count = 3;
+    fd_id.is_uniform_type = true;
+    fd_id.uniform_type.is_primitive = true;
+    fd_id.uniform_type.primitive_name = "string";
+    rt_item.field_descriptors["id"] = fd_id;
+    reg.add_type(std::move(rt_item));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // The data field should have items: { anyOf: [{$ref: "#/$defs/data"}, {type: "string"}] }
+    auto& prop = output["$defs"]["root"]["properties"]["data"];
+    EXPECT_EQ(prop["type"], "array");
+    ASSERT_TRUE(prop["items"].contains("anyOf"));
+    EXPECT_EQ(prop["items"]["anyOf"].size(), 2u);
+    EXPECT_EQ(prop["items"]["anyOf"][0]["$ref"], "#/$defs/data");
+    EXPECT_EQ(prop["items"]["anyOf"][1]["type"], "string");
+}

@@ -37,7 +37,8 @@ private:
 
     // Convert a primitive type name to a JSON Schema type
     nlohmann::json primitive_to_schema(const std::string& type_name,
-                                       const FieldDescriptor& fd) const;
+                                       const FieldDescriptor& fd,
+                                       const std::map<size_t, std::string>& type_names) const;
 
     // Map autoschema format strings to JSON Schema format strings
     static std::string map_format(const std::string& format);

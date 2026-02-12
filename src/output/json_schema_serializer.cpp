@@ -75,7 +75,8 @@ std::string JsonSchemaSerializer::type_name(const RegisteredType& rt, size_t ind
 }
 
 json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
-                                               const FieldDescriptor& fd) const {
+                                               const FieldDescriptor& fd,
+                                               const std::map<size_t, std::string>& type_names) const {
     json schema;
 
     if (type_name_str == "string") {
@@ -128,7 +129,13 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
             schema["maxItems"] = fd.length_max;
 
             if (fd.has_uniform_element_type) {
-                if (fd.uniform_element_type.primitive_name != "unknown") {
+                if (!fd.uniform_element_type.is_primitive) {
+                    // Array of registered object type → $ref
+                    auto it = type_names.find(fd.uniform_element_type.type_index);
+                    if (it != type_names.end()) {
+                        schema["items"] = {{"$ref", "#/$defs/" + it->second}};
+                    }
+                } else if (fd.uniform_element_type.primitive_name != "unknown") {
                     json items;
                     items["type"] = fd.uniform_element_type.primitive_name;
                     schema["items"] = items;
@@ -137,7 +144,14 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
                 json any_of = json::array();
                 for (const auto& tf : fd.mixed_element_types) {
                     json item;
-                    item["type"] = tf.type_ref.primitive_name;
+                    if (!tf.type_ref.is_primitive) {
+                        auto it = type_names.find(tf.type_ref.type_index);
+                        if (it != type_names.end()) {
+                            item["$ref"] = "#/$defs/" + it->second;
+                        }
+                    } else {
+                        item["type"] = tf.type_ref.primitive_name;
+                    }
                     any_of.push_back(item);
                 }
                 schema["items"] = {{"anyOf", any_of}};
@@ -161,7 +175,7 @@ json JsonSchemaSerializer::field_to_schema(const FieldDescriptor& fd,
                 return schema;
             }
         }
-        return primitive_to_schema(fd.uniform_type.primitive_name, fd);
+        return primitive_to_schema(fd.uniform_type.primitive_name, fd, type_names);
     }
 
     // Mixed type case
@@ -191,7 +205,7 @@ json JsonSchemaSerializer::field_to_schema(const FieldDescriptor& fd,
             return schema;
         }
         // Nullable primitive → type array
-        json schema = primitive_to_schema(tf.type_ref.primitive_name, fd);
+        json schema = primitive_to_schema(tf.type_ref.primitive_name, fd, type_names);
         // Replace "type" with array ["typename", "null"]
         if (schema.contains("type") && schema["type"].is_string()) {
             json type_arr = json::array();
