@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+IMPLEMENT
 
 ## Master Plan
 
@@ -15,6 +15,7 @@ docs/plans/2026-02-12-quality-performance-plan.md
 ## Progress
 
 (starting fresh)
+Plan: docs/plans/milestone-3-order-independent-merging.md
 
 ## Completed Milestones
 
