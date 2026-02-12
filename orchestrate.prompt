@@ -26,9 +26,9 @@ This project runs unattended. You MUST NOT stop to ask the human for input, feed
 
 **Instead of asking for help when stuck (TDD, debugging):**
 - Try your best approach.
-- If systematic-debugging reaches 3+ failed fix attempts (suggesting an architectural problem): stop the IMPLEMENT phase cleanly, update docs/status.md Progress with a detailed description of the problem and what you tried, set Phase to IMPLEMENT (so the next run picks it up with fresh context), commit, and stop. This is the one case where stopping early is correct.
+- If systematic-debugging reaches 4+ failed fix attempts (suggesting an architectural problem): stop the IMPLEMENT phase cleanly, update docs/status.md Progress with a detailed description of the problem and what you tried, set Phase to IMPLEMENT (so the next run picks it up with fresh context), commit, and stop. This is the one case where stopping early is correct.
 
-**The ONLY reason to stop and request human intervention** is a truly unrecoverable situation: disk full, can't install dependencies, repository corrupted, or similar infrastructure failure. Not "I'm unsure which approach is better."
+**The ONLY reason to stop and request human intervention** is a truly unrecoverable situation: disk full, can't install dependencies, repository corrupted, or similar infrastructure failure. Not "I'm unsure which approach is better."  In this case you MUST write a file named 'DONE' to the root project directory containing the reason. Presence of this file is the only way to stop execution.
 
 ---
 
@@ -117,4 +117,4 @@ You are reviewing the completed milestone.
 
 ## If Phase = COMPLETE
 
-All milestones are done. Print "autoschema: all milestones complete." and stop.
+All milestones are done. write "autoschema: all milestones complete." to a file named 'DONE' in the project root directory, and stop.
