@@ -2,6 +2,7 @@ add_executable(autoschema_tests
     foundation_test.cpp
     parser/parse_result_test.cpp
     parser/input_reader_test.cpp
+    parser/format_detector_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
