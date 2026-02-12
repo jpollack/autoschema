@@ -92,8 +92,10 @@ std::optional<std::string> find_discriminator(
         // Check cardinality: 2-50 unique values
         if (unique_values.size() < 2 || unique_values.size() > 50) continue;
 
-        // Partition and measure distinctness
+        // Partition and measure distinctness (exclude objects missing this field)
         auto partitions = partition_by_field(objects, field);
+        partitions.erase("");
+        if (partitions.size() < 2) continue;
         double distinctness = measure_partition_distinctness(partitions);
         if (distinctness > best_distinctness) {
             best_distinctness = distinctness;

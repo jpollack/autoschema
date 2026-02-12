@@ -15,12 +15,10 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
     for (const auto& field : cluster.field_union) {
         // Count how many objects have this field as a string
         std::set<std::string> unique_values;
-        size_t string_count = 0;
         for (const auto& obs : cluster.objects) {
             auto it = obs.field_values.find(field);
             if (it == obs.field_values.end()) continue;
             if (!it->second.is_string()) continue;
-            ++string_count;
             unique_values.insert(it->second.get<std::string>());
             if (unique_values.size() > 50) break;
         }

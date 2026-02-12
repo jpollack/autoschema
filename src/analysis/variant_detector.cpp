@@ -28,9 +28,8 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
             clusters.push_back(std::move(tc));
         }
         // Add objects missing the discriminator to the largest cluster
-        auto full_partitions = partition_by_field(objects, *disc_field);
-        auto missing_it = full_partitions.find("");
-        if (missing_it != full_partitions.end() && !missing_it->second.empty() && !clusters.empty()) {
+        auto missing_it = partitions.find("");
+        if (missing_it != partitions.end() && !missing_it->second.empty() && !clusters.empty()) {
             size_t largest = 0;
             for (size_t i = 1; i < clusters.size(); ++i) {
                 if (clusters[i].objects.size() > clusters[largest].objects.size()) {
