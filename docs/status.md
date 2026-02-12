@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Current Milestone
 
@@ -10,7 +10,13 @@ IMPLEMENT
 
 ## Progress
 
-(starting fresh)
+All 13 tasks complete. 88 tests (46 previous + 42 new), all passing.
+
+Deviations from plan:
+- Added `field_children_mut()` accessor to CollectionNode to fix const-correctness issue when marking absent fields in Collector::walk.
+- Fixed Collector to skip `get_element_child()` for empty arrays (plan didn't guard against empty array creating phantom child).
+- Added `<cassert>` and debug asserts to `element_child()` / `element_child_mut()` per code review.
+- Removed unused `<vector>` include from context_path.h per code review.
 
 ## Completed Milestones
 
