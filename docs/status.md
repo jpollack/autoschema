@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Current Milestone
 
@@ -10,7 +10,7 @@ IMPLEMENT
 
 ## Progress
 
-(starting fresh)
+All 12 tasks complete. FieldDescriptor data structure, StringFormatDetector (10 formats with regex, priority ordering, early elimination), CardinalityClassifier (empty/constant/categorical/unique/freeform), StatisticsComputer (Pass 4 driver: presence rate, type frequencies, string/number/boolean/array stats, format detection, cardinality, JSON-in-string detection, integer refinement). 59 new tests (234 total), all passing. Integration tests exercise full 4-pass pipeline with design doc example data.
 
 ## Completed Milestones
 
