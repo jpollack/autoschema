@@ -1,0 +1,4 @@
+{"type":"user","id":"u-001","name":"Alice","email":"alice@example.com","age":30}
+{"type":"user","id":"u-002","name":"Bob","email":"bob@example.com","age":25,"phone":"+1-555-0102"}
+{"type":"org","id":"o-001","name":"Acme Corp","tax_id":"12-3456789","employee_count":500}
+{"type":"org","id":"o-002","name":"Widgets Inc","tax_id":"98-7654321","employee_count":50}
