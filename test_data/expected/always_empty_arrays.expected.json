@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "input_format": "ndjson",
+    "total_records": 3
+  },
+  "root": {
+    "count": 3,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 3,
+      "discriminator": null,
+      "fields": {
+        "id": {
+          "count": 3,
+          "max_length": 1,
+          "min_length": 1,
+          "presence": 1.0,
+          "sample_values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "type": "string",
+          "unique_values": 3
+        },
+        "name": {
+          "count": 3,
+          "max_length": 5,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "Alice",
+            "Bob",
+            "Carol"
+          ],
+          "type": "string",
+          "unique_values": 3
+        },
+        "tags": {
+          "count": 3,
+          "element_type": "unknown",
+          "length": {
+            "max": 0,
+            "mean": 0.0,
+            "min": 0
+          },
+          "presence": 1.0,
+          "type": "array"
+        }
+      }
+    }
+  ]
+}

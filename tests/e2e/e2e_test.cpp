@@ -309,6 +309,32 @@ TEST(E2ETest, EmptyObjects) {
     EXPECT_GE(actual["types"].size(), 1u);
 }
 
+TEST(E2ETest, AlwaysEmptyArrays) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/always_empty_arrays.ndjson", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    std::string expected_str = read_file(std::string(TEST_DATA_DIR) + "/expected/always_empty_arrays.expected.json");
+    json expected = json::parse(expected_str, nullptr, false);
+    ASSERT_FALSE(expected.is_discarded());
+
+    expect_json_eq(actual, expected);
+
+    // Verify the tags field has element_type "unknown"
+    bool found_tags = false;
+    for (const auto& type : actual["types"]) {
+        if (type["fields"].contains("tags")) {
+            found_tags = true;
+            EXPECT_EQ(type["fields"]["tags"]["element_type"], "unknown");
+            break;
+        }
+    }
+    EXPECT_TRUE(found_tags) << "Should find a type with tags field";
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;
