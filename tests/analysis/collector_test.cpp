@@ -255,6 +255,33 @@ TEST(CollectorTest, ArrayAtRoot) {
     EXPECT_EQ(elem.scalars().number_count(), 3u);
 }
 
+TEST(CollectorTest, DepthLimitPreventsInfiniteRecursion) {
+    // Build a deeply nested JSON: {"a": {"a": {"a": ... }}} to depth 100
+    nlohmann::json deep = nlohmann::json::object();
+    nlohmann::json* current = &deep;
+    for (int i = 0; i < 100; ++i) {
+        (*current)["a"] = nlohmann::json::object();
+        current = &((*current)["a"]);
+    }
+    (*current)["leaf"] = "value";
+
+    autoschema::Collector collector;
+    collector.set_max_depth(10);
+    int rc = collector.collect({deep});
+    ASSERT_EQ(rc, 0);
+
+    // The walk should stop at depth 10. Check that field children exist
+    // only up to depth 10 (root = depth 0, so 10 levels of "a").
+    const autoschema::CollectionNode* node = &collector.root();
+    int depth = 0;
+    while (node->field_children().count("a") && depth < 20) {
+        node = &node->field_children().at("a");
+        ++depth;
+    }
+    // Should stop at depth 10 — the walk does not go deeper
+    EXPECT_EQ(depth, 10);
+}
+
 TEST(CollectorTest, AbsentFieldTracking) {
     Collector c;
     std::vector<json> records = {

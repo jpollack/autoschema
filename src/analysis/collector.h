@@ -19,9 +19,13 @@ public:
     const CollectionNode& root() const { return root_; }
     CollectionNode& root_mut() { return root_; }
 
+    void set_max_depth(size_t depth) { max_depth_ = depth; }
+    size_t max_depth() const { return max_depth_; }
+
 private:
-    void walk(const nlohmann::json& value, CollectionNode& node);
+    void walk(const nlohmann::json& value, CollectionNode& node, size_t depth);
     CollectionNode root_;
+    size_t max_depth_ = 64;
 };
 
 } // namespace autoschema

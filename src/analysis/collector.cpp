@@ -9,12 +9,14 @@ Collector::Collector() : root_(ContextPath()) {}
 
 int Collector::collect(const std::vector<nlohmann::json>& records) {
     for (const auto& record : records) {
-        walk(record, root_);
+        walk(record, root_, 0);
     }
     return 0;
 }
 
-void Collector::walk(const nlohmann::json& value, CollectionNode& node) {
+void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t depth) {
+    if (depth >= max_depth_) return;
+
     node.increment_visit();
 
     if (value.is_null()) {
@@ -29,7 +31,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node) {
         for (auto& [key, val] : value.items()) {
             present_fields.insert(key);
             auto& child = node.get_field_child(key);
-            walk(val, child);
+            walk(val, child, depth + 1);
         }
         // Mark absent fields: any field_children that exist but weren't in this object
         for (auto& [field_name, child_node] : node.field_children_mut()) {
@@ -44,7 +46,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node) {
         if (!value.empty()) {
             auto& elem_node = node.get_element_child();
             for (const auto& elem : value) {
-                walk(elem, elem_node);
+                walk(elem, elem_node, depth + 1);
             }
         }
         return;
