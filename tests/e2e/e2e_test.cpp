@@ -379,6 +379,24 @@ TEST(E2ETest, SingleRecordStatsMinimal) {
     }
 }
 
+TEST(E2ETest, DeepRecursiveStructure) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/deep_recursive.json", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 1);
+    // Should discover types at multiple depths without crashing
+    EXPECT_GE(actual["types"].size(), 1u);
+
+    // Verify valid JSON output (round-trip)
+    std::string re_serialized = actual.dump();
+    json re_parsed = json::parse(re_serialized, nullptr, false);
+    EXPECT_FALSE(re_parsed.is_discarded());
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;

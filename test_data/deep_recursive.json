@@ -1,0 +1,24 @@
+[
+  {
+    "id": "root",
+    "value": "top",
+    "children": [
+      {
+        "id": "child1",
+        "value": "mid",
+        "children": [
+          {
+            "id": "grandchild1",
+            "value": "leaf",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "child2",
+        "value": "mid2",
+        "children": []
+      }
+    ]
+  }
+]
