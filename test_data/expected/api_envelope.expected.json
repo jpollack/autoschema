@@ -27,7 +27,7 @@
         },
         "results": {
           "count": 1,
-          "element_type": "object",
+          "element_type": 1,
           "length": {
             "max": 5,
             "mean": 5.0,

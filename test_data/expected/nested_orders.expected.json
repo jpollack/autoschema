@@ -29,7 +29,7 @@
         },
         "orders": {
           "count": 2,
-          "element_type": "object",
+          "element_type": 1,
           "length": {
             "max": 2,
             "mean": 1.5,
@@ -59,7 +59,7 @@
         },
         "items": {
           "count": 3,
-          "element_type": "object",
+          "element_type": 2,
           "length": {
             "max": 2,
             "mean": 1.3333333333333333,

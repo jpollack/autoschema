@@ -29,7 +29,7 @@
         },
         "teams": {
           "count": 2,
-          "element_type": "object",
+          "element_type": 1,
           "length": {
             "max": 2,
             "mean": 1.5,
@@ -54,7 +54,7 @@
         },
         "members": {
           "count": 3,
-          "element_type": "object",
+          "element_type": 3,
           "length": {
             "max": 3,
             "mean": 2.3333333333333335,
