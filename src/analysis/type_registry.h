@@ -4,6 +4,7 @@
 #include "analysis/type_cluster.h"
 #include "analysis/context_path.h"
 #include "analysis/collection_node.h"
+#include <cassert>
 #include <map>
 #include <set>
 #include <string>
@@ -13,9 +14,9 @@ namespace autoschema {
 
 // A finalized type in the registry with an integer index.
 struct RegisteredType {
-    size_t index;                                   // position in the types array
+    size_t index = 0;                               // position in the types array
     std::vector<ContextPath> contexts;              // where in the tree this type was found
-    size_t count;                                   // how many objects of this type
+    size_t count = 0;                               // how many objects of this type
     std::set<std::string> field_union;              // union of all field names
     std::optional<Discriminator> discriminator;     // discriminator if detected
     std::vector<ObjectObservation> objects;          // member objects (for stats in Pass 4)
@@ -37,8 +38,8 @@ public:
     const std::vector<RegisteredType>& types() const { return types_; }
     std::vector<RegisteredType>& types_mut() { return types_; }
     size_t size() const { return types_.size(); }
-    const RegisteredType& at(size_t index) const { return types_.at(index); }
-    RegisteredType& at_mut(size_t index) { return types_.at(index); }
+    const RegisteredType& at(size_t index) const { assert(index < types_.size()); return types_[index]; }
+    RegisteredType& at_mut(size_t index) { assert(index < types_.size()); return types_[index]; }
 
 private:
     std::vector<RegisteredType> types_;
