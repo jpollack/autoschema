@@ -522,3 +522,34 @@ TEST(StatisticsComputerTest, MultipleTypes) {
     EXPECT_TRUE(reg.at(0).field_descriptors.at("name").has_string_stats);
     EXPECT_TRUE(reg.at(1).field_descriptors.at("score").has_number_stats);
 }
+
+TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
+    // Build a type with a string field that has 6 unique values out of 200 observations
+    RegisteredType type;
+    type.index = 0;
+    type.field_union = {"status"};
+    for (int i = 0; i < 200; ++i) {
+        std::string val = "val" + std::to_string(i % 6);
+        type.objects.push_back(make_obs({"status"}, {{"status", val}}));
+    }
+    type.count = 200;
+
+    TypeRegistry reg;
+    reg.add_type(type);
+
+    // With default threshold (50): 6 unique, ratio 0.03 → categorical → value_distribution present
+    StatisticsComputer sc_default;
+    sc_default.compute(reg);
+    EXPECT_FALSE(reg.at(0).field_descriptors.at("status").value_distribution.empty());
+
+    // Reset by recomputing with threshold=5: 6 unique > 5 → freeform → no value_distribution
+    TypeRegistry reg2;
+    RegisteredType type2 = reg.at(0);
+    type2.field_descriptors.clear();
+    reg2.add_type(std::move(type2));
+
+    StatisticsComputer sc_custom;
+    sc_custom.set_cardinality_threshold(5);
+    sc_custom.compute(reg2);
+    EXPECT_TRUE(reg2.at(0).field_descriptors.at("status").value_distribution.empty());
+}

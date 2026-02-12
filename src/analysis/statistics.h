@@ -19,11 +19,14 @@ public:
     // Configuration
     void set_sample_count(size_t n) { sample_count_ = n; }
     size_t sample_count() const { return sample_count_; }
+    void set_cardinality_threshold(size_t n) { cardinality_threshold_ = n; }
+    size_t cardinality_threshold() const { return cardinality_threshold_; }
 
 private:
     void compute_field_stats(RegisteredType& type, const std::string& field_name);
 
     size_t sample_count_ = 10;
+    size_t cardinality_threshold_ = 50;
 };
 
 } // namespace autoschema
