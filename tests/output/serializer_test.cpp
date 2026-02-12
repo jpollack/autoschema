@@ -363,3 +363,146 @@ TEST(SerializerTest, NestedTypeNotAtRoot) {
     // Both types in the types array
     EXPECT_EQ(output["types"].size(), 2u);
 }
+
+TEST(SerializerTest, NumberFieldStats) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 3;
+    rt.field_union = {"age"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 3;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "integer";
+    fd.has_number_stats = true;
+    fd.num_min = 20;
+    fd.num_max = 40;
+    fd.num_mean = 30;
+    fd.is_integer = true;
+    fd.num_unique_values = 3;
+    rt.field_descriptors["age"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 3, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["age"];
+    EXPECT_EQ(field["type"], "integer");
+    EXPECT_EQ(field["min"], 20);
+    EXPECT_EQ(field["max"], 40);
+    EXPECT_EQ(field["mean"], 30);
+    EXPECT_EQ(field["is_integer"], true);
+    EXPECT_EQ(field["unique_values"], 3);
+}
+
+TEST(SerializerTest, BooleanFieldStats) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 4;
+    rt.field_union = {"active"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 4;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "boolean";
+    fd.has_boolean_stats = true;
+    fd.true_rate = 0.75;
+    rt.field_descriptors["active"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 4, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["active"];
+    EXPECT_EQ(field["type"], "boolean");
+    EXPECT_DOUBLE_EQ(field["true_rate"].get<double>(), 0.75);
+    EXPECT_FALSE(field.contains("min"));  // no number stats
+}
+
+TEST(SerializerTest, ArrayFieldStats) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 2;
+    rt.field_union = {"tags"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 2;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "array";
+    fd.has_array_stats = true;
+    fd.length_min = 1;
+    fd.length_max = 3;
+    fd.length_mean = 2.0;
+    fd.has_uniform_element_type = true;
+    fd.uniform_element_type.is_primitive = true;
+    fd.uniform_element_type.primitive_name = "string";
+    rt.field_descriptors["tags"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 2, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["tags"];
+    EXPECT_EQ(field["type"], "array");
+    EXPECT_EQ(field["length"]["min"], 1);
+    EXPECT_EQ(field["length"]["max"], 3);
+    EXPECT_DOUBLE_EQ(field["length"]["mean"].get<double>(), 2.0);
+    EXPECT_EQ(field["element_type"], "string");
+    EXPECT_FALSE(field.contains("element_types"));
+}
+
+TEST(SerializerTest, ArrayFieldWithMixedElementTypes) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 2;
+    rt.field_union = {"data"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 2;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "array";
+    fd.has_array_stats = true;
+    fd.length_min = 2;
+    fd.length_max = 2;
+    fd.length_mean = 2.0;
+    fd.has_uniform_element_type = false;
+
+    TypeFrequency tf_str;
+    tf_str.type_ref.is_primitive = true;
+    tf_str.type_ref.primitive_name = "string";
+    tf_str.frequency = 0.5;
+    fd.mixed_element_types.push_back(tf_str);
+
+    TypeFrequency tf_num;
+    tf_num.type_ref.is_primitive = true;
+    tf_num.type_ref.primitive_name = "number";
+    tf_num.frequency = 0.5;
+    fd.mixed_element_types.push_back(tf_num);
+
+    rt.field_descriptors["data"] = fd;
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 2, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["data"];
+    EXPECT_FALSE(field.contains("element_type"));
+    ASSERT_TRUE(field.contains("element_types"));
+    EXPECT_EQ(field["element_types"].size(), 2u);
+    EXPECT_EQ(field["element_types"][0]["type"], "string");
+}
