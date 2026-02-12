@@ -6,13 +6,95 @@
 namespace autoschema {
 
 std::string strip_comments(const std::string& input) {
-    // Stub — implemented in Task 7
-    return input;
+    std::string result;
+    result.reserve(input.size());
+    bool in_string = false;
+    size_t i = 0;
+
+    while (i < input.size()) {
+        if (in_string) {
+            if (input[i] == '\\' && i + 1 < input.size()) {
+                result += input[i];
+                result += input[i + 1];
+                i += 2;
+                continue;
+            }
+            if (input[i] == '"') {
+                in_string = false;
+            }
+            result += input[i];
+            ++i;
+            continue;
+        }
+
+        if (input[i] == '"') {
+            in_string = true;
+            result += input[i];
+            ++i;
+            continue;
+        }
+
+        // Single-line comment
+        if (i + 1 < input.size() && input[i] == '/' && input[i + 1] == '/') {
+            while (i < input.size() && input[i] != '\n') ++i;
+            continue;
+        }
+
+        // Multi-line comment
+        if (i + 1 < input.size() && input[i] == '/' && input[i + 1] == '*') {
+            i += 2;
+            while (i + 1 < input.size() && !(input[i] == '*' && input[i + 1] == '/')) ++i;
+            if (i + 1 < input.size()) i += 2;
+            continue;
+        }
+
+        result += input[i];
+        ++i;
+    }
+
+    return result;
 }
 
 std::string remove_trailing_commas(const std::string& input) {
-    // Stub — implemented in Task 7
-    return input;
+    std::string result;
+    result.reserve(input.size());
+    bool in_string = false;
+
+    for (size_t i = 0; i < input.size(); ++i) {
+        if (in_string) {
+            if (input[i] == '\\' && i + 1 < input.size()) {
+                result += input[i];
+                result += input[i + 1];
+                ++i;
+                continue;
+            }
+            if (input[i] == '"') {
+                in_string = false;
+            }
+            result += input[i];
+            continue;
+        }
+
+        if (input[i] == '"') {
+            in_string = true;
+            result += input[i];
+            continue;
+        }
+
+        if (input[i] == ',') {
+            // Look ahead past whitespace for } or ]
+            size_t j = i + 1;
+            while (j < input.size() && (input[j] == ' ' || input[j] == '\t' ||
+                                         input[j] == '\n' || input[j] == '\r')) ++j;
+            if (j < input.size() && (input[j] == '}' || input[j] == ']')) {
+                continue; // skip trailing comma
+            }
+        }
+
+        result += input[i];
+    }
+
+    return result;
 }
 
 static int parse_ndjson(const std::string& content, std::vector<nlohmann::json>& records,

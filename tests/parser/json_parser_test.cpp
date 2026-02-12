@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <fstream>
 #include <sstream>
+#include <nlohmann/json.hpp>
 #include "parser/json_parser.h"
 
 namespace {
@@ -131,4 +132,77 @@ TEST(JsonParserTest, ParseJsonArrayOfScalars) {
     EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
     ASSERT_EQ(result.records.size(), 3u);
     EXPECT_EQ(result.records[0], 1);
+}
+
+TEST(StripCommentsTest, SingleLineComment) {
+    std::string input = "{\n  \"a\": 1 // comment\n}";
+    std::string result = autoschema::strip_comments(input);
+    EXPECT_EQ(result.find("//"), std::string::npos);
+    EXPECT_NE(result.find("\"a\""), std::string::npos);
+}
+
+TEST(StripCommentsTest, MultiLineComment) {
+    std::string input = "{\n  /* comment */\n  \"a\": 1\n}";
+    std::string result = autoschema::strip_comments(input);
+    EXPECT_EQ(result.find("/*"), std::string::npos);
+    EXPECT_NE(result.find("\"a\""), std::string::npos);
+}
+
+TEST(StripCommentsTest, PreservesStringContents) {
+    std::string input = "{\"url\": \"http://example.com\"}";
+    std::string result = autoschema::strip_comments(input);
+    EXPECT_NE(result.find("http://example.com"), std::string::npos);
+}
+
+TEST(StripCommentsTest, PreservesSlashInString) {
+    std::string input = "{\"path\": \"a/b/* not a comment */c\"}";
+    std::string result = autoschema::strip_comments(input);
+    EXPECT_NE(result.find("a/b/* not a comment */c"), std::string::npos);
+}
+
+TEST(RemoveTrailingCommasTest, TrailingCommaInObject) {
+    std::string input = "{\"a\": 1, \"b\": 2,}";
+    std::string result = autoschema::remove_trailing_commas(input);
+    auto parsed = nlohmann::json::parse(result, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded());
+    EXPECT_EQ(parsed["a"], 1);
+    EXPECT_EQ(parsed["b"], 2);
+}
+
+TEST(RemoveTrailingCommasTest, TrailingCommaInArray) {
+    std::string input = "[1, 2, 3,]";
+    std::string result = autoschema::remove_trailing_commas(input);
+    auto parsed = nlohmann::json::parse(result, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded());
+    EXPECT_EQ(parsed.size(), 3u);
+}
+
+TEST(RemoveTrailingCommasTest, PreservesCommaInString) {
+    std::string input = "{\"msg\": \"hello,\"}";
+    std::string result = autoschema::remove_trailing_commas(input);
+    auto parsed = nlohmann::json::parse(result, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded());
+    EXPECT_EQ(parsed["msg"], "hello,");
+}
+
+TEST(JsonParserTest, ParseWithComments) {
+    std::string file_content;
+    {
+        std::ifstream f(kTestDataDir + "/with_comments.jsonc");
+        std::ostringstream ss;
+        ss << f.rdbuf();
+        file_content = ss.str();
+    }
+
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(file_content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    ASSERT_EQ(result.records.size(), 1u);
+    EXPECT_EQ(result.records[0]["name"], "Alice");
+    EXPECT_EQ(result.records[0]["age"], 30);
+    EXPECT_EQ(result.records[0]["active"], true);
+    // Should have warnings about comments and trailing commas
+    EXPECT_FALSE(result.warnings.empty());
 }
