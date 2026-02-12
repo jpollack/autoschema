@@ -26,7 +26,7 @@ public:
     explicit CollectionNode(ContextPath context);
 
     // Record that this location was visited with an object value.
-    void observe_object(const nlohmann::json& obj);
+    void observe_object(const nlohmann::json& obj, const std::string& source_context = "");
 
     // Record that this location was visited with a scalar value.
     void observe_scalar(const nlohmann::json& value);

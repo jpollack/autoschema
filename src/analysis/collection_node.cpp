@@ -5,12 +5,13 @@ namespace autoschema {
 
 CollectionNode::CollectionNode(ContextPath context) : context_(std::move(context)) {}
 
-void CollectionNode::observe_object(const nlohmann::json& obj) {
+void CollectionNode::observe_object(const nlohmann::json& obj, const std::string& source_context) {
     ObjectObservation obs;
     for (auto& [key, val] : obj.items()) {
         obs.field_names.insert(key);
         obs.field_values[key] = val;
     }
+    obs.source_context = source_context;
     objects_.push_back(std::move(obs));
 }
 
