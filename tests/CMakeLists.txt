@@ -14,6 +14,7 @@ add_executable(autoschema_tests
     analysis/discriminator_test.cpp
     analysis/value_refinement_test.cpp
     analysis/variant_detector_test.cpp
+    analysis/variant_detector_integration_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
