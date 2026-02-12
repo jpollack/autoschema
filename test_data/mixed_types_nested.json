@@ -1,0 +1,19 @@
+[
+  {
+    "id": 1,
+    "events": [
+      {"type": "click", "target": "button", "x": 100, "y": 200},
+      {"type": "click", "target": "link", "x": 50, "y": 75},
+      {"type": "view", "page": "/home", "duration": 30},
+      {"type": "view", "page": "/about", "duration": 15}
+    ]
+  },
+  {
+    "id": 2,
+    "events": [
+      {"type": "click", "target": "image", "x": 300, "y": 400},
+      {"type": "view", "page": "/products", "duration": 60},
+      {"type": "purchase", "item": "widget", "amount": 29.99, "currency": "USD"}
+    ]
+  }
+]

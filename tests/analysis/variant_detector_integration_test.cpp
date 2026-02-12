@@ -167,3 +167,39 @@ TEST(VariantDetectorIntegrationTest, LargeMixedData) {
     EXPECT_EQ(results[0].clusters[1].discriminator->value, "user");
     EXPECT_EQ(results[0].clusters[1].objects.size(), 500u);
 }
+
+TEST(VariantDetectorIntegrationTest, MixedTypesNested) {
+    std::ifstream file(kTestDataDir + "/mixed_types_nested.json");
+    ASSERT_TRUE(file.is_open());
+    std::ostringstream ss;
+    ss << file.rdbuf();
+    std::string content = ss.str();
+
+    ParseResult parse_result;
+    std::string error;
+    int rc = autoschema::parse_json(content, parse_result, error);
+    ASSERT_EQ(rc, 0) << error;
+    ASSERT_EQ(parse_result.records.size(), 2u);
+
+    Collector collector;
+    rc = collector.collect(parse_result.records);
+    ASSERT_EQ(rc, 0);
+
+    VariantDetector detector;
+    auto results = detector.detect_all(collector.root());
+
+    // Find root.events[] results
+    auto events_it = std::find_if(results.begin(), results.end(),
+        [](const NodeVariants& nv) { return nv.context.str() == "root.events[]"; });
+    ASSERT_NE(events_it, results.end());
+
+    // Events should split into multiple clusters (click, view, purchase have different fields)
+    // "type" field is a discriminator
+    EXPECT_GE(events_it->clusters.size(), 2u);
+
+    // All clusters should have discriminator on "type"
+    for (const auto& cluster : events_it->clusters) {
+        ASSERT_TRUE(cluster.discriminator.has_value());
+        EXPECT_EQ(cluster.discriminator->field, "type");
+    }
+}
