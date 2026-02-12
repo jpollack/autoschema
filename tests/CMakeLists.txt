@@ -5,6 +5,7 @@ add_executable(autoschema_tests
     parser/format_detector_test.cpp
     parser/json_parser_test.cpp
     analysis/context_path_test.cpp
+    analysis/scalar_accumulator_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
