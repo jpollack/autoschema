@@ -21,7 +21,11 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
         }
     }
 
-    // Pairwise equivalence: merge types from different contexts
+    // Pairwise equivalence: merge types from different contexts.
+    // Note: this greedy algorithm compares against the representative (first)
+    // cluster in each group, so results may be order-dependent in edge cases.
+    // Context-based splitting (design doc Section 4) is deferred — the design
+    // doc notes it is "the less common case."
     std::vector<bool> merged(all_clusters.size(), false);
     // Groups of equivalent clusters (indices into all_clusters)
     std::vector<std::vector<size_t>> groups;

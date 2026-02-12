@@ -337,7 +337,7 @@ TEST(RefinerTest, TypeIndicesAreSequential) {
     }
 }
 
-TEST(RefinerTest, MergedTypeFieldUnionIsCombined) {
+TEST(RefinerTest, LowJaccardTypesRemainSeparate) {
     // Two clusters at different contexts: one has {a, b, c}, other has {a, b, d}
     // Jaccard = 2/4 = 0.5 < 0.9 => NOT merged (different types)
     NodeVariants nv1;

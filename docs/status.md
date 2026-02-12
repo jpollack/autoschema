@@ -2,17 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-5: Pass 3: Contextual Refinement
+6: Pass 4: Statistics & Format Detection
 
 ## Progress
 
-All 9 tasks complete. 31 new tests (174 total), all passing. Components: TypeEquivalence (Jaccard > 0.9 + discriminator match), TypeRegistry (flat array with sequential indices, field_type_refs), Refiner (pairwise cross-context merging, structural relationship detection via collection tree walk). Code review: addressed uninitialized RegisteredType members and replaced throwing at() with assert + operator[]. Minor notes: O(n^2) pairwise is fine for expected cluster counts, TypeCluster copies could be optimized later.
+(starting fresh)
 
 ## Completed Milestones
+
+5: Pass 3: Contextual Refinement — TypeEquivalence (Jaccard > 0.9 + discriminator field-name match), TypeRegistry (flat array with sequential indices, field_type_refs), Refiner (pairwise cross-context merging, structural relationship detection via collection tree walk). 31 new tests (174 total), all passing. Code review: no critical issues; documented known limitations (greedy pairwise order-dependence, context-based splitting deferred). Renamed misleading test. Branch: `milestone-3-recursive-data-collection` (continued).
 
 4: Pass 2: Variant Detection — TypeCluster/Discriminator data structures, Jaccard similarity and agglomerative clustering with hash-group deduplication, discriminator detection (95% presence, string values, 2-50 cardinality, partition distinctness), value-based cluster refinement, VariantDetector driver with detect_variants() and recursive detect_all(). 55 new tests (143 total), all passing. Code review: clean — no critical or important issues, removed unused include. Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -47,3 +49,6 @@ All 9 tasks complete. 31 new tests (174 total), all passing. Components: TypeEqu
 - No recursion depth limit in Collector::walk() or VariantDetector::detect_recursive() — pathological deeply-nested JSON could cause stack overflow. Consider adding a depth guard in a robustness milestone.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
+- Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
+- Context-based type splitting (design doc Section 4) is deferred to a future milestone. The design doc notes it is "the less common case."
+- Array-of-objects field references are not yet captured in `field_type_refs` — only direct object-valued fields are mapped. This gap should be addressed in the output serialization milestone.
