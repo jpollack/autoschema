@@ -4,58 +4,76 @@ Read docs/status.md. It contains a Phase field with one of: PLAN_NEEDED, IMPLEME
 
 Execute the matching section below, then stop.
 
+IMPORTANT: Each phase below specifies required skills. You MUST invoke these skills using the Skill tool BEFORE doing any other work for that phase. The skills contain detailed workflows that govern how you operate. Follow them.
+
 ---
 
 ## If Phase = PLAN_NEEDED
 
+**Required skill:** Invoke `superpowers:writing-plans` before doing anything else.
+
 You are creating the detailed implementation plan for the milestone shown in "Current Milestone."
 
-1. Read docs/plans/2026-02-11-master-project-plan.md — find the section for this milestone.
-2. Read docs/plans/2026-02-11-autoschema-design.md — the spec.
-3. Read any existing source code from previous milestones to understand the current interfaces and conventions.
-4. Write a detailed milestone plan to docs/plans/milestone-N-<name>.md where N is the milestone number and <name> is a short kebab-case name. The plan must have:
+1. Invoke the `superpowers:writing-plans` skill. Follow its instructions for plan structure, task granularity, and format.
+2. Read docs/plans/2026-02-11-master-project-plan.md — find the section for this milestone.
+3. Read docs/plans/2026-02-11-autoschema-design.md — the spec.
+4. Read any existing source code from previous milestones to understand the current interfaces and conventions.
+5. Write the detailed milestone plan to docs/plans/milestone-N-<name>.md where N is the milestone number and <name> is a short kebab-case name. The plan must follow the writing-plans skill format and include:
    - Exact file paths for every file to create or modify.
    - Exact code for each step (not pseudocode, not "add validation here" — real C++ that compiles).
    - Exact test commands with expected outcomes.
    - Small tasks (one test, one function, one commit each).
    - TDD order: write failing test first, then implementation, then verify, then commit.
    - The design doc pseudocode translated directly to C++ — do not reinvent the algorithms.
-5. Update docs/status.md: set Phase to IMPLEMENT, clear Progress to "(starting fresh)".
-6. Commit the plan and status update.
-7. Stop.
+6. Update docs/status.md: set Phase to IMPLEMENT, clear Progress to "(starting fresh)".
+7. Commit the plan and status update.
+8. Stop.
 
 ---
 
 ## If Phase = IMPLEMENT
 
+**Required skill:** Invoke `superpowers:executing-plans` before doing anything else.
+
+**Additional skills to invoke as needed:**
+- `superpowers:test-driven-development` — invoke when writing tests and implementations within tasks.
+- `superpowers:systematic-debugging` — invoke if you encounter a bug, test failure, or unexpected behavior.
+
 You are implementing from the current milestone plan.
 
-1. Read docs/status.md — note the "Current Milestone" and "Progress" fields.
-2. Find and read the milestone plan in docs/plans/.
-3. Determine where to resume: if Progress says "(starting fresh)" start at Task 1. Otherwise, start after the last completed task noted in Progress.
-4. Execute tasks sequentially:
+1. Invoke the `superpowers:executing-plans` skill. Follow its instructions for task execution, review checkpoints, and commit workflow.
+2. Read docs/status.md — note the "Current Milestone" and "Progress" fields.
+3. Find and read the milestone plan in docs/plans/.
+4. Determine where to resume: if Progress says "(starting fresh)" start at Task 1. Otherwise, start after the last completed task noted in Progress.
+5. Execute tasks sequentially following the executing-plans skill workflow:
    - Write the test/code exactly as the plan specifies.
    - Run the build and tests after each task.
-   - If a test fails, debug and fix before moving on.
+   - If a test fails, invoke `superpowers:systematic-debugging` and fix before moving on.
    - If the plan is wrong (API doesn't exist, wrong assumption), fix it inline and note the deviation.
    - Commit at every commit point the plan specifies.
-5. After completing all tasks OR if you are running low on context:
+6. After completing all tasks OR if you are running low on context:
    - If ALL tasks are done: update docs/status.md Phase to REVIEW.
    - If tasks remain: keep Phase as IMPLEMENT, update Progress to note exactly which tasks are done (e.g., "Tasks 1-6 complete. Next: Task 7.").
    - Note any deviations from the plan under Progress.
-6. Commit the status update.
-7. Stop.
+7. Commit the status update.
+8. Stop.
 
 ---
 
 ## If Phase = REVIEW
 
+**Required skill:** Invoke `superpowers:verification-before-completion` before doing anything else.
+
+**Additional skill:** Invoke `superpowers:requesting-code-review` to review the milestone's implementation.
+
 You are reviewing the completed milestone.
 
-1. Build the project and run all tests. Record the results.
-2. Read the milestone plan's completion checklist (at the bottom of the plan). Verify each item.
-3. If tests fail or checklist items are incomplete: set Phase back to IMPLEMENT, note what needs fixing in Progress, commit, stop.
-4. If everything passes:
+1. Invoke the `superpowers:verification-before-completion` skill. Follow its instructions — run verification commands and confirm output before making any success claims.
+2. Build the project and run all tests. Record the actual output.
+3. Read the milestone plan's completion checklist (at the bottom of the plan). Verify each item with evidence.
+4. Invoke `superpowers:requesting-code-review` to review the code written during this milestone.
+5. If tests fail or checklist items are incomplete: set Phase back to IMPLEMENT, note what needs fixing in Progress, commit, stop.
+6. If everything passes:
    a. Update docs/status.md:
       - Move the current milestone to "Completed Milestones."
       - Set "Current Milestone" to the next milestone number and name (from the master plan).
@@ -66,8 +84,8 @@ You are reviewing the completed milestone.
    b. Update CLAUDE.md if there are new build commands, conventions, or architecture details that future sessions need.
    c. Update docs/plans/2026-02-11-master-project-plan.md if learnings require changing future milestone scope or interfaces.
    d. Commit all updates.
-5. If all 9 milestones are complete: set Phase to COMPLETE.
-6. Stop.
+7. If all 9 milestones are complete: set Phase to COMPLETE.
+8. Stop.
 
 ---
 
