@@ -1,6 +1,9 @@
 // src/analysis/refiner.cpp
 #include "analysis/refiner.h"
 #include "analysis/type_equivalence.h"
+#include <numeric>
+#include <functional>
+#include <map>
 
 namespace autoschema {
 
@@ -21,32 +24,47 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
         }
     }
 
-    // Pairwise equivalence: merge types from different contexts.
-    // Note: this greedy algorithm compares against the representative (first)
-    // cluster in each group, so results may be order-dependent in edge cases.
-    // Context-based splitting (design doc Section 4) is deferred — the design
-    // doc notes it is "the less common case."
-    std::vector<bool> merged(all_clusters.size(), false);
-    // Groups of equivalent clusters (indices into all_clusters)
-    std::vector<std::vector<size_t>> groups;
+    // Union-find for order-independent transitive equivalence.
+    // parent[i] == i means i is a root.
+    std::vector<size_t> parent(all_clusters.size());
+    std::iota(parent.begin(), parent.end(), size_t{0});
 
+    // Find with path compression
+    std::function<size_t(size_t)> find = [&](size_t x) -> size_t {
+        if (parent[x] != x) parent[x] = find(parent[x]);
+        return parent[x];
+    };
+
+    // Unite two elements
+    auto unite = [&](size_t x, size_t y) {
+        size_t rx = find(x), ry = find(y);
+        if (rx != ry) parent[rx] = ry;
+    };
+
+    // All-pairs comparison: for every cross-context pair, if equivalent, unite
     for (size_t i = 0; i < all_clusters.size(); ++i) {
-        if (merged[i]) continue;
-
-        std::vector<size_t> group = {i};
-
         for (size_t j = i + 1; j < all_clusters.size(); ++j) {
-            if (merged[j]) continue;
             // Only merge across different contexts
             if (all_clusters[i].context == all_clusters[j].context) continue;
 
-            if (types_are_equivalent(all_clusters[i].cluster, all_clusters[j].cluster, equivalence_threshold_)) {
-                group.push_back(j);
-                merged[j] = true;
+            if (types_are_equivalent(all_clusters[i].cluster,
+                                     all_clusters[j].cluster,
+                                     equivalence_threshold_)) {
+                unite(i, j);
             }
         }
-        merged[i] = true;
-        groups.push_back(std::move(group));
+    }
+
+    // Collect groups from union-find roots
+    std::map<size_t, std::vector<size_t>> root_to_group;
+    for (size_t i = 0; i < all_clusters.size(); ++i) {
+        root_to_group[find(i)].push_back(i);
+    }
+
+    std::vector<std::vector<size_t>> groups;
+    groups.reserve(root_to_group.size());
+    for (auto& [root, members] : root_to_group) {
+        groups.push_back(std::move(members));
     }
 
     // Build registered types from groups
