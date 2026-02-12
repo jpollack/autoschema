@@ -397,6 +397,19 @@ TEST(E2ETest, DeepRecursiveStructure) {
     EXPECT_FALSE(re_parsed.is_discarded());
 }
 
+TEST(E2ETest, MessyJsonWithCommentsAndTrailingCommas) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/messy_json.jsonc", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 2);
+    // Should have parsed both records despite comments and trailing commas
+    EXPECT_GE(actual["types"].size(), 1u);
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;

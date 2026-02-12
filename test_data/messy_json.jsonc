@@ -1,0 +1,21 @@
+// Configuration data with various non-standard features
+[
+  /* First record */
+  {
+    "id": 1,
+    "name": "Alice",
+    "settings": {
+      "theme": "dark",
+      "notifications": true,
+    },
+  },
+  // Second record with trailing commas everywhere
+  {
+    "id": 2,
+    "name": "Bob",
+    "settings": {
+      "theme": "light",
+      "notifications": false,
+    },
+  },
+]
