@@ -13,6 +13,7 @@ add_executable(autoschema_tests
     analysis/jaccard_cluster_test.cpp
     analysis/discriminator_test.cpp
     analysis/value_refinement_test.cpp
+    analysis/variant_detector_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE

@@ -1,0 +1,222 @@
+// tests/analysis/variant_detector_test.cpp
+#include <gtest/gtest.h>
+#include "analysis/variant_detector.h"
+#include "analysis/collector.h"
+#include <nlohmann/json.hpp>
+
+using autoschema::VariantDetector;
+using autoschema::TypeCluster;
+using autoschema::ObjectObservation;
+using autoschema::NodeVariants;
+using autoschema::Collector;
+using json = nlohmann::json;
+
+static ObjectObservation make_obs(std::set<std::string> fields,
+                                   std::map<std::string, json> values) {
+    ObjectObservation obs;
+    obs.field_names = std::move(fields);
+    obs.field_values = std::move(values);
+    return obs;
+}
+
+// --- detect_variants (single node) tests ---
+
+TEST(VariantDetectorTest, EmptyObjects) {
+    VariantDetector vd;
+    auto clusters = vd.detect_variants({});
+    EXPECT_TRUE(clusters.empty());
+}
+
+TEST(VariantDetectorTest, SingleObject) {
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"name", "age"}, {{"name", "Alice"}, {"age", 30}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 1u);
+    EXPECT_EQ(clusters[0].objects.size(), 1u);
+    EXPECT_FALSE(clusters[0].discriminator.has_value());
+}
+
+TEST(VariantDetectorTest, UniformObjects) {
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"name", "age"}, {{"name", "Alice"}, {"age", 30}}),
+        make_obs({"name", "age"}, {{"name", "Bob"}, {"age", 25}}),
+        make_obs({"name", "age"}, {{"name", "Charlie"}, {"age", 35}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 1u);
+    EXPECT_EQ(clusters[0].objects.size(), 3u);
+}
+
+TEST(VariantDetectorTest, DiscriminatorBasedSplit) {
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"type", "id", "name", "email", "age"},
+                 {{"type", "user"}, {"id", "u1"}, {"name", "Alice"}, {"email", "a@b.com"}, {"age", 30}}),
+        make_obs({"type", "id", "name", "email", "age"},
+                 {{"type", "user"}, {"id", "u2"}, {"name", "Bob"}, {"email", "b@b.com"}, {"age", 25}}),
+        make_obs({"type", "id", "name", "tax_id", "employee_count"},
+                 {{"type", "org"}, {"id", "o1"}, {"name", "Acme"}, {"tax_id", "12-34"}, {"employee_count", 500}}),
+        make_obs({"type", "id", "name", "tax_id", "employee_count"},
+                 {{"type", "org"}, {"id", "o2"}, {"name", "Widgets"}, {"tax_id", "98-76"}, {"employee_count", 50}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 2u);
+
+    // Both clusters should have discriminators
+    for (const auto& c : clusters) {
+        ASSERT_TRUE(c.discriminator.has_value());
+        EXPECT_EQ(c.discriminator->field, "type");
+    }
+
+    // Sort by discriminator value for determinism
+    std::sort(clusters.begin(), clusters.end(),
+              [](const TypeCluster& a, const TypeCluster& b) {
+                  return a.discriminator->value < b.discriminator->value;
+              });
+    EXPECT_EQ(clusters[0].discriminator->value, "org");
+    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[1].discriminator->value, "user");
+    EXPECT_EQ(clusters[1].objects.size(), 2u);
+}
+
+TEST(VariantDetectorTest, JaccardFallback) {
+    // No discriminator field, but distinct field sets → Jaccard clustering
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"name", "email", "age"}, {{"name", "Alice"}, {"email", "a@b.com"}, {"age", 30}}),
+        make_obs({"name", "email", "age"}, {{"name", "Bob"}, {"email", "b@b.com"}, {"age", 25}}),
+        make_obs({"company", "tax_id", "revenue"}, {{"company", "Acme"}, {"tax_id", "12-34"}, {"revenue", 1000000}}),
+        make_obs({"company", "tax_id", "revenue"}, {{"company", "Widgets"}, {"tax_id", "98-76"}, {"revenue", 500000}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 2u);
+    for (const auto& c : clusters) {
+        EXPECT_EQ(c.objects.size(), 2u);
+    }
+}
+
+TEST(VariantDetectorTest, DesignDocExample) {
+    VariantDetector vd;
+    std::vector<ObjectObservation> objects = {
+        make_obs({"type", "id", "name", "email", "age"},
+                 {{"type", "user"}, {"id", "u-001"}, {"name", "Alice"},
+                  {"email", "alice@example.com"}, {"age", 30}}),
+        make_obs({"type", "id", "name", "email", "age", "phone"},
+                 {{"type", "user"}, {"id", "u-002"}, {"name", "Bob"},
+                  {"email", "bob@example.com"}, {"age", 25}, {"phone", "+1-555-0102"}}),
+        make_obs({"type", "id", "name", "tax_id", "employee_count"},
+                 {{"type", "org"}, {"id", "o-001"}, {"name", "Acme Corp"},
+                  {"tax_id", "12-3456789"}, {"employee_count", 500}}),
+        make_obs({"type", "id", "name", "tax_id", "employee_count"},
+                 {{"type", "org"}, {"id", "o-002"}, {"name", "Widgets Inc"},
+                  {"tax_id", "98-7654321"}, {"employee_count", 50}})
+    };
+    auto clusters = vd.detect_variants(objects);
+    ASSERT_EQ(clusters.size(), 2u);
+
+    std::sort(clusters.begin(), clusters.end(),
+              [](const TypeCluster& a, const TypeCluster& b) {
+                  return a.discriminator->value < b.discriminator->value;
+              });
+
+    // Org cluster
+    EXPECT_EQ(clusters[0].discriminator->value, "org");
+    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_TRUE(clusters[0].field_union.count("tax_id"));
+    EXPECT_TRUE(clusters[0].field_union.count("employee_count"));
+
+    // User cluster
+    EXPECT_EQ(clusters[1].discriminator->value, "user");
+    EXPECT_EQ(clusters[1].objects.size(), 2u);
+    EXPECT_TRUE(clusters[1].field_union.count("email"));
+    EXPECT_TRUE(clusters[1].field_union.count("age"));
+}
+
+// --- detect_all (recursive) tests ---
+
+TEST(VariantDetectorDetectAllTest, FlatUniformRecords) {
+    Collector c;
+    std::vector<json> records = {
+        {{"name", "Alice"}, {"age", 30}},
+        {{"name", "Bob"}, {"age", 25}}
+    };
+    c.collect(records);
+
+    VariantDetector vd;
+    auto results = vd.detect_all(c.root());
+
+    // Only root has objects
+    ASSERT_EQ(results.size(), 1u);
+    EXPECT_EQ(results[0].context.str(), "root");
+    EXPECT_EQ(results[0].clusters.size(), 1u);
+    EXPECT_EQ(results[0].clusters[0].objects.size(), 2u);
+}
+
+TEST(VariantDetectorDetectAllTest, NestedArrayOfObjects) {
+    Collector c;
+    std::vector<json> records = {
+        {{"name", "Alice"}, {"orders", json::array({{{"id", 1}}, {{"id", 2}}})}},
+        {{"name", "Bob"}, {"orders", json::array({{{"id", 3}}})}}
+    };
+    c.collect(records);
+
+    VariantDetector vd;
+    auto results = vd.detect_all(c.root());
+
+    // Two nodes with objects: root and root.orders[]
+    ASSERT_EQ(results.size(), 2u);
+
+    // Sort by context path for determinism
+    std::sort(results.begin(), results.end(),
+              [](const NodeVariants& a, const NodeVariants& b) {
+                  return a.context.str() < b.context.str();
+              });
+
+    EXPECT_EQ(results[0].context.str(), "root");
+    EXPECT_EQ(results[0].clusters.size(), 1u);
+    EXPECT_EQ(results[0].clusters[0].objects.size(), 2u);
+
+    EXPECT_EQ(results[1].context.str(), "root.orders[]");
+    EXPECT_EQ(results[1].clusters.size(), 1u);
+    EXPECT_EQ(results[1].clusters[0].objects.size(), 3u);
+}
+
+TEST(VariantDetectorDetectAllTest, MixedTypesInNestedArray) {
+    Collector c;
+    std::vector<json> records = {
+        {{"items", json::array({
+            {{"type", "book"}, {"title", "Foo"}, {"isbn", "123"}},
+            {{"type", "dvd"}, {"title", "Bar"}, {"duration", 120}}
+        })}}
+    };
+    c.collect(records);
+
+    VariantDetector vd;
+    auto results = vd.detect_all(c.root());
+
+    // root and root.items[] both have objects
+    ASSERT_EQ(results.size(), 2u);
+    std::sort(results.begin(), results.end(),
+              [](const NodeVariants& a, const NodeVariants& b) {
+                  return a.context.str() < b.context.str();
+              });
+
+    // root.items[] should split into 2 clusters
+    auto& items_variants = results[1];
+    EXPECT_EQ(items_variants.context.str(), "root.items[]");
+    EXPECT_EQ(items_variants.clusters.size(), 2u);
+}
+
+TEST(VariantDetectorDetectAllTest, ScalarOnlyNodesSkipped) {
+    // Nodes with only scalar values should not produce variant results
+    Collector c;
+    std::vector<json> records = {json(42), json("hello")};
+    c.collect(records);
+
+    VariantDetector vd;
+    auto results = vd.detect_all(c.root());
+    EXPECT_TRUE(results.empty());  // root has no objects
+}
