@@ -25,6 +25,7 @@ public:
 
     // Access the resulting type registry.
     const TypeRegistry& registry() const { return registry_; }
+    TypeRegistry& registry_mut() { return registry_; }
 
 private:
     using ContextTypeMap = std::unordered_map<std::string, std::vector<size_t>>;

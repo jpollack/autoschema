@@ -2,17 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-6: Pass 4: Statistics & Format Detection
+7: Output Serialization
 
 ## Progress
 
-All 12 tasks complete. FieldDescriptor data structure, StringFormatDetector (10 formats with regex, priority ordering, early elimination), CardinalityClassifier (empty/constant/categorical/unique/freeform), StatisticsComputer (Pass 4 driver: presence rate, type frequencies, string/number/boolean/array stats, format detection, cardinality, JSON-in-string detection, integer refinement). 59 new tests (234 total), all passing. Integration tests exercise full 4-pass pipeline with design doc example data.
+(starting fresh)
 
 ## Completed Milestones
+
+6: Pass 4: Statistics & Format Detection — FieldDescriptor data structure, StringFormatDetector (10 formats with regex, priority ordering, early elimination), CardinalityClassifier (empty/constant/categorical/unique/freeform), StatisticsComputer (Pass 4 driver: presence rate, type frequencies, string/number/boolean/array stats, format detection, cardinality, JSON-in-string detection, integer refinement). 59 new tests (234 total), all passing. Integration tests exercise full 4-pass pipeline with design doc example data. Code review fixes: added `registry_mut()` to Refiner (eliminated const_cast), stored cardinality in FieldDescriptor, guarded is_integer with `std::isfinite()`. Minor items noted: IPv6 regex only matches full-form addresses, `<regex>` perf on large datasets, multiple passes over objects in compute_field_stats. Branch: `milestone-3-recursive-data-collection` (continued).
 
 5: Pass 3: Contextual Refinement — TypeEquivalence (Jaccard > 0.9 + discriminator field-name match), TypeRegistry (flat array with sequential indices, field_type_refs), Refiner (pairwise cross-context merging, structural relationship detection via collection tree walk). 31 new tests (174 total), all passing. Code review: no critical issues; documented known limitations (greedy pairwise order-dependence, context-based splitting deferred). Renamed misleading test. Branch: `milestone-3-recursive-data-collection` (continued).
 
@@ -52,3 +54,6 @@ All 12 tasks complete. FieldDescriptor data structure, StringFormatDetector (10 
 - Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
 - Context-based type splitting (design doc Section 4) is deferred to a future milestone. The design doc notes it is "the less common case."
 - Array-of-objects field references are not yet captured in `field_type_refs` — only direct object-valued fields are mapped. This gap should be addressed in the output serialization milestone.
+- IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
+- `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
+- `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.

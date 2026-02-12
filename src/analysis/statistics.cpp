@@ -152,6 +152,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
 
         // Cardinality classification
         Cardinality card = CardinalityClassifier::classify(unique_strings, string_count);
+        fd.cardinality = card;
         if (card == Cardinality::constant || card == Cardinality::categorical) {
             // Compute value distribution
             std::map<std::string, size_t> counts;
@@ -190,7 +191,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             if (v > nmax) nmax = v;
             nsum += v;
             unique_nums.insert(v);
-            if (std::floor(v) != v) all_int = false;
+            if (!std::isfinite(v) || std::floor(v) != v) all_int = false;
         }
 
         fd.num_min = nmin;

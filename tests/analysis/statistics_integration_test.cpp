@@ -36,7 +36,7 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     // Pass 4: Statistics
-    TypeRegistry& reg = const_cast<TypeRegistry&>(refiner.registry());
+    TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
     ASSERT_EQ(sc.compute(reg), 0);
 
@@ -118,7 +118,7 @@ TEST(StatisticsIntegrationTest, NestedObjectWithArrays) {
     Refiner refiner;
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
-    TypeRegistry& reg = const_cast<TypeRegistry&>(refiner.registry());
+    TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
     ASSERT_EQ(sc.compute(reg), 0);
 
@@ -179,7 +179,7 @@ TEST(StatisticsIntegrationTest, AllFieldTypesPresent) {
     Refiner refiner;
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
-    TypeRegistry& reg = const_cast<TypeRegistry&>(refiner.registry());
+    TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
     ASSERT_EQ(sc.compute(reg), 0);
 

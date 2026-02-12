@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <optional>
+#include "analysis/cardinality_classifier.h"
 
 namespace autoschema {
 
@@ -32,6 +34,7 @@ struct FieldDescriptor {
     std::vector<TypeFrequency> mixed_types; // valid when !is_uniform_type
 
     // String stats (populated when has_string_stats)
+    Cardinality cardinality = Cardinality::empty;
     size_t unique_values = 0;
     size_t min_length = 0;
     size_t max_length = 0;
