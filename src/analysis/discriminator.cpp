@@ -1,7 +1,6 @@
 // src/analysis/discriminator.cpp
 #include "analysis/discriminator.h"
 #include "analysis/jaccard_cluster.h"
-#include <algorithm>
 #include <set>
 
 namespace autoschema {

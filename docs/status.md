@@ -2,25 +2,19 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Current Milestone
 
-4: Pass 2: Variant Detection
+5: Pass 3: Contextual Refinement
 
 ## Progress
 
-All 9 tasks complete. 143 tests (55 new), all passing. Implementation includes:
-- TypeCluster/Discriminator data structures
-- Jaccard similarity and clustering with deduplication optimization
-- Discriminator detection (95% presence, string values, 2-50 cardinality, partition distinctness)
-- Value-based cluster refinement
-- VariantDetector driver with detect_variants() and recursive detect_all()
-- Integration tests with design doc example, nested orders, mixed-type events, and 1000-object performance tests
-- Edge case tests for identical objects, empty objects, many small clusters, custom thresholds
-- Two rounds of code review fixes applied
+(starting fresh)
 
 ## Completed Milestones
+
+4: Pass 2: Variant Detection — TypeCluster/Discriminator data structures, Jaccard similarity and agglomerative clustering with hash-group deduplication, discriminator detection (95% presence, string values, 2-50 cardinality, partition distinctness), value-based cluster refinement, VariantDetector driver with detect_variants() and recursive detect_all(). 55 new tests (143 total), all passing. Code review: clean — no critical or important issues, removed unused include. Branch: `milestone-3-recursive-data-collection` (continued).
 
 3: Pass 1: Recursive Data Collection — ContextPath, ScalarAccumulator, CollectionNode, and Collector for recursive JSON data walking. 42 new tests (88 total), all passing. Review fixes: made `all_integers()` self-guarding (returns false when no numbers observed), removed redundant `numeric_count()` accessor. Branch: `milestone-3-recursive-data-collection`.
 
@@ -50,4 +44,6 @@ All 9 tasks complete. 143 tests (55 new), all passing. Implementation includes:
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
 - ObjectObservation stores full JSON values (duplicating memory from input records). This is by design for Pass 2 clustering. Consider optimizing to store indices into the original records vector if memory becomes a concern.
-- No recursion depth limit in Collector::walk() — pathological deeply-nested JSON could cause stack overflow. Consider adding a depth guard in a robustness milestone.
+- No recursion depth limit in Collector::walk() or VariantDetector::detect_recursive() — pathological deeply-nested JSON could cause stack overflow. Consider adding a depth guard in a robustness milestone.
+- Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
+- `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
