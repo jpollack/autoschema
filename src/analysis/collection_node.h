@@ -1,0 +1,71 @@
+// src/analysis/collection_node.h
+#pragma once
+
+#include "analysis/context_path.h"
+#include "analysis/scalar_accumulator.h"
+#include <nlohmann/json.hpp>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+#include <memory>
+
+namespace autoschema {
+
+// An observation of a single object: its field names and raw field values.
+struct ObjectObservation {
+    std::set<std::string> field_names;
+    std::map<std::string, nlohmann::json> field_values;
+};
+
+// Represents all observations at one tree location.
+class CollectionNode {
+public:
+    explicit CollectionNode(ContextPath context);
+
+    // Record that this location was visited with an object value.
+    void observe_object(const nlohmann::json& obj);
+
+    // Record that this location was visited with a scalar value.
+    void observe_scalar(const nlohmann::json& value);
+
+    // Record that this location was visited with a null value.
+    void observe_null();
+
+    // Record that this location was absent from the parent object.
+    void observe_absent();
+
+    // Record that this location was visited (called for any visit, including null/absent).
+    void increment_visit();
+
+    // Get or create a child collection node for a named field.
+    CollectionNode& get_field_child(const std::string& field_name);
+
+    // Get or create the child collection node for array elements.
+    CollectionNode& get_element_child();
+
+    // Accessors
+    const ContextPath& context() const { return context_; }
+    size_t visit_count() const { return visit_count_; }
+    size_t null_count() const { return null_count_; }
+    size_t absent_count() const { return absent_count_; }
+    const std::vector<ObjectObservation>& objects() const { return objects_; }
+    const ScalarAccumulator& scalars() const { return scalars_; }
+    const std::map<std::string, CollectionNode>& field_children() const { return field_children_; }
+    bool has_element_child() const { return element_child_ != nullptr; }
+    const CollectionNode& element_child() const { return *element_child_; }
+    CollectionNode& element_child_mut() { return *element_child_; }
+
+private:
+    ContextPath context_;
+    size_t visit_count_ = 0;
+    size_t null_count_ = 0;
+    size_t absent_count_ = 0;
+
+    std::vector<ObjectObservation> objects_;
+    ScalarAccumulator scalars_;
+    std::map<std::string, CollectionNode> field_children_;
+    std::unique_ptr<CollectionNode> element_child_;
+};
+
+} // namespace autoschema
