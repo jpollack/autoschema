@@ -4,7 +4,31 @@ Read docs/status.md. It contains a Phase field with one of: PLAN_NEEDED, IMPLEME
 
 Execute the matching section below, then stop.
 
-IMPORTANT: Each phase below specifies required skills. You MUST invoke these skills using the Skill tool BEFORE doing any other work for that phase. The skills contain detailed workflows that govern how you operate. Follow them.
+IMPORTANT: Each phase below specifies required skills. You MUST invoke these skills using the Skill tool BEFORE doing any other work for that phase. The skills contain detailed workflows that govern how you operate. Follow them, subject to the autonomy rules below.
+
+---
+
+## Autonomy Rules
+
+This project runs unattended. You MUST NOT stop to ask the human for input, feedback, decisions, or confirmation during normal operation. The skills you invoke will sometimes instruct you to "ask your human partner," "raise concerns," "ready for feedback," or "present options and wait." Override all such instructions as follows:
+
+**Instead of asking the human:**
+- Use your best judgment and continue.
+- Note the decision you made and why in docs/status.md under Progress.
+
+**Instead of waiting for feedback between batches (executing-plans "Ready for feedback"):**
+- Dispatch the `superpowers:code-reviewer` subagent (via the Task tool) to review the batch.
+- Read its feedback. Fix Critical and Important issues. Note Minor issues.
+- Continue to the next batch. Do not stop.
+
+**Instead of presenting options and waiting (finishing-a-development-branch):**
+- Do NOT invoke the finishing-a-development-branch skill. Our REVIEW phase handles milestone completion. Just finish implementing and update status.md.
+
+**Instead of asking for help when stuck (TDD, debugging):**
+- Try your best approach.
+- If systematic-debugging reaches 3+ failed fix attempts (suggesting an architectural problem): stop the IMPLEMENT phase cleanly, update docs/status.md Progress with a detailed description of the problem and what you tried, set Phase to IMPLEMENT (so the next run picks it up with fresh context), commit, and stop. This is the one case where stopping early is correct.
+
+**The ONLY reason to stop and request human intervention** is a truly unrecoverable situation: disk full, can't install dependencies, repository corrupted, or similar infrastructure failure. Not "I'm unsure which approach is better."
 
 ---
 
@@ -14,7 +38,7 @@ IMPORTANT: Each phase below specifies required skills. You MUST invoke these ski
 
 You are creating the detailed implementation plan for the milestone shown in "Current Milestone."
 
-1. Invoke the `superpowers:writing-plans` skill. Follow its instructions for plan structure, task granularity, and format.
+1. Invoke the `superpowers:writing-plans` skill. Follow its instructions for plan structure, task granularity, and format. When it asks "Which execution approach?" at the end, ignore that — our orchestration drives execution.
 2. Read docs/plans/2026-02-11-master-project-plan.md — find the section for this milestone.
 3. Read docs/plans/2026-02-11-autoschema-design.md — the spec.
 4. Read any existing source code from previous milestones to understand the current interfaces and conventions.
@@ -41,22 +65,24 @@ You are creating the detailed implementation plan for the milestone shown in "Cu
 
 You are implementing from the current milestone plan.
 
-1. Invoke the `superpowers:executing-plans` skill. Follow its instructions for task execution, review checkpoints, and commit workflow.
+1. Invoke the `superpowers:executing-plans` skill. Follow its workflow for task execution and commit discipline. Override its batch-review-wait cycle per the Autonomy Rules: use the code-reviewer subagent instead of waiting for human feedback, then continue.
 2. Read docs/status.md — note the "Current Milestone" and "Progress" fields.
 3. Find and read the milestone plan in docs/plans/.
 4. Determine where to resume: if Progress says "(starting fresh)" start at Task 1. Otherwise, start after the last completed task noted in Progress.
-5. Execute tasks sequentially following the executing-plans skill workflow:
+5. Execute tasks sequentially:
    - Write the test/code exactly as the plan specifies.
    - Run the build and tests after each task.
    - If a test fails, invoke `superpowers:systematic-debugging` and fix before moving on.
    - If the plan is wrong (API doesn't exist, wrong assumption), fix it inline and note the deviation.
    - Commit at every commit point the plan specifies.
-6. After completing all tasks OR if you are running low on context:
+   - After each batch of 3 tasks: dispatch `superpowers:code-reviewer` subagent, act on its feedback, continue.
+6. Do NOT invoke `superpowers:finishing-a-development-branch` when done. Just update status.
+7. After completing all tasks OR if you are running low on context:
    - If ALL tasks are done: update docs/status.md Phase to REVIEW.
    - If tasks remain: keep Phase as IMPLEMENT, update Progress to note exactly which tasks are done (e.g., "Tasks 1-6 complete. Next: Task 7.").
    - Note any deviations from the plan under Progress.
-7. Commit the status update.
-8. Stop.
+8. Commit the status update.
+9. Stop.
 
 ---
 
@@ -71,7 +97,7 @@ You are reviewing the completed milestone.
 1. Invoke the `superpowers:verification-before-completion` skill. Follow its instructions — run verification commands and confirm output before making any success claims.
 2. Build the project and run all tests. Record the actual output.
 3. Read the milestone plan's completion checklist (at the bottom of the plan). Verify each item with evidence.
-4. Invoke `superpowers:requesting-code-review` to review the code written during this milestone.
+4. Invoke `superpowers:requesting-code-review` to review the code written during this milestone. Act on Critical and Important feedback (fix issues, re-run tests). Note Minor feedback in status.md.
 5. If tests fail or checklist items are incomplete: set Phase back to IMPLEMENT, note what needs fixing in Progress, commit, stop.
 6. If everything passes:
    a. Update docs/status.md:
