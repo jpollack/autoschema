@@ -3,6 +3,9 @@
 #include "analysis/type_equivalence.h"
 #include <numeric>
 #include <map>
+#include <set>
+#include <cmath>
+#include <algorithm>
 
 namespace autoschema {
 
@@ -115,6 +118,9 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
         registry_.add_type(std::move(rt));
     }
 
+    // Context-based type splitting (design doc Section 4, "Split" case)
+    split_by_context();
+
     // Build context-path to type-index mapping for structural relationships
     ContextTypeMap context_to_types;
     for (size_t i = 0; i < registry_.size(); ++i) {
@@ -173,6 +179,166 @@ void Refiner::detect_structural_refs(const CollectionNode& node,
     if (node.has_element_child()) {
         detect_structural_refs(node.element_child(), context_to_types, depth + 1);
     }
+}
+
+void Refiner::split_by_context() {
+    struct SplitCandidate {
+        size_t original_index;
+        std::map<std::string, std::vector<ObjectObservation>> groups;
+    };
+    std::vector<SplitCandidate> to_split;
+
+    for (size_t i = 0; i < registry_.size(); ++i) {
+        const auto& rt = registry_.at(i);
+
+        // Skip types with a discriminator (already distinguished)
+        if (rt.discriminator.has_value()) continue;
+
+        // Group objects by source_context
+        std::map<std::string, std::vector<ObjectObservation>> groups;
+        for (const auto& obs : rt.objects) {
+            groups[obs.source_context].push_back(obs);
+        }
+
+        // Skip if all from one context (or no context info)
+        if (groups.size() <= 1) continue;
+
+        // Check for divergent value distributions across groups
+        bool divergent = false;
+
+        for (const auto& field_name : rt.field_union) {
+            if (divergent) break;
+
+            // Collect per-group numeric means
+            std::vector<double> group_means;
+            bool has_numbers = false;
+            for (const auto& [ctx, obs_vec] : groups) {
+                double sum = 0.0;
+                size_t count = 0;
+                for (const auto& obs : obs_vec) {
+                    auto vit = obs.field_values.find(field_name);
+                    if (vit == obs.field_values.end()) continue;
+                    if (vit->second.is_number()) {
+                        sum += vit->second.get<double>();
+                        count++;
+                        has_numbers = true;
+                    }
+                }
+                if (count > 0) {
+                    group_means.push_back(sum / static_cast<double>(count));
+                }
+            }
+
+            if (has_numbers && group_means.size() >= 2) {
+                double gmin = *std::min_element(group_means.begin(), group_means.end());
+                double gmax = *std::max_element(group_means.begin(), group_means.end());
+                double abs_min = std::abs(gmin);
+                double abs_max = std::abs(gmax);
+                if (abs_min > 0.0 && abs_max / abs_min > 5.0) {
+                    divergent = true;
+                    break;
+                }
+                if (abs_max > 0.0 && abs_min / abs_max < 0.2) {
+                    divergent = true;
+                    break;
+                }
+            }
+
+            // Collect per-group string value sets for low-cardinality fields
+            std::vector<std::set<std::string>> group_value_sets;
+            bool has_strings = false;
+            for (const auto& [ctx, obs_vec] : groups) {
+                std::set<std::string> values;
+                for (const auto& obs : obs_vec) {
+                    auto vit = obs.field_values.find(field_name);
+                    if (vit == obs.field_values.end()) continue;
+                    if (vit->second.is_string()) {
+                        values.insert(vit->second.get_ref<const std::string&>());
+                        has_strings = true;
+                    }
+                }
+                if (!values.empty()) {
+                    group_value_sets.push_back(std::move(values));
+                }
+            }
+
+            if (has_strings && group_value_sets.size() >= 2) {
+                std::set<std::string> all_values;
+                for (const auto& vs : group_value_sets) {
+                    all_values.insert(vs.begin(), vs.end());
+                }
+                // Only check low-cardinality fields
+                if (all_values.size() <= 50) {
+                    for (size_t a = 0; a < group_value_sets.size() && !divergent; ++a) {
+                        for (size_t b = a + 1; b < group_value_sets.size() && !divergent; ++b) {
+                            size_t intersection = 0;
+                            for (const auto& v : group_value_sets[a]) {
+                                if (group_value_sets[b].count(v)) intersection++;
+                            }
+                            size_t union_size = group_value_sets[a].size() +
+                                                group_value_sets[b].size() - intersection;
+                            double jaccard = union_size > 0
+                                ? static_cast<double>(intersection) / static_cast<double>(union_size)
+                                : 1.0;
+                            if (jaccard < 0.3) {
+                                divergent = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (divergent) {
+            to_split.push_back({i, std::move(groups)});
+        }
+    }
+
+    if (to_split.empty()) return;
+
+    // Build new types list: keep non-split types, add split parts
+    std::set<size_t> split_indices;
+    for (const auto& sc : to_split) {
+        split_indices.insert(sc.original_index);
+    }
+
+    std::vector<RegisteredType> new_types;
+    for (size_t i = 0; i < registry_.size(); ++i) {
+        if (split_indices.count(i)) continue;
+        new_types.push_back(std::move(registry_.types_mut()[i]));
+    }
+
+    // Add split types
+    for (const auto& sc : to_split) {
+        const auto& orig = registry_.at(sc.original_index);
+        for (const auto& [ctx, obs_vec] : sc.groups) {
+            RegisteredType new_rt;
+            new_rt.objects = obs_vec;
+            new_rt.count = obs_vec.size();
+            new_rt.confidence = orig.confidence;
+
+            // Compute field union from this group's objects
+            for (const auto& obs : obs_vec) {
+                new_rt.field_union.insert(obs.field_names.begin(), obs.field_names.end());
+            }
+
+            // Preserve original contexts
+            for (const auto& orig_ctx : orig.contexts) {
+                new_rt.contexts.push_back(orig_ctx);
+            }
+
+            new_types.push_back(std::move(new_rt));
+        }
+    }
+
+    // Rebuild registry with re-indexed types
+    TypeRegistry new_registry;
+    for (auto& rt : new_types) {
+        rt.field_type_refs.clear();
+        rt.array_element_type_refs.clear();
+        new_registry.add_type(std::move(rt));
+    }
+    registry_ = std::move(new_registry);
 }
 
 } // namespace autoschema

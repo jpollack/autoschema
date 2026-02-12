@@ -36,6 +36,7 @@ private:
     void detect_structural_refs(const CollectionNode& node,
                                 const ContextTypeMap& context_to_types,
                                 size_t depth = 0);
+    void split_by_context();
 
     TypeRegistry registry_;
     size_t max_depth_ = 64;
