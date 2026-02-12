@@ -28,6 +28,7 @@ add_executable(autoschema_tests
     output/serializer_test.cpp
     output/serializer_integration_test.cpp
     e2e/e2e_test.cpp
+    e2e/large_input_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
