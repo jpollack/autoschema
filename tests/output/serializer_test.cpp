@@ -286,3 +286,80 @@ TEST(SerializerTest, HighCardinalityStringOmitsDistribution) {
     EXPECT_FALSE(field.contains("value_distribution"));
     EXPECT_EQ(field["unique_values"], 100);
 }
+
+TEST(SerializerTest, SingleTypeRoot) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());  // "root"
+    rt.count = 10;
+    rt.field_union = {"id"};
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 10, InputFormat::ndjson);
+
+    // Single type at root -> singular "type" key
+    EXPECT_EQ(output["root"]["type"], 0);
+    EXPECT_EQ(output["root"]["count"], 10);
+    EXPECT_FALSE(output["root"].contains("types"));
+}
+
+TEST(SerializerTest, MultipleTypeRoot) {
+    TypeRegistry registry;
+
+    RegisteredType rt0;
+    rt0.contexts.push_back(ContextPath());  // "root"
+    rt0.count = 3;
+    rt0.field_union = {"name", "email"};
+    rt0.discriminator = Discriminator{"type", "user"};
+    registry.add_type(std::move(rt0));
+
+    RegisteredType rt1;
+    rt1.contexts.push_back(ContextPath());  // "root"
+    rt1.count = 1;
+    rt1.field_union = {"name", "tax_id"};
+    rt1.discriminator = Discriminator{"type", "org"};
+    registry.add_type(std::move(rt1));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 4, InputFormat::ndjson);
+
+    // Multiple types at root -> plural "types" key
+    EXPECT_FALSE(output["root"].contains("type"));
+    ASSERT_TRUE(output["root"].contains("types"));
+    EXPECT_EQ(output["root"]["count"], 4);
+    ASSERT_EQ(output["root"]["types"].size(), 2u);
+
+    EXPECT_EQ(output["root"]["types"][0]["type"], 0);
+    EXPECT_DOUBLE_EQ(output["root"]["types"][0]["frequency"].get<double>(), 0.75);
+    EXPECT_EQ(output["root"]["types"][1]["type"], 1);
+    EXPECT_DOUBLE_EQ(output["root"]["types"][1]["frequency"].get<double>(), 0.25);
+}
+
+TEST(SerializerTest, NestedTypeNotAtRoot) {
+    TypeRegistry registry;
+
+    // Type 0: root type
+    RegisteredType root_type;
+    root_type.contexts.push_back(ContextPath());  // "root"
+    root_type.count = 5;
+    root_type.field_union = {"items"};
+    registry.add_type(std::move(root_type));
+
+    // Type 1: nested type (not at root)
+    RegisteredType nested_type;
+    nested_type.contexts.push_back(ContextPath().child_field("items").child_element());
+    nested_type.count = 10;
+    nested_type.field_union = {"sku"};
+    registry.add_type(std::move(nested_type));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 5, InputFormat::ndjson);
+
+    // Only type 0 is at root -> singular
+    EXPECT_EQ(output["root"]["type"], 0);
+    EXPECT_EQ(output["root"]["count"], 5);
+
+    // Both types in the types array
+    EXPECT_EQ(output["types"].size(), 2u);
+}

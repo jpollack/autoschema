@@ -57,8 +57,40 @@ json Serializer::serialize(const TypeRegistry& registry,
     }
     output["types"] = types_array;
 
-    // Root (placeholder — populated in Task 5)
-    output["root"] = {{"count", total_records}};
+    // Root descriptor
+    json root_obj;
+    root_obj["count"] = total_records;
+
+    // Find all types that have "root" in their contexts
+    std::vector<size_t> root_type_indices;
+    for (size_t i = 0; i < registry.size(); ++i) {
+        for (const auto& ctx : registry.at(i).contexts) {
+            if (ctx.str() == "root") {
+                root_type_indices.push_back(i);
+                break;
+            }
+        }
+    }
+
+    if (root_type_indices.size() == 1) {
+        root_obj["type"] = root_type_indices[0];
+    } else if (root_type_indices.size() > 1) {
+        json types_arr = json::array();
+        size_t total_root_objects = 0;
+        for (size_t idx : root_type_indices) {
+            total_root_objects += registry.at(idx).count;
+        }
+        for (size_t idx : root_type_indices) {
+            double freq = total_root_objects > 0
+                ? static_cast<double>(registry.at(idx).count) /
+                  static_cast<double>(total_root_objects)
+                : 0.0;
+            types_arr.push_back({{"type", idx}, {"frequency", freq}});
+        }
+        root_obj["types"] = types_arr;
+    }
+
+    output["root"] = root_obj;
 
     return output;
 }
