@@ -29,7 +29,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
         node.observe_object(value, parent_context);
         // Track which fields are present in this object
         std::set<std::string> present_fields;
-        std::string this_context = node.context().str();
+        const std::string& this_context = node.context().str();
         for (auto& [key, val] : value.items()) {
             present_fields.insert(key);
             auto& child = node.get_field_child(key);
@@ -47,7 +47,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
     if (value.is_array()) {
         if (!value.empty()) {
             auto& elem_node = node.get_element_child();
-            std::string this_context = node.context().str();
+            const std::string& this_context = node.context().str();
             for (const auto& elem : value) {
                 walk(elem, elem_node, depth + 1, this_context);
             }

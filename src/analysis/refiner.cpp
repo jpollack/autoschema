@@ -243,11 +243,8 @@ void Refiner::split_by_context() {
                 double gmax = *std::max_element(group_means.begin(), group_means.end());
                 double abs_min = std::abs(gmin);
                 double abs_max = std::abs(gmax);
+                // Divergent if the ratio of absolute means exceeds 5x
                 if (abs_min > 0.0 && abs_max / abs_min > 5.0) {
-                    divergent = true;
-                    break;
-                }
-                if (abs_max > 0.0 && abs_min / abs_max < 0.2) {
                     divergent = true;
                     break;
                 }
@@ -331,9 +328,21 @@ void Refiner::split_by_context() {
                 new_rt.field_union.insert(obs.field_names.begin(), obs.field_names.end());
             }
 
-            // Preserve original contexts
+            // Assign only contexts relevant to this group's source_context.
+            // A context belongs to this group if the source_context is a prefix
+            // of the context path (e.g., source_context "root.orders" matches
+            // context "root.orders[]").
             for (const auto& orig_ctx : orig.contexts) {
-                new_rt.contexts.push_back(orig_ctx);
+                const auto& cstr = orig_ctx.str();
+                if (ctx.empty() || cstr.find(ctx) == 0) {
+                    new_rt.contexts.push_back(orig_ctx);
+                }
+            }
+            // Fallback: if no context matched, keep all original contexts
+            if (new_rt.contexts.empty()) {
+                for (const auto& orig_ctx : orig.contexts) {
+                    new_rt.contexts.push_back(orig_ctx);
+                }
             }
 
             new_types.push_back(std::move(new_rt));
