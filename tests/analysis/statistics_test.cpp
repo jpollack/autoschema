@@ -90,3 +90,428 @@ TEST(StatisticsComputerTest, NullValuesNotCounted) {
     EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at("name").presence, 1.0);
     EXPECT_EQ(reg.at(0).field_descriptors.at("name").count, 1u);
 }
+
+// --- Task 7: String statistics tests ---
+
+TEST(StatisticsComputerTest, StringStats_Basic) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"name"};
+    rt.objects = {
+        make_obs({"name"}, {{"name", "Alice"}}),
+        make_obs({"name"}, {{"name", "Bob"}}),
+        make_obs({"name"}, {{"name", "Carol"}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("name");
+    EXPECT_TRUE(fd.has_string_stats);
+    EXPECT_EQ(fd.unique_values, 3u);
+    EXPECT_EQ(fd.min_length, 3u);  // "Bob"
+    EXPECT_EQ(fd.max_length, 5u);  // "Alice" or "Carol"
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "string");
+}
+
+TEST(StatisticsComputerTest, StringStats_FormatDetection) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"email"};
+    rt.objects = {
+        make_obs({"email"}, {{"email", "alice@example.com"}}),
+        make_obs({"email"}, {{"email", "bob@example.com"}})
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("email");
+    EXPECT_EQ(fd.format, "email");
+}
+
+TEST(StatisticsComputerTest, StringStats_Categorical) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"status"};
+    // 100 objects: 60 active, 30 inactive, 10 pending
+    for (int i = 0; i < 60; ++i)
+        rt.objects.push_back(make_obs({"status"}, {{"status", "active"}}));
+    for (int i = 0; i < 30; ++i)
+        rt.objects.push_back(make_obs({"status"}, {{"status", "inactive"}}));
+    for (int i = 0; i < 10; ++i)
+        rt.objects.push_back(make_obs({"status"}, {{"status", "pending"}}));
+    rt.count = 100;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("status");
+    EXPECT_EQ(fd.unique_values, 3u);
+    // Categorical: 3 unique values in 100 records, ratio = 0.03 < 0.05
+    EXPECT_FALSE(fd.value_distribution.empty());
+    EXPECT_DOUBLE_EQ(fd.value_distribution.at("active"), 0.6);
+    EXPECT_DOUBLE_EQ(fd.value_distribution.at("inactive"), 0.3);
+    EXPECT_DOUBLE_EQ(fd.value_distribution.at("pending"), 0.1);
+}
+
+TEST(StatisticsComputerTest, StringStats_SampleValues) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"id"};
+    for (int i = 0; i < 20; ++i) {
+        std::string id = "id_" + std::to_string(i);
+        rt.objects.push_back(make_obs({"id"}, {{"id", id}}));
+    }
+    rt.count = 20;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    sc.set_sample_count(5);
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("id");
+    EXPECT_EQ(fd.sample_values.size(), 5u);
+    // Freeform: 20 unique values, no value_distribution
+    EXPECT_TRUE(fd.value_distribution.empty());
+}
+
+TEST(StatisticsComputerTest, StringStats_Constant) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"type"};
+    rt.objects = {
+        make_obs({"type"}, {{"type", "user"}}),
+        make_obs({"type"}, {{"type", "user"}}),
+        make_obs({"type"}, {{"type", "user"}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("type");
+    EXPECT_EQ(fd.unique_values, 1u);
+    EXPECT_FALSE(fd.value_distribution.empty());
+    EXPECT_DOUBLE_EQ(fd.value_distribution.at("user"), 1.0);
+}
+
+// --- Task 8: Number, boolean, type detection tests ---
+
+TEST(StatisticsComputerTest, NumberStats_Integer) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"age"};
+    rt.objects = {
+        make_obs({"age"}, {{"age", 30}}),
+        make_obs({"age"}, {{"age", 25}}),
+        make_obs({"age"}, {{"age", 35}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("age");
+    EXPECT_TRUE(fd.has_number_stats);
+    EXPECT_DOUBLE_EQ(fd.num_min, 25.0);
+    EXPECT_DOUBLE_EQ(fd.num_max, 35.0);
+    EXPECT_DOUBLE_EQ(fd.num_mean, 30.0);
+    EXPECT_TRUE(fd.is_integer);
+    EXPECT_EQ(fd.num_unique_values, 3u);
+    // Since all integers, uniform type should be "integer"
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "integer");
+}
+
+TEST(StatisticsComputerTest, NumberStats_Float) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"score"};
+    rt.objects = {
+        make_obs({"score"}, {{"score", 1.5}}),
+        make_obs({"score"}, {{"score", 2.5}}),
+        make_obs({"score"}, {{"score", 3.0}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("score");
+    EXPECT_TRUE(fd.has_number_stats);
+    EXPECT_DOUBLE_EQ(fd.num_min, 1.5);
+    EXPECT_DOUBLE_EQ(fd.num_max, 3.0);
+    EXPECT_FALSE(fd.is_integer);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "number");
+}
+
+TEST(StatisticsComputerTest, BooleanStats) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"active"};
+    rt.objects = {
+        make_obs({"active"}, {{"active", true}}),
+        make_obs({"active"}, {{"active", true}}),
+        make_obs({"active"}, {{"active", false}}),
+        make_obs({"active"}, {{"active", true}})
+    };
+    rt.count = 4;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("active");
+    EXPECT_TRUE(fd.has_boolean_stats);
+    EXPECT_DOUBLE_EQ(fd.true_rate, 0.75);
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_EQ(fd.uniform_type.primitive_name, "boolean");
+}
+
+TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"nickname"};
+    rt.objects = {
+        make_obs({"nickname"}, {{"nickname", "Al"}}),
+        make_obs({"nickname"}, {{"nickname", nullptr}}),
+        make_obs({"nickname"}, {{"nickname", "Bob"}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("nickname");
+    EXPECT_FALSE(fd.is_uniform_type);
+    ASSERT_EQ(fd.mixed_types.size(), 2u);
+    // First should be string, second null (by construction in the code)
+    EXPECT_EQ(fd.mixed_types[0].type_ref.primitive_name, "string");
+    EXPECT_NEAR(fd.mixed_types[0].frequency, 2.0 / 3.0, 0.001);
+    EXPECT_EQ(fd.mixed_types[1].type_ref.primitive_name, "null");
+    EXPECT_NEAR(fd.mixed_types[1].frequency, 1.0 / 3.0, 0.001);
+    // String stats should still be populated
+    EXPECT_TRUE(fd.has_string_stats);
+    EXPECT_EQ(fd.unique_values, 2u);
+}
+
+TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"value"};
+    rt.objects = {
+        make_obs({"value"}, {{"value", "text"}}),
+        make_obs({"value"}, {{"value", 42}})
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("value");
+    EXPECT_FALSE(fd.is_uniform_type);
+    ASSERT_EQ(fd.mixed_types.size(), 2u);
+    // Both string and number stats populated
+    EXPECT_TRUE(fd.has_string_stats);
+    EXPECT_TRUE(fd.has_number_stats);
+}
+
+TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
+    TypeRegistry reg;
+
+    // Type 0: parent with an "address" field pointing to type 1
+    RegisteredType parent;
+    parent.field_union = {"name", "address"};
+    parent.objects = {
+        make_obs({"name", "address"}, {
+            {"name", "Alice"},
+            {"address", json::object({{"street", "123 Main"}, {"city", "NY"}})}
+        })
+    };
+    parent.count = 1;
+    parent.field_type_refs["address"] = 1;
+    reg.add_type(std::move(parent));
+
+    // Type 1: address
+    RegisteredType addr;
+    addr.field_union = {"street", "city"};
+    addr.objects = {
+        make_obs({"street", "city"}, {{"street", "123 Main"}, {"city", "NY"}})
+    };
+    addr.count = 1;
+    reg.add_type(std::move(addr));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("address");
+    EXPECT_TRUE(fd.is_uniform_type);
+    EXPECT_FALSE(fd.uniform_type.is_primitive);
+    EXPECT_EQ(fd.uniform_type.type_index, 1u);
+}
+
+// --- Task 9: Array statistics tests ---
+
+TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"tags"};
+    rt.objects = {
+        make_obs({"tags"}, {{"tags", json::array({"a", "b"})}}),
+        make_obs({"tags"}, {{"tags", json::array({"c", "d", "e"})}}),
+        make_obs({"tags"}, {{"tags", json::array({"f"})}})
+    };
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("tags");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_EQ(fd.length_min, 1u);
+    EXPECT_EQ(fd.length_max, 3u);
+    EXPECT_DOUBLE_EQ(fd.length_mean, 2.0);
+    EXPECT_TRUE(fd.has_uniform_element_type);
+    EXPECT_EQ(fd.uniform_element_type.primitive_name, "string");
+}
+
+TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"data"};
+    rt.objects = {
+        make_obs({"data"}, {{"data", json::array({1, "two", true})}})
+    };
+    rt.count = 1;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("data");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_FALSE(fd.has_uniform_element_type);
+    EXPECT_EQ(fd.mixed_element_types.size(), 3u);  // number, string, boolean
+}
+
+TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"items"};
+    rt.objects = {
+        make_obs({"items"}, {{"items", json::array()}}),
+        make_obs({"items"}, {{"items", json::array()}})
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("items");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_EQ(fd.length_min, 0u);
+    EXPECT_EQ(fd.length_max, 0u);
+    EXPECT_DOUBLE_EQ(fd.length_mean, 0.0);
+}
+
+TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"scores"};
+    rt.objects = {
+        make_obs({"scores"}, {{"scores", json::array({95, 87, 92})}}),
+        make_obs({"scores"}, {{"scores", json::array({78, 88})}})
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("scores");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_TRUE(fd.has_uniform_element_type);
+    EXPECT_EQ(fd.uniform_element_type.primitive_name, "number");
+    EXPECT_EQ(fd.length_min, 2u);
+    EXPECT_EQ(fd.length_max, 3u);
+    EXPECT_DOUBLE_EQ(fd.length_mean, 2.5);
+}
+
+// --- Task 11: JSON-in-string and edge case tests ---
+
+TEST(StatisticsComputerTest, JSONInStringDetection) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"payload"};
+    rt.objects = {
+        make_obs({"payload"}, {{"payload", R"({"key":"value"})"}}),
+        make_obs({"payload"}, {{"payload", R"({"other":123})"}}),
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("payload");
+    EXPECT_EQ(fd.format, "json");
+}
+
+TEST(StatisticsComputerTest, AllNullField) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"deleted_at"};
+    rt.objects = {
+        make_obs({"deleted_at"}, {{"deleted_at", nullptr}}),
+        make_obs({"deleted_at"}, {{"deleted_at", nullptr}})
+    };
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("deleted_at");
+    EXPECT_EQ(fd.count, 0u);  // non-null count
+    EXPECT_DOUBLE_EQ(fd.presence, 1.0);
+    EXPECT_FALSE(fd.has_string_stats);
+    EXPECT_FALSE(fd.has_number_stats);
+    EXPECT_FALSE(fd.has_boolean_stats);
+}
+
+TEST(StatisticsComputerTest, MultipleTypes) {
+    // Verify statistics work correctly across multiple types in the registry
+    TypeRegistry reg;
+
+    RegisteredType rt1;
+    rt1.field_union = {"name"};
+    rt1.objects = {make_obs({"name"}, {{"name", "Alice"}})};
+    rt1.count = 1;
+    reg.add_type(std::move(rt1));
+
+    RegisteredType rt2;
+    rt2.field_union = {"score"};
+    rt2.objects = {make_obs({"score"}, {{"score", 100}})};
+    rt2.count = 1;
+    reg.add_type(std::move(rt2));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    EXPECT_TRUE(reg.at(0).field_descriptors.at("name").has_string_stats);
+    EXPECT_TRUE(reg.at(1).field_descriptors.at("score").has_number_stats);
+}
