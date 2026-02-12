@@ -368,6 +368,46 @@ TEST(RefinerTest, ConfidencePropagatedFromClustersToTypes) {
     EXPECT_DOUBLE_EQ(refiner.registry().at(1).confidence, 0.7);
 }
 
+TEST(RefinerTest, StructuralRelationship_ArrayElementTypeRefs) {
+    // Root objects have an "items" array of objects.
+    // After refining, root type should have array_element_type_refs["items"] populated.
+    std::vector<json> records = {
+        json::parse(R"({"name":"Order1","items":[{"sku":"A","qty":1},{"sku":"B","qty":2}]})"),
+        json::parse(R"({"name":"Order2","items":[{"sku":"C","qty":3}]})")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+
+    // Should have 2 types: root order type and item type
+    ASSERT_EQ(refiner.registry().size(), 2u);
+
+    // Find root and item types
+    size_t root_idx = SIZE_MAX;
+    size_t item_idx = SIZE_MAX;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        for (const auto& ctx : refiner.registry().at(i).contexts) {
+            if (ctx.str() == "root") root_idx = i;
+            if (ctx.str() == "root.items[]") item_idx = i;
+        }
+    }
+    ASSERT_NE(root_idx, SIZE_MAX);
+    ASSERT_NE(item_idx, SIZE_MAX);
+
+    // Root type should have array_element_type_refs["items"] = {item_idx}
+    auto ref_it = refiner.registry().at(root_idx).array_element_type_refs.find("items");
+    ASSERT_NE(ref_it, refiner.registry().at(root_idx).array_element_type_refs.end());
+    ASSERT_EQ(ref_it->second.size(), 1u);
+    EXPECT_EQ(ref_it->second[0], item_idx);
+}
+
 TEST(RefinerTest, LowJaccardTypesRemainSeparate) {
     // Two clusters at different contexts: one has {a, b, c}, other has {a, b, d}
     // Jaccard = 2/4 = 0.5 < 0.9 => NOT merged (different types)

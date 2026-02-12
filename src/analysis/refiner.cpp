@@ -132,6 +132,16 @@ void Refiner::detect_structural_refs(const CollectionNode& node,
                     }
                     // Multiple types = polymorphic field, skip for now
                 }
+
+                // Array-of-objects: if this field child has an element_child
+                // with registered types, record array element type refs
+                if (child.has_element_child()) {
+                    const auto& elem = child.element_child();
+                    auto elem_it = context_to_types.find(elem.context().str());
+                    if (elem_it != context_to_types.end() && !elem_it->second.empty()) {
+                        rt.array_element_type_refs[field_name] = elem_it->second;
+                    }
+                }
             }
         }
     }
