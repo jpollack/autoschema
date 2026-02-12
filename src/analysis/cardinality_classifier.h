@@ -21,7 +21,8 @@ public:
     // values: the set of unique string values observed
     // total_count: total number of non-null string observations
     static Cardinality classify(const std::set<std::string>& values,
-                                 size_t total_count);
+                                 size_t total_count,
+                                 size_t max_cardinality = 50);
 };
 
 } // namespace autoschema

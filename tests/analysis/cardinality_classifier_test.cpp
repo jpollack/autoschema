@@ -64,3 +64,17 @@ TEST(CardinalityClassifierTest, TwoValuesMediumDataset) {
     std::set<std::string> values = {"yes", "no"};
     EXPECT_EQ(CardinalityClassifier::classify(values, 100), Cardinality::categorical);
 }
+
+TEST(CardinalityClassifierTest, CustomThreshold) {
+    // With threshold=5, 6 unique values out of 200 should be freeform (not categorical)
+    std::set<std::string> values;
+    for (int i = 0; i < 6; ++i) {
+        values.insert("val" + std::to_string(i));
+    }
+    // Default threshold (50): 6 unique, ratio 6/200=0.03 < 0.05, cardinality 6 <= 50 → categorical
+    EXPECT_EQ(CardinalityClassifier::classify(values, 200),
+              Cardinality::categorical);
+    // Custom threshold (5): 6 unique > 5 → freeform
+    EXPECT_EQ(CardinalityClassifier::classify(values, 200, 5),
+              Cardinality::freeform);
+}
