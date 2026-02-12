@@ -233,3 +233,68 @@ TEST(RefinerTest, StructuralRelationship_ArrayOfObjects) {
     ASSERT_NE(item_idx, SIZE_MAX);
     EXPECT_NE(root_idx, item_idx);
 }
+
+TEST(RefinerTest, SelfReferentialStructure) {
+    // A tree node: { "value": "x", "children": [ { "value": "y", "children": [] } ] }
+    // The children[] elements have the same fields as the parent.
+    std::vector<json> records = {
+        json::parse(R"({"value":"root","children":[{"value":"child1","children":[{"value":"leaf","children":[]}]}]})")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+
+    // The tree node type at root and root.children[] should be merged
+    // into a single type (identical fields: value, children)
+    // With Jaccard = 1.0, they should be equivalent
+    bool found_merged = false;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        const auto& rt = refiner.registry().at(i);
+        bool has_root = false;
+        bool has_children = false;
+        for (const auto& ctx : rt.contexts) {
+            if (ctx.str() == "root") has_root = true;
+            if (ctx.str() == "root.children[]") has_children = true;
+        }
+        if (has_root && has_children) {
+            found_merged = true;
+            // Total count: 1 root + 1 child1 + 1 leaf = 3 objects
+            EXPECT_EQ(rt.count, 3u);
+        }
+    }
+    EXPECT_TRUE(found_merged);
+}
+
+TEST(RefinerTest, NoMergingNeeded) {
+    // All types at distinct paths are genuinely different
+    NodeVariants nv1;
+    nv1.context = ContextPath{};
+    nv1.clusters.push_back(make_cluster({
+        make_obs({"name", "email"})
+    }));
+
+    NodeVariants nv2;
+    nv2.context = ContextPath{}.child_field("items").child_element();
+    nv2.clusters.push_back(make_cluster({
+        make_obs({"sku", "price"})
+    }));
+
+    NodeVariants nv3;
+    nv3.context = ContextPath{}.child_field("meta");
+    nv3.clusters.push_back(make_cluster({
+        make_obs({"version", "timestamp"})
+    }));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv1, nv2, nv3}, root);
+    EXPECT_EQ(result, 0);
+    EXPECT_EQ(refiner.registry().size(), 3u);
+}
