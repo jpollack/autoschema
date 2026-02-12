@@ -53,6 +53,11 @@ json Serializer::serialize(const TypeRegistry& registry,
         }
         type_obj["fields"] = fields_obj;
 
+        // Confidence (only include when < 1.0 to keep output clean)
+        if (rt.confidence < 1.0) {
+            type_obj["confidence"] = rt.confidence;
+        }
+
         types_array.push_back(std::move(type_obj));
     }
     output["types"] = types_array;

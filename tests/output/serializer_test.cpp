@@ -506,3 +506,51 @@ TEST(SerializerTest, ArrayFieldWithMixedElementTypes) {
     EXPECT_EQ(field["element_types"].size(), 2u);
     EXPECT_EQ(field["element_types"][0]["type"], "string");
 }
+
+TEST(SerializerTest, ConfidenceSerializedWhenBelowOne) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 5;
+    rt.field_union = {"a"};
+    rt.confidence = 0.75;
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.unique_values = 5;
+    fd.min_length = 1;
+    fd.max_length = 3;
+    fd.cardinality = Cardinality::unique;
+    fd.sample_values = {"x"};
+    rt.field_descriptors["a"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    auto output = serializer.serialize(registry, 5, InputFormat::ndjson);
+
+    // Confidence should appear in the type entry
+    ASSERT_TRUE(output["types"][0].contains("confidence"));
+    EXPECT_DOUBLE_EQ(output["types"][0]["confidence"].get<double>(), 0.75);
+}
+
+TEST(SerializerTest, ConfidenceOmittedWhenOne) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 5;
+    rt.field_union = {};
+    rt.confidence = 1.0;
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    auto output = serializer.serialize(registry, 5, InputFormat::ndjson);
+
+    // Confidence of 1.0 should be omitted
+    EXPECT_FALSE(output["types"][0].contains("confidence"));
+}
