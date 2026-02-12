@@ -4,6 +4,30 @@ How to build this project across many Claude Code sessions.
 
 ---
 
+## Running It
+
+The entire project can be built by running the same prompt repeatedly:
+
+```bash
+cat orchestrate.prompt | claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task
+```
+
+Each invocation reads `docs/status.md`, executes exactly one phase (Plan, Implement, or Review), updates the status, commits, and stops. Run it again to advance to the next phase. A full milestone takes at minimum 3 runs (plan, implement, review), more if implementation spans multiple sessions.
+
+The state machine in `docs/status.md` drives everything:
+
+```
+PLAN_NEEDED ──> IMPLEMENT ──> REVIEW ──> PLAN_NEEDED (next milestone)
+                    │              │
+                    └──────────────┘  (if review finds failures)
+                    │
+                    └─── (stays in IMPLEMENT if tasks remain)
+```
+
+You can also run interactively (`cat orchestrate.prompt | claude`) if you want to watch and intervene.
+
+---
+
 ## The Cycle
 
 Each milestone follows a three-phase cycle: **Plan, Implement, Review.**
