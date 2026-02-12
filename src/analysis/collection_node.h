@@ -17,6 +17,7 @@ namespace autoschema {
 struct ObjectObservation {
     std::set<std::string> field_names;
     std::map<std::string, nlohmann::json> field_values;
+    std::string source_context;  // parent context path (for context splitting)
 };
 
 // Represents all observations at one tree location.
