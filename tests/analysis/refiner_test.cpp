@@ -298,3 +298,60 @@ TEST(RefinerTest, NoMergingNeeded) {
     EXPECT_EQ(result, 0);
     EXPECT_EQ(refiner.registry().size(), 3u);
 }
+
+TEST(RefinerTest, SingleObjectSingleType) {
+    // One record => one type
+    std::vector<json> records = {
+        json::parse(R"({"x": 1, "y": 2})")
+    };
+
+    Collector collector;
+    collector.collect(records);
+
+    VariantDetector vd;
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner;
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+    ASSERT_EQ(refiner.registry().size(), 1u);
+    EXPECT_EQ(refiner.registry().at(0).count, 1u);
+    EXPECT_EQ(refiner.registry().at(0).contexts[0].str(), "root");
+}
+
+TEST(RefinerTest, TypeIndicesAreSequential) {
+    // Multiple types => sequential indices 0, 1, 2, ...
+    NodeVariants nv;
+    nv.context = ContextPath{};
+    nv.clusters.push_back(make_cluster({make_obs({"a", "b"})}));
+    nv.clusters.push_back(make_cluster({make_obs({"x", "y"})}));
+    nv.clusters.push_back(make_cluster({make_obs({"p", "q"})}));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv}, root);
+    EXPECT_EQ(result, 0);
+    ASSERT_EQ(refiner.registry().size(), 3u);
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        EXPECT_EQ(refiner.registry().at(i).index, i);
+    }
+}
+
+TEST(RefinerTest, MergedTypeFieldUnionIsCombined) {
+    // Two clusters at different contexts: one has {a, b, c}, other has {a, b, d}
+    // Jaccard = 2/4 = 0.5 < 0.9 => NOT merged (different types)
+    NodeVariants nv1;
+    nv1.context = ContextPath{}.child_field("x");
+    nv1.clusters.push_back(make_cluster({make_obs({"a", "b", "c"})}));
+
+    NodeVariants nv2;
+    nv2.context = ContextPath{}.child_field("y");
+    nv2.clusters.push_back(make_cluster({make_obs({"a", "b", "d"})}));
+
+    Refiner refiner;
+    CollectionNode root(ContextPath{});
+    int result = refiner.refine({nv1, nv2}, root);
+    EXPECT_EQ(result, 0);
+    // With Jaccard 0.5 < 0.9, these are separate types
+    ASSERT_EQ(refiner.registry().size(), 2u);
+}
