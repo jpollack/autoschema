@@ -40,6 +40,37 @@ TEST(StringFormatDetectorTest, SingleUUID) {
     EXPECT_EQ(StringFormatDetector::detect(values), "uuid");
 }
 
+TEST(StringFormatDetectorTest, UUIDUpperCase) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "550E8400-E29B-41D4-A716-446655440000", "uuid"));
+}
+
+TEST(StringFormatDetectorTest, UUIDMixedCase) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "550e8400-E29B-41d4-a716-446655440000", "uuid"));
+}
+
+TEST(StringFormatDetectorTest, UUIDWrongLength) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "550e8400-e29b-41d4-a716-44665544000", "uuid"));
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "550e8400-e29b-41d4-a716-4466554400000", "uuid"));
+}
+
+TEST(StringFormatDetectorTest, UUIDWrongHyphenPositions) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "550e840-0e29b-41d4-a716-446655440000", "uuid"));
+}
+
+TEST(StringFormatDetectorTest, UUIDNonHexChar) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "550e8400-e29b-41d4-a716-44665544000g", "uuid"));
+}
+
+TEST(StringFormatDetectorTest, UUIDEmpty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "uuid"));
+}
+
 TEST(StringFormatDetectorTest, DetectsIPv4) {
     std::vector<std::string> values = {"192.168.1.1", "10.0.0.255"};
     EXPECT_EQ(StringFormatDetector::detect(values), "ipv4");

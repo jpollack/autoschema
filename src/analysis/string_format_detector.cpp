@@ -9,10 +9,19 @@ namespace autoschema {
 namespace {
 
 // Compiled regex patterns (lazily initialized via static locals).
-const std::regex& uuid_regex() {
-    static const std::regex r(
-        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
-    return r;
+bool is_uuid(const std::string& s) {
+    // UUID format: 8-4-4-4-12 hex chars with hyphens at positions 8,13,18,23
+    if (s.size() != 36) return false;
+    for (size_t i = 0; i < 36; ++i) {
+        char c = s[i];
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != '-') return false;
+        } else {
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+    }
+    return true;
 }
 
 const std::regex& email_regex() {
@@ -78,7 +87,7 @@ bool is_valid_json(const std::string& value) {
 }
 
 bool test_format(const std::string& value, const std::string& format) {
-    if (format == "uuid") return std::regex_match(value, uuid_regex());
+    if (format == "uuid") return is_uuid(value);
     if (format == "email") return std::regex_match(value, email_regex());
     if (format == "ipv4") return std::regex_match(value, ipv4_regex());
     if (format == "ipv6") return std::regex_match(value, ipv6_regex());
