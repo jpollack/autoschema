@@ -21,6 +21,7 @@ struct TypeCluster {
     std::set<std::string> field_union;  // union of all field names in cluster
     std::optional<Discriminator> discriminator;
     double confidence = 1.0;  // 1.0 = high confidence (discriminator), lower for Jaccard
+    bool confidence_is_set = false;  // true = confidence was explicitly set (e.g., value refinement)
 
     // Compute field_union from objects.
     void compute_field_union();

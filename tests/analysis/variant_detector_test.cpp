@@ -323,3 +323,56 @@ TEST(VariantDetectorTest, CustomThreshold) {
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 1u);  // 4/6 = 0.67 > 0.3 threshold
 }
+
+TEST(VariantDetectorTest, ValueRefinedSubClustersHaveHighConfidence) {
+    // Three groups: two similar groups (A, A') that Jaccard-cluster together,
+    // plus a dissimilar group B. "status" has <95% global presence (absent from B),
+    // so discriminator detection skips it. Value refinement splits A+A' by "status"
+    // because the "active" and "terminated" partitions have field-set distinctness >= 0.15.
+    //
+    // After the fix: value-refined sub-clusters get confidence 1.0.
+    // Before the fix: confidence is computed as min_jaccard_distance/threshold_distance,
+    // giving ~0.83 instead of 1.0.
+    std::vector<ObjectObservation> objects = {
+        // Group A: status=active, fields {status, name, amount, date, category}
+        make_obs({"status", "name", "amount", "date", "category"},
+                 {{"status", "active"}, {"name", "Alice"}, {"amount", 100}, {"date", "2024-01"}, {"category", "a"}}),
+        make_obs({"status", "name", "amount", "date", "category"},
+                 {{"status", "active"}, {"name", "Bob"}, {"amount", 200}, {"date", "2024-02"}, {"category", "b"}}),
+        make_obs({"status", "name", "amount", "date", "category"},
+                 {{"status", "active"}, {"name", "Charlie"}, {"amount", 300}, {"date", "2024-03"}, {"category", "c"}}),
+        make_obs({"status", "name", "amount", "date", "category"},
+                 {{"status", "active"}, {"name", "Dave"}, {"amount", 400}, {"date", "2024-04"}, {"category", "d"}}),
+        // Group A': status=terminated, fields {status, name, amount, date, category, reason}
+        make_obs({"status", "name", "amount", "date", "category", "reason"},
+                 {{"status", "terminated"}, {"name", "Eve"}, {"amount", 500}, {"date", "2024-05"}, {"category", "e"}, {"reason", "quit"}}),
+        make_obs({"status", "name", "amount", "date", "category", "reason"},
+                 {{"status", "terminated"}, {"name", "Frank"}, {"amount", 600}, {"date", "2024-06"}, {"category", "f"}, {"reason", "fired"}}),
+        make_obs({"status", "name", "amount", "date", "category", "reason"},
+                 {{"status", "terminated"}, {"name", "Grace"}, {"amount", 700}, {"date", "2024-07"}, {"category", "g"}, {"reason", "left"}}),
+        make_obs({"status", "name", "amount", "date", "category", "reason"},
+                 {{"status", "terminated"}, {"name", "Heidi"}, {"amount", 800}, {"date", "2024-08"}, {"category", "h"}, {"reason", "done"}}),
+        // Group B: completely different fields, no "status"
+        make_obs({"x", "y", "z"},
+                 {{"x", "p1"}, {"y", "q1"}, {"z", "r1"}}),
+        make_obs({"x", "y", "z"},
+                 {{"x", "p2"}, {"y", "q2"}, {"z", "r2"}}),
+        make_obs({"x", "y", "z"},
+                 {{"x", "p3"}, {"y", "q3"}, {"z", "r3"}}),
+        make_obs({"x", "y", "z"},
+                 {{"x", "p4"}, {"y", "q4"}, {"z", "r4"}}),
+    };
+
+    VariantDetector vd(0.8);
+    auto clusters = vd.detect_variants(objects);
+    // Expect 3 clusters: 2 from value refinement (active, terminated) + 1 (group B)
+    ASSERT_EQ(clusters.size(), 3u);
+
+    // Find the value-refined clusters (they have "status" in field_union)
+    for (const auto& c : clusters) {
+        if (c.field_union.count("status")) {
+            EXPECT_DOUBLE_EQ(c.confidence, 1.0)
+                << "Value-refined sub-clusters should have confidence 1.0, not low Jaccard distance";
+        }
+    }
+}

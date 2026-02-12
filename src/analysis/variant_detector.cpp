@@ -63,6 +63,7 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
         refined[0].confidence = 1.0;  // single cluster = no ambiguity
     } else {
         for (size_t i = 0; i < refined.size(); ++i) {
+            if (refined[i].confidence_is_set) continue;
             double min_distance = 1.0;
             for (size_t j = 0; j < refined.size(); ++j) {
                 if (i == j) continue;

@@ -53,6 +53,8 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster,
                 TypeCluster tc;
                 tc.objects = std::move(obs_list);
                 tc.compute_field_union();
+                tc.confidence = 1.0;
+                tc.confidence_is_set = true;
                 result.push_back(std::move(tc));
             }
             // Add back objects from the "" group (if any) to the largest cluster
