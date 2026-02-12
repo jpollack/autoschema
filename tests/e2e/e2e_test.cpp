@@ -257,6 +257,27 @@ TEST(E2ETest, LogData) {
     EXPECT_EQ(actual["meta"]["total_records"], 10);
 }
 
+TEST(E2ETest, DeepNested) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/deep_nested.json", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    std::string expected_str = read_file(std::string(TEST_DATA_DIR) + "/expected/deep_nested.expected.json");
+    json expected = json::parse(expected_str, nullptr, false);
+    ASSERT_FALSE(expected.is_discarded());
+
+    expect_json_eq(actual, expected);
+
+    // Structural assertions
+    EXPECT_EQ(actual["meta"]["input_format"], "json_array");
+    EXPECT_EQ(actual["meta"]["total_records"], 2);
+    // Should have discovered types at multiple nesting levels
+    EXPECT_GE(actual["types"].size(), 3u);
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Project Alpha",
+    "teams": [
+      {
+        "name": "Backend",
+        "members": [
+          {"role": "lead", "name": "Alice", "skills": ["go", "python"]},
+          {"role": "dev", "name": "Bob", "skills": ["go", "rust", "c++"]}
+        ],
+        "budget": {"amount": 50000, "currency": "USD"}
+      },
+      {
+        "name": "Frontend",
+        "members": [
+          {"role": "lead", "name": "Carol", "skills": ["typescript", "react"]},
+          {"role": "dev", "name": "Dave", "skills": ["javascript"]}
+        ],
+        "budget": {"amount": 40000, "currency": "USD"}
+      }
+    ]
+  },
+  {
+    "name": "Project Beta",
+    "teams": [
+      {
+        "name": "Full Stack",
+        "members": [
+          {"role": "lead", "name": "Eve", "skills": ["python", "react"]},
+          {"role": "dev", "name": "Frank", "skills": ["go"]},
+          {"role": "dev", "name": "Grace", "skills": ["typescript", "python", "go"]}
+        ],
+        "budget": {"amount": 75000, "currency": "EUR"}
+      }
+    ]
+  }
+]

@@ -1,0 +1,162 @@
+{
+  "meta": {
+    "input_format": "json_array",
+    "total_records": 2
+  },
+  "root": {
+    "count": 2,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 2,
+      "discriminator": null,
+      "fields": {
+        "name": {
+          "count": 2,
+          "max_length": 13,
+          "min_length": 12,
+          "presence": 1.0,
+          "sample_values": [
+            "Project Alpha",
+            "Project Beta"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "teams": {
+          "count": 2,
+          "element_type": "object",
+          "length": {
+            "max": 2,
+            "mean": 1.5,
+            "min": 1
+          },
+          "presence": 1.0,
+          "type": "array"
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.teams[]"
+      ],
+      "count": 3,
+      "discriminator": null,
+      "fields": {
+        "budget": {
+          "count": 3,
+          "presence": 1.0,
+          "type": 2
+        },
+        "members": {
+          "count": 3,
+          "element_type": "object",
+          "length": {
+            "max": 3,
+            "mean": 2.3333333333333335,
+            "min": 2
+          },
+          "presence": 1.0,
+          "type": "array"
+        },
+        "name": {
+          "count": 3,
+          "max_length": 10,
+          "min_length": 7,
+          "presence": 1.0,
+          "sample_values": [
+            "Backend",
+            "Frontend",
+            "Full Stack"
+          ],
+          "type": "string",
+          "unique_values": 3
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.teams[].budget"
+      ],
+      "count": 3,
+      "discriminator": null,
+      "fields": {
+        "amount": {
+          "count": 3,
+          "is_integer": true,
+          "max": 75000,
+          "mean": 55000.0,
+          "min": 40000,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 3
+        },
+        "currency": {
+          "count": 3,
+          "max_length": 3,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "EUR",
+            "USD"
+          ],
+          "type": "string",
+          "unique_values": 2
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.teams[].members[]"
+      ],
+      "count": 7,
+      "discriminator": null,
+      "fields": {
+        "name": {
+          "count": 7,
+          "max_length": 5,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "Alice",
+            "Bob",
+            "Carol",
+            "Dave",
+            "Eve",
+            "Frank",
+            "Grace"
+          ],
+          "type": "string",
+          "unique_values": 7
+        },
+        "role": {
+          "count": 7,
+          "max_length": 4,
+          "min_length": 3,
+          "presence": 1.0,
+          "sample_values": [
+            "dev",
+            "lead"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "skills": {
+          "count": 7,
+          "element_type": "string",
+          "length": {
+            "max": 3,
+            "mean": 2.0,
+            "min": 1
+          },
+          "presence": 1.0,
+          "type": "array"
+        }
+      }
+    }
+  ]
+}
