@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Progress
 
-(starting fresh)
+All 7 tasks complete. 392 tests passing, 0 failures.
 
 ## Completed Milestones
 
@@ -70,11 +70,11 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
 - Refiner uses union-find with path splitting for order-independent transitive equivalence class merging. The all-pairs comparison is O(N²) where N is total clusters — fine for realistic schema sizes (tens to low hundreds of types).
-- Context-based type splitting (design doc Section 4) is deferred. The design doc notes it is "the less common case."
+- Context-based type splitting (design doc Section 4) implemented in QP-5. Splits types when objects from different parent contexts show divergent value distributions (numeric mean ratio >5x or string Jaccard <0.3). Minimum 3 objects per group required to avoid false splits.
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
 - `<regex>` retained only for ipv6, time, duration, uri formats. The 5 highest-frequency formats (uuid, email, ipv4, date-time, date) now use hand-rolled O(n) matchers (QP-4). Remaining regex usage is unlikely to be a bottleneck since these formats are rare in typical datasets.
-- `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
+- `compute_field_stats` now uses a single pass over `type.objects` (merged from 6 separate passes in QP-5). All accumulators run in one loop for better cache locality.
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
 - E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
 - E2E test boilerplate is repetitive — parameterized tests (TEST_P) would reduce duplication. Acceptable for now with 11 tests.
