@@ -256,6 +256,26 @@ TEST(VariantDetectorTest, ManySmallClusters) {
     EXPECT_EQ(clusters.size(), 3u);
 }
 
+TEST(VariantDetectorTest, DetectAllRespectsMaxDepth) {
+    // Build a collection tree with depth > 5: root -> a -> b -> c -> d -> e -> f (objects at each)
+    nlohmann::json obj = {{"a", {{"b", {{"c", {{"d", {{"e", {{"f", {{"val", 1}}}}}}}}}}}}}};
+
+    autoschema::Collector collector;
+    collector.collect({obj});
+
+    autoschema::VariantDetector vd(0.8, 3);  // max_depth = 3
+    auto results = vd.detect_all(collector.root());
+
+    // With max_depth=3, should not discover types deeper than 3 levels
+    for (const auto& nv : results) {
+        std::string ctx = nv.context.str();
+        // Count the dots to approximate depth
+        size_t dot_count = 0;
+        for (char c : ctx) if (c == '.') ++dot_count;
+        EXPECT_LE(dot_count, 3u) << "Should not recurse deeper than max_depth=3, got: " << ctx;
+    }
+}
+
 TEST(VariantDetectorTest, CustomThreshold) {
     // With a very low threshold, objects that would normally be separate get merged
     VariantDetector vd(0.3);

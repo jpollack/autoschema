@@ -101,7 +101,9 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
 }
 
 void Refiner::detect_structural_refs(const CollectionNode& node,
-                                      const ContextTypeMap& context_to_types) {
+                                      const ContextTypeMap& context_to_types,
+                                      size_t depth) {
+    if (depth >= 64) return;
     // For each type registered at this context, check if its fields
     // point to other registered types (via field children)
     auto it = context_to_types.find(node.context().str());
@@ -127,10 +129,10 @@ void Refiner::detect_structural_refs(const CollectionNode& node,
 
     // Recurse into children
     for (const auto& [field_name, child] : node.field_children()) {
-        detect_structural_refs(child, context_to_types);
+        detect_structural_refs(child, context_to_types, depth + 1);
     }
     if (node.has_element_child()) {
-        detect_structural_refs(node.element_child(), context_to_types);
+        detect_structural_refs(node.element_child(), context_to_types, depth + 1);
     }
 }
 

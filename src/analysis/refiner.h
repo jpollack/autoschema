@@ -31,7 +31,8 @@ private:
     using ContextTypeMap = std::unordered_map<std::string, std::vector<size_t>>;
 
     void detect_structural_refs(const CollectionNode& node,
-                                const ContextTypeMap& context_to_types);
+                                const ContextTypeMap& context_to_types,
+                                size_t depth = 0);
 
     TypeRegistry registry_;
 };

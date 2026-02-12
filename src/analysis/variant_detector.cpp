@@ -6,8 +6,8 @@
 
 namespace autoschema {
 
-VariantDetector::VariantDetector(double jaccard_threshold)
-    : threshold_(jaccard_threshold) {}
+VariantDetector::VariantDetector(double jaccard_threshold, size_t max_depth)
+    : threshold_(jaccard_threshold), max_depth_(max_depth) {}
 
 std::vector<TypeCluster> VariantDetector::detect_variants(
     const std::vector<ObjectObservation>& objects) const {
@@ -61,12 +61,15 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
 
 std::vector<NodeVariants> VariantDetector::detect_all(const CollectionNode& root) const {
     std::vector<NodeVariants> results;
-    detect_recursive(root, results);
+    detect_recursive(root, results, 0);
     return results;
 }
 
 void VariantDetector::detect_recursive(const CollectionNode& node,
-                                        std::vector<NodeVariants>& results) const {
+                                        std::vector<NodeVariants>& results,
+                                        size_t depth) const {
+    if (depth >= max_depth_) return;
+
     // If this node has objects, run variant detection
     if (!node.objects().empty()) {
         NodeVariants nv;
@@ -77,12 +80,12 @@ void VariantDetector::detect_recursive(const CollectionNode& node,
 
     // Recurse into field children
     for (const auto& [field_name, child] : node.field_children()) {
-        detect_recursive(child, results);
+        detect_recursive(child, results, depth + 1);
     }
 
     // Recurse into element child
     if (node.has_element_child()) {
-        detect_recursive(node.element_child(), results);
+        detect_recursive(node.element_child(), results, depth + 1);
     }
 }
 

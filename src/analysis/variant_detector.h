@@ -17,8 +17,8 @@ struct NodeVariants {
 // Pass 2 driver: runs variant detection at every collection node with objects.
 class VariantDetector {
 public:
-    // Configure the Jaccard clustering threshold (default 0.8).
-    explicit VariantDetector(double jaccard_threshold = 0.8);
+    // Configure the Jaccard clustering threshold (default 0.8) and max recursion depth.
+    explicit VariantDetector(double jaccard_threshold = 0.8, size_t max_depth = 64);
 
     // Detect variants for a set of objects at a single collection node.
     // This is the core algorithm from design doc Section 6.1.
@@ -31,8 +31,10 @@ public:
 
 private:
     void detect_recursive(const CollectionNode& node,
-                          std::vector<NodeVariants>& results) const;
+                          std::vector<NodeVariants>& results,
+                          size_t depth) const;
     double threshold_;
+    size_t max_depth_;
 };
 
 } // namespace autoschema
