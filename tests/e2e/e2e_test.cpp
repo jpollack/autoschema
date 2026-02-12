@@ -189,6 +189,25 @@ TEST(E2ETest, ErrorOnBadFile) {
     EXPECT_NE(rc, 0) << "Should exit with non-zero on bad file";
 }
 
+TEST(E2ETest, ApiEnvelope) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/api_envelope.json", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    std::string expected_str = read_file(std::string(TEST_DATA_DIR) + "/expected/api_envelope.expected.json");
+    json expected = json::parse(expected_str, nullptr, false);
+    ASSERT_FALSE(expected.is_discarded());
+
+    expect_json_eq(actual, expected);
+
+    // Structural assertions: single_object input, nested results array
+    EXPECT_EQ(actual["meta"]["input_format"], "single_object");
+    EXPECT_EQ(actual["meta"]["total_records"], 1);
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;

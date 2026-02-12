@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "input_format": "single_object",
+    "total_records": 1
+  },
+  "root": {
+    "count": 1,
+    "type": 0
+  },
+  "types": [
+    {
+      "contexts": [
+        "root"
+      ],
+      "count": 1,
+      "discriminator": null,
+      "fields": {
+        "page": {
+          "count": 1,
+          "is_integer": true,
+          "max": 1,
+          "mean": 1.0,
+          "min": 1,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 1
+        },
+        "results": {
+          "count": 1,
+          "element_type": "object",
+          "length": {
+            "max": 5,
+            "mean": 5.0,
+            "min": 5
+          },
+          "presence": 1.0,
+          "type": "array"
+        },
+        "status": {
+          "count": 1,
+          "max_length": 2,
+          "min_length": 2,
+          "presence": 1.0,
+          "sample_values": [
+            "ok"
+          ],
+          "type": "string",
+          "unique_values": 1,
+          "value_distribution": {
+            "ok": 1.0
+          }
+        }
+      }
+    },
+    {
+      "contexts": [
+        "root.results[]"
+      ],
+      "count": 5,
+      "discriminator": null,
+      "fields": {
+        "duration": {
+          "count": 2,
+          "is_integer": true,
+          "max": 720,
+          "mean": 540.0,
+          "min": 360,
+          "presence": 0.4,
+          "type": "integer",
+          "unique_values": 2
+        },
+        "featured": {
+          "count": 5,
+          "presence": 1.0,
+          "true_rate": 0.4,
+          "type": "boolean"
+        },
+        "id": {
+          "count": 5,
+          "format": "uuid",
+          "max_length": 36,
+          "min_length": 36,
+          "presence": 1.0,
+          "sample_values": [
+            "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+            "c3d4e5f6-a7b8-9012-cdef-123456789012",
+            "d4e5f6a7-b8c9-0123-defa-234567890123",
+            "e5f6a7b8-c9d0-1234-efab-345678901234"
+          ],
+          "type": "string",
+          "unique_values": 5
+        },
+        "published": {
+          "count": 5,
+          "format": "date-time",
+          "max_length": 20,
+          "min_length": 20,
+          "presence": 1.0,
+          "sample_values": [
+            "2024-01-15T10:30:00Z",
+            "2024-02-20T14:00:00Z",
+            "2024-03-01T09:00:00Z",
+            "2024-03-15T11:00:00Z",
+            "2024-04-01T08:00:00Z"
+          ],
+          "type": "string",
+          "unique_values": 5
+        },
+        "title": {
+          "count": 5,
+          "max_length": 11,
+          "min_length": 8,
+          "presence": 1.0,
+          "sample_values": [
+            "Demo Video",
+            "Hello World",
+            "Second Post",
+            "Third Post",
+            "Tutorial"
+          ],
+          "type": "string",
+          "unique_values": 5
+        },
+        "type": {
+          "count": 5,
+          "max_length": 7,
+          "min_length": 5,
+          "presence": 1.0,
+          "sample_values": [
+            "article",
+            "video"
+          ],
+          "type": "string",
+          "unique_values": 2
+        },
+        "views": {
+          "count": 5,
+          "is_integer": true,
+          "max": 25000,
+          "mean": 7930.0,
+          "min": 350,
+          "presence": 1.0,
+          "type": "integer",
+          "unique_values": 5
+        }
+      }
+    }
+  ]
+}

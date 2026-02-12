@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "page": 1,
+  "results": [
+    {"id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890", "type": "article", "title": "Hello World", "published": "2024-01-15T10:30:00Z", "views": 1500, "featured": true},
+    {"id": "b2c3d4e5-f6a7-8901-bcde-f12345678901", "type": "article", "title": "Second Post", "published": "2024-02-20T14:00:00Z", "views": 800, "featured": false},
+    {"id": "c3d4e5f6-a7b8-9012-cdef-123456789012", "type": "video", "title": "Demo Video", "published": "2024-03-01T09:00:00Z", "duration": 360, "views": 25000, "featured": true},
+    {"id": "d4e5f6a7-b8c9-0123-defa-234567890123", "type": "video", "title": "Tutorial", "published": "2024-03-15T11:00:00Z", "duration": 720, "views": 12000, "featured": false},
+    {"id": "e5f6a7b8-c9d0-1234-efab-345678901234", "type": "article", "title": "Third Post", "published": "2024-04-01T08:00:00Z", "views": 350, "featured": false}
+  ]
+}
