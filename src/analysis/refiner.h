@@ -35,6 +35,7 @@ private:
                                 size_t depth = 0);
 
     TypeRegistry registry_;
+    size_t max_depth_ = 64;
 };
 
 } // namespace autoschema
