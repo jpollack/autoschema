@@ -11,6 +11,7 @@ add_executable(autoschema_tests
     analysis/collector_integration_test.cpp
     analysis/type_cluster_test.cpp
     analysis/jaccard_cluster_test.cpp
+    analysis/discriminator_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE

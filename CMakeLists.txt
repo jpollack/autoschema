@@ -44,6 +44,7 @@ add_library(autoschema_lib STATIC
     src/analysis/collector.cpp
     src/analysis/type_cluster.cpp
     src/analysis/jaccard_cluster.cpp
+    src/analysis/discriminator.cpp
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
