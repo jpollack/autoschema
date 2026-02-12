@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+COMPLETE
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Current Milestone
 
-5: Single-Pass Statistics & Context Splitting
+(all milestones complete)
 
 ## Progress
 
-All 7 tasks complete. 392 tests passing, 0 failures.
+All 5 quality & performance milestones complete. 392 tests passing, 0 failures.
 
 ## Completed Milestones
+
+QP-5: Single-Pass Statistics & Context Splitting — Merged 6 separate passes over type.objects in compute_field_stats() into a single loop with local accumulators and post-loop processing. Implemented context-based type splitting in Refiner: ObjectObservation gains source_context field set during collection, split_by_context() groups objects by parent context and splits when numeric mean ratio >5x, string Jaccard <0.3, or mixed-sign means. Minimum 3 objects per group required. 4 new tests (StatisticsSinglePassTest::AllFieldTypes_IdenticalOutput, 3 ContextSplittingTest cases). 392 tests total, all passing. Code review: 0 critical, 0 important after fixes. Fixed: added mixed-sign mean divergence detection. Minor notes: source_context uses std::string instead of ContextPath (deliberate simplification), context assignment during splitting uses prefix matching (may assign all contexts to all split types when source_context is "root"), has_numbers flag slightly redundant with group_means.size() check. Branch: `milestone-1-array-element-type-refs` (continued).
 
 QP-4: Hand-Rolled Format Matchers — 5 hand-rolled matchers (is_uuid, is_email, is_ipv4, is_datetime, is_date) replace std::regex for UUID, email, IPv4, date-time, and date formats. are_digits() helper shared by is_datetime and is_date. std::regex retained for ipv6, time, duration, uri. 37 new edge-case tests (388 total). Zero behavior changes vs regex. Code review: 0 critical, 0 important (2 pre-existing behavioral notes: email accepts domain labels starting/ending with hyphens and consecutive dots, matching original regex). Minor: renamed is_*_hand_rolled to is_* for naming consistency, are_digits could use string_view, datetime/IPv4 don't validate value ranges (matches regex behavior). Deviations from plan: combined test+implementation commits; naming simplified from plan's *_hand_rolled convention. Branch: `milestone-1-array-element-type-refs` (continued).
 
@@ -84,3 +86,4 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - JSON Schema serializer has pre-existing unused code: `used_names` variable (line 329) and `type_name` method (reimplemented inline in `serialize`). Clean up in a future milestone.
 - Hand-rolled email matcher accepts domain labels starting/ending with hyphens and consecutive dots in local/domain parts. This matches the original regex behavior. A stricter RFC 5321/5322-compliant validator would reject these, but for schema inference purposes this permissiveness is acceptable.
 - Hand-rolled datetime and IPv4 matchers validate structure but not value ranges (e.g., month 99 or hour 99 are accepted). This matches the original regex behavior and is appropriate for format detection (not value validation).
+- Context splitting assigns contexts to split types via prefix matching (source_context is a prefix of the type's context path). When source_context is shared across groups (e.g., all groups come from "root"), all split types may get all original contexts. This is cosmetic — the split itself is correct, only the context annotations may be broader than ideal.

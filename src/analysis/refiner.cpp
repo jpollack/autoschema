@@ -241,6 +241,11 @@ void Refiner::split_by_context() {
             if (has_numbers && group_means.size() >= 2) {
                 double gmin = *std::min_element(group_means.begin(), group_means.end());
                 double gmax = *std::max_element(group_means.begin(), group_means.end());
+                // Mixed-sign means indicate divergent distributions
+                if (gmin < 0.0 && gmax > 0.0) {
+                    divergent = true;
+                    break;
+                }
                 double abs_min = std::abs(gmin);
                 double abs_max = std::abs(gmax);
                 // Divergent if the ratio of absolute means exceeds 5x
