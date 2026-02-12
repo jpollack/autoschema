@@ -38,6 +38,7 @@ add_library(autoschema_lib STATIC
     src/parser/input_reader.cpp
     src/parser/format_detector.cpp
     src/parser/json_parser.cpp
+    src/analysis/context_path.cpp
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
