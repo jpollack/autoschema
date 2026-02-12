@@ -25,6 +25,7 @@ add_executable(autoschema_tests
     analysis/cardinality_classifier_test.cpp
     analysis/statistics_test.cpp
     analysis/statistics_integration_test.cpp
+    analysis/statistics_single_pass_test.cpp
     output/serializer_test.cpp
     output/serializer_integration_test.cpp
     output/json_schema_serializer_test.cpp
