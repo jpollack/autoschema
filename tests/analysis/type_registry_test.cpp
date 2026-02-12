@@ -83,6 +83,15 @@ TEST(TypeRegistryTest, TypeWithDiscriminator) {
     EXPECT_EQ(reg.at(0).discriminator->value, "user");
 }
 
+TEST(TypeRegistryTest, RegisteredTypeHasConfidenceField) {
+    autoschema::RegisteredType rt;
+    // Default confidence should be 1.0 (high confidence)
+    EXPECT_DOUBLE_EQ(rt.confidence, 1.0);
+
+    rt.confidence = 0.75;
+    EXPECT_DOUBLE_EQ(rt.confidence, 0.75);
+}
+
 TEST(TypeRegistryTest, TypeWithMultipleContexts) {
     TypeRegistry reg;
     RegisteredType rt;

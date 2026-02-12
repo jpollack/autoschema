@@ -26,6 +26,10 @@ struct RegisteredType {
     // that its values belong to (only for object-valued fields).
     std::map<std::string, size_t> field_type_refs;
 
+    // Clustering confidence: 1.0 = high (clean discriminator or clear clusters),
+    // lower values indicate ambiguous variant boundaries.
+    double confidence = 1.0;
+
     // Per-field statistics computed by Pass 4.
     std::map<std::string, FieldDescriptor> field_descriptors;
 };
