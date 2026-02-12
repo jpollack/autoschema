@@ -33,10 +33,19 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(json googletest cli11)
 
+# Parser library (shared between executable and tests)
+add_library(autoschema_lib STATIC
+    src/parser/input_reader.cpp
+    src/parser/format_detector.cpp
+    src/parser/json_parser.cpp
+)
+target_include_directories(autoschema_lib PUBLIC src)
+target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
+
 # Main executable
 add_executable(autoschema src/main.cpp)
-target_include_directories(autoschema PRIVATE include)
-target_link_libraries(autoschema PRIVATE nlohmann_json::nlohmann_json CLI11::CLI11)
+target_include_directories(autoschema PRIVATE include src)
+target_link_libraries(autoschema PRIVATE autoschema_lib CLI11::CLI11)
 
 # Tests
 enable_testing()

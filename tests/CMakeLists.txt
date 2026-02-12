@@ -1,9 +1,15 @@
 add_executable(autoschema_tests
     foundation_test.cpp
+    parser/parse_result_test.cpp
 )
 
 target_link_libraries(autoschema_tests PRIVATE
+    autoschema_lib
     GTest::gtest_main
+)
+
+target_compile_definitions(autoschema_tests PRIVATE
+    TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/test_data"
 )
 
 include(GoogleTest)
