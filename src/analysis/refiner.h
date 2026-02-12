@@ -27,6 +27,9 @@ public:
     const TypeRegistry& registry() const { return registry_; }
     TypeRegistry& registry_mut() { return registry_; }
 
+    void set_max_depth(size_t d) { max_depth_ = d; }
+    void set_equivalence_threshold(double t) { equivalence_threshold_ = t; }
+
 private:
     using ContextTypeMap = std::unordered_map<std::string, std::vector<size_t>>;
 
@@ -36,6 +39,7 @@ private:
 
     TypeRegistry registry_;
     size_t max_depth_ = 64;
+    double equivalence_threshold_ = 0.9;
 };
 
 } // namespace autoschema

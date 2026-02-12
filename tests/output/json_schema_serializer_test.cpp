@@ -1,0 +1,632 @@
+// tests/output/json_schema_serializer_test.cpp
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include "output/json_schema_serializer.h"
+#include "analysis/type_registry.h"
+#include "analysis/context_path.h"
+
+using json = nlohmann::json;
+using namespace autoschema;
+
+namespace {
+
+// Build a ContextPath from a dot-separated string like "root", "root.address", "root.items"
+ContextPath make_context(const std::string& path) {
+    ContextPath cp;  // "root"
+    if (path == "root" || path.empty()) return cp;
+    // Skip "root." prefix
+    std::string rest = path.substr(5);  // skip "root."
+    size_t pos = 0;
+    while (pos < rest.size()) {
+        size_t dot = rest.find('.', pos);
+        std::string segment = rest.substr(pos, dot - pos);
+        // Check for [] suffix
+        if (segment.size() >= 2 && segment.substr(segment.size() - 2) == "[]") {
+            cp = cp.child_field(segment.substr(0, segment.size() - 2));
+            cp = cp.child_element();
+        } else {
+            cp = cp.child_field(segment);
+        }
+        if (dot == std::string::npos) break;
+        pos = dot + 1;
+    }
+    return cp;
+}
+
+// Helper: create a simple RegisteredType with one context and no discriminator
+RegisteredType make_simple_type(const std::string& context,
+                                const std::set<std::string>& fields,
+                                size_t count = 1) {
+    RegisteredType rt;
+    rt.contexts.push_back(make_context(context));
+    rt.field_union = fields;
+    rt.count = count;
+    return rt;
+}
+
+} // namespace
+
+TEST(JsonSchemaSerializerTest, EmptyRegistry) {
+    TypeRegistry reg;
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 0, InputFormat::empty);
+
+    EXPECT_EQ(output["$schema"], "https://json-schema.org/draft/2020-12/schema");
+    EXPECT_TRUE(output.contains("x-autoschema-meta"));
+    EXPECT_EQ(output["x-autoschema-meta"]["total_records"], 0);
+}
+
+TEST(JsonSchemaSerializerTest, SingleTypeAllRequired) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name", "age"}, 10);
+
+    FieldDescriptor fd_name;
+    fd_name.presence = 1.0;
+    fd_name.count = 10;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    fd_name.has_string_stats = true;
+    fd_name.min_length = 3;
+    fd_name.max_length = 10;
+    rt.field_descriptors["name"] = fd_name;
+
+    FieldDescriptor fd_age;
+    fd_age.presence = 1.0;
+    fd_age.count = 10;
+    fd_age.is_uniform_type = true;
+    fd_age.uniform_type.is_primitive = true;
+    fd_age.uniform_type.primitive_name = "integer";
+    fd_age.has_number_stats = true;
+    fd_age.is_integer = true;
+    fd_age.num_min = 18;
+    fd_age.num_max = 65;
+    rt.field_descriptors["age"] = fd_age;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    ASSERT_TRUE(output.contains("$defs"));
+    ASSERT_TRUE(output["$defs"].contains("root"));
+    EXPECT_EQ(output["$ref"], "#/$defs/root");
+
+    auto& schema = output["$defs"]["root"];
+    EXPECT_EQ(schema["type"], "object");
+    ASSERT_TRUE(schema.contains("required"));
+    EXPECT_EQ(schema["required"].size(), 2u);
+    EXPECT_EQ(schema["properties"]["name"]["type"], "string");
+    EXPECT_EQ(schema["properties"]["name"]["minLength"], 3);
+    EXPECT_EQ(schema["properties"]["name"]["maxLength"], 10);
+    EXPECT_EQ(schema["properties"]["age"]["type"], "integer");
+    EXPECT_EQ(schema["properties"]["age"]["minimum"], 18);
+    EXPECT_EQ(schema["properties"]["age"]["maximum"], 65);
+}
+
+TEST(JsonSchemaSerializerTest, OptionalFieldNotRequired) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name", "phone"}, 10);
+
+    FieldDescriptor fd_name;
+    fd_name.presence = 1.0;
+    fd_name.count = 10;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    rt.field_descriptors["name"] = fd_name;
+
+    FieldDescriptor fd_phone;
+    fd_phone.presence = 0.5;
+    fd_phone.count = 5;
+    fd_phone.is_uniform_type = true;
+    fd_phone.uniform_type.is_primitive = true;
+    fd_phone.uniform_type.primitive_name = "string";
+    rt.field_descriptors["phone"] = fd_phone;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    auto& required = output["$defs"]["root"]["required"];
+    bool has_name = false, has_phone = false;
+    for (const auto& r : required) {
+        if (r == "name") has_name = true;
+        if (r == "phone") has_phone = true;
+    }
+    EXPECT_TRUE(has_name);
+    EXPECT_FALSE(has_phone);
+}
+
+TEST(JsonSchemaSerializerTest, BooleanField) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"active"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "boolean";
+    fd.has_boolean_stats = true;
+    fd.true_rate = 0.6;
+    rt.field_descriptors["active"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["root"]["properties"]["active"]["type"], "boolean");
+}
+
+TEST(JsonSchemaSerializerTest, NullableField) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"value"}, 10);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 7;  // 7 non-null + 3 null
+    fd.is_uniform_type = false;
+    TypeFrequency tf_str;
+    tf_str.type_ref.is_primitive = true;
+    tf_str.type_ref.primitive_name = "string";
+    tf_str.frequency = 0.7;
+    fd.mixed_types.push_back(tf_str);
+    TypeFrequency tf_null;
+    tf_null.type_ref.is_primitive = true;
+    tf_null.type_ref.primitive_name = "null";
+    tf_null.frequency = 0.3;
+    fd.mixed_types.push_back(tf_null);
+    rt.field_descriptors["value"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["value"];
+    // Should be type array ["string", "null"]
+    ASSERT_TRUE(prop.contains("type"));
+    ASSERT_TRUE(prop["type"].is_array());
+    EXPECT_EQ(prop["type"][0], "string");
+    EXPECT_EQ(prop["type"][1], "null");
+}
+
+TEST(JsonSchemaSerializerTest, MixedNonNullTypes) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"data"}, 10);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 10;
+    fd.is_uniform_type = false;
+    TypeFrequency tf_str;
+    tf_str.type_ref.is_primitive = true;
+    tf_str.type_ref.primitive_name = "string";
+    tf_str.frequency = 0.5;
+    fd.mixed_types.push_back(tf_str);
+    TypeFrequency tf_num;
+    tf_num.type_ref.is_primitive = true;
+    tf_num.type_ref.primitive_name = "number";
+    tf_num.frequency = 0.5;
+    fd.mixed_types.push_back(tf_num);
+    rt.field_descriptors["data"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["data"];
+    ASSERT_TRUE(prop.contains("oneOf"));
+    EXPECT_EQ(prop["oneOf"].size(), 2u);
+}
+
+TEST(JsonSchemaSerializerTest, ObjectRefField) {
+    TypeRegistry reg;
+
+    // Type 0: root with a field "address" pointing to type 1
+    RegisteredType rt_root = make_simple_type("root", {"name", "address"}, 5);
+    FieldDescriptor fd_name;
+    fd_name.presence = 1.0;
+    fd_name.count = 5;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    rt_root.field_descriptors["name"] = fd_name;
+
+    FieldDescriptor fd_addr;
+    fd_addr.presence = 1.0;
+    fd_addr.count = 5;
+    fd_addr.is_uniform_type = true;
+    fd_addr.uniform_type.is_primitive = false;
+    fd_addr.uniform_type.type_index = 1;
+    rt_root.field_descriptors["address"] = fd_addr;
+
+    reg.add_type(std::move(rt_root));
+
+    // Type 1: address
+    RegisteredType rt_addr = make_simple_type("root.address", {"city", "zip"}, 5);
+    FieldDescriptor fd_city;
+    fd_city.presence = 1.0;
+    fd_city.count = 5;
+    fd_city.is_uniform_type = true;
+    fd_city.uniform_type.is_primitive = true;
+    fd_city.uniform_type.primitive_name = "string";
+    rt_addr.field_descriptors["city"] = fd_city;
+    rt_addr.field_descriptors["zip"] = fd_city;
+
+    reg.add_type(std::move(rt_addr));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["root"]["properties"]["address"]["$ref"], "#/$defs/address");
+}
+
+TEST(JsonSchemaSerializerTest, DiscriminatorConst) {
+    TypeRegistry reg;
+
+    // Type 0: org
+    RegisteredType rt_org = make_simple_type("root", {"type", "name"}, 2);
+    rt_org.discriminator = Discriminator{"type", "org"};
+    FieldDescriptor fd_type;
+    fd_type.presence = 1.0;
+    fd_type.count = 2;
+    fd_type.is_uniform_type = true;
+    fd_type.uniform_type.is_primitive = true;
+    fd_type.uniform_type.primitive_name = "string";
+    fd_type.has_string_stats = true;
+    fd_type.cardinality = Cardinality::constant;
+    fd_type.value_distribution["org"] = 1.0;
+    rt_org.field_descriptors["type"] = fd_type;
+    FieldDescriptor fd_name;
+    fd_name.presence = 1.0;
+    fd_name.count = 2;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    rt_org.field_descriptors["name"] = fd_name;
+    reg.add_type(std::move(rt_org));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 2, InputFormat::ndjson);
+
+    // Discriminator field should have const
+    EXPECT_EQ(output["$defs"]["org"]["properties"]["type"]["const"], "org");
+}
+
+TEST(JsonSchemaSerializerTest, MultipleRootTypesOneOf) {
+    TypeRegistry reg;
+
+    RegisteredType rt0 = make_simple_type("root", {"type", "name"}, 2);
+    rt0.discriminator = Discriminator{"type", "user"};
+    FieldDescriptor fd0;
+    fd0.presence = 1.0;
+    fd0.count = 2;
+    fd0.is_uniform_type = true;
+    fd0.uniform_type.is_primitive = true;
+    fd0.uniform_type.primitive_name = "string";
+    rt0.field_descriptors["type"] = fd0;
+    rt0.field_descriptors["name"] = fd0;
+    reg.add_type(std::move(rt0));
+
+    RegisteredType rt1 = make_simple_type("root", {"type", "id"}, 3);
+    rt1.discriminator = Discriminator{"type", "org"};
+    FieldDescriptor fd1;
+    fd1.presence = 1.0;
+    fd1.count = 3;
+    fd1.is_uniform_type = true;
+    fd1.uniform_type.is_primitive = true;
+    fd1.uniform_type.primitive_name = "string";
+    rt1.field_descriptors["type"] = fd1;
+    rt1.field_descriptors["id"] = fd1;
+    reg.add_type(std::move(rt1));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    ASSERT_TRUE(output.contains("oneOf"));
+    EXPECT_EQ(output["oneOf"].size(), 2u);
+    EXPECT_EQ(output["oneOf"][0]["$ref"], "#/$defs/user");
+    EXPECT_EQ(output["oneOf"][1]["$ref"], "#/$defs/org");
+    EXPECT_EQ(output["x-autoschema-discriminator"]["propertyName"], "type");
+}
+
+TEST(JsonSchemaSerializerTest, SingleRootTypeDirectRef) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 1);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 1;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors["name"] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 1, InputFormat::ndjson);
+
+    EXPECT_TRUE(output.contains("$ref"));
+    EXPECT_EQ(output["$ref"], "#/$defs/root");
+    EXPECT_FALSE(output.contains("oneOf"));
+}
+
+TEST(JsonSchemaSerializerTest, ExtensionsDisabled) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 1);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 1;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors["name"] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaConfig config;
+    config.extensions = false;
+    JsonSchemaSerializer js(config);
+    json output = js.serialize(reg, 1, InputFormat::ndjson);
+
+    EXPECT_FALSE(output.contains("x-autoschema-meta"));
+    EXPECT_FALSE(output["$defs"]["root"].contains("x-autoschema"));
+}
+
+TEST(JsonSchemaSerializerTest, AdditionalPropertiesFalse) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 1);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 1;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors["name"] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaConfig config;
+    config.additional_properties = false;
+    JsonSchemaSerializer js(config);
+    json output = js.serialize(reg, 1, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["root"]["additionalProperties"], false);
+}
+
+TEST(JsonSchemaSerializerTest, CategoricalEnum) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"status"}, 100);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 100;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.cardinality = Cardinality::categorical;
+    fd.value_distribution["active"] = 0.5;
+    fd.value_distribution["inactive"] = 0.3;
+    fd.value_distribution["pending"] = 0.2;
+    rt.field_descriptors["status"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 100, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["status"];
+    ASSERT_TRUE(prop.contains("enum"));
+    EXPECT_EQ(prop["enum"].size(), 3u);
+}
+
+TEST(JsonSchemaSerializerTest, StringFormatMapping) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"email_field"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.format = "email";
+    rt.field_descriptors["email_field"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["root"]["properties"]["email_field"]["format"], "email");
+}
+
+TEST(JsonSchemaSerializerTest, ArrayUniformItems) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"tags"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "array";
+    fd.has_array_stats = true;
+    fd.length_min = 1;
+    fd.length_max = 5;
+    fd.has_uniform_element_type = true;
+    fd.uniform_element_type.is_primitive = true;
+    fd.uniform_element_type.primitive_name = "string";
+    rt.field_descriptors["tags"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["tags"];
+    EXPECT_EQ(prop["type"], "array");
+    EXPECT_EQ(prop["minItems"], 1);
+    EXPECT_EQ(prop["maxItems"], 5);
+    EXPECT_EQ(prop["items"]["type"], "string");
+}
+
+TEST(JsonSchemaSerializerTest, ArrayMixedItems) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"data"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "array";
+    fd.has_array_stats = true;
+    fd.length_min = 1;
+    fd.length_max = 3;
+    fd.has_uniform_element_type = false;
+    TypeFrequency tf_str;
+    tf_str.type_ref.is_primitive = true;
+    tf_str.type_ref.primitive_name = "string";
+    tf_str.frequency = 0.6;
+    fd.mixed_element_types.push_back(tf_str);
+    TypeFrequency tf_num;
+    tf_num.type_ref.is_primitive = true;
+    tf_num.type_ref.primitive_name = "number";
+    tf_num.frequency = 0.4;
+    fd.mixed_element_types.push_back(tf_num);
+    rt.field_descriptors["data"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["data"];
+    EXPECT_EQ(prop["type"], "array");
+    ASSERT_TRUE(prop["items"].contains("anyOf"));
+    EXPECT_EQ(prop["items"]["anyOf"].size(), 2u);
+}
+
+TEST(JsonSchemaSerializerTest, TypeNameCollisionResolution) {
+    TypeRegistry reg;
+
+    // Two types both with context "root.items" but different discriminators
+    RegisteredType rt0 = make_simple_type("root.items", {"name"}, 3);
+    FieldDescriptor fd0;
+    fd0.presence = 1.0;
+    fd0.count = 3;
+    fd0.is_uniform_type = true;
+    fd0.uniform_type.is_primitive = true;
+    fd0.uniform_type.primitive_name = "string";
+    rt0.field_descriptors["name"] = fd0;
+    reg.add_type(std::move(rt0));
+
+    RegisteredType rt1 = make_simple_type("root.items", {"value"}, 2);
+    FieldDescriptor fd1;
+    fd1.presence = 1.0;
+    fd1.count = 2;
+    fd1.is_uniform_type = true;
+    fd1.uniform_type.is_primitive = true;
+    fd1.uniform_type.primitive_name = "number";
+    rt1.field_descriptors["value"] = fd1;
+    reg.add_type(std::move(rt1));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // Both should have unique names (items_0, items_1)
+    ASSERT_TRUE(output.contains("$defs"));
+    EXPECT_EQ(output["$defs"].size(), 2u);
+    EXPECT_TRUE(output["$defs"].contains("items_0"));
+    EXPECT_TRUE(output["$defs"].contains("items_1"));
+}
+
+TEST(JsonSchemaSerializerTest, NullType) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"deleted_at"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 0;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "null";
+    rt.field_descriptors["deleted_at"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["root"]["properties"]["deleted_at"]["type"], "null");
+}
+
+TEST(JsonSchemaSerializerTest, NumberField) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"score"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "number";
+    fd.has_number_stats = true;
+    fd.num_min = 0.5;
+    fd.num_max = 99.9;
+    fd.is_integer = false;
+    rt.field_descriptors["score"] = fd;
+
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js;
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["score"];
+    EXPECT_EQ(prop["type"], "number");
+    EXPECT_DOUBLE_EQ(prop["minimum"].get<double>(), 0.5);
+    EXPECT_DOUBLE_EQ(prop["maximum"].get<double>(), 99.9);
+}
+
+TEST(JsonSchemaSerializerTest, RequiredThresholdConfigurable) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name", "phone"}, 10);
+
+    FieldDescriptor fd_name;
+    fd_name.presence = 0.8;
+    fd_name.count = 8;
+    fd_name.is_uniform_type = true;
+    fd_name.uniform_type.is_primitive = true;
+    fd_name.uniform_type.primitive_name = "string";
+    rt.field_descriptors["name"] = fd_name;
+
+    FieldDescriptor fd_phone;
+    fd_phone.presence = 0.7;
+    fd_phone.count = 7;
+    fd_phone.is_uniform_type = true;
+    fd_phone.uniform_type.is_primitive = true;
+    fd_phone.uniform_type.primitive_name = "string";
+    rt.field_descriptors["phone"] = fd_phone;
+
+    reg.add_type(std::move(rt));
+
+    // With threshold 0.75, "name" (0.8) should be required but not "phone" (0.7)
+    JsonSchemaConfig config;
+    config.required_threshold = 0.75;
+    JsonSchemaSerializer js(config);
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    auto& required = output["$defs"]["root"]["required"];
+    bool has_name = false, has_phone = false;
+    for (const auto& r : required) {
+        if (r == "name") has_name = true;
+        if (r == "phone") has_phone = true;
+    }
+    EXPECT_TRUE(has_name);
+    EXPECT_FALSE(has_phone);
+}

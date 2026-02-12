@@ -2,6 +2,7 @@
 #include <string>
 #include <CLI/CLI.hpp>
 #include "config.h"
+#include "version.h"
 #include "parser/input_reader.h"
 #include "parser/json_parser.h"
 #include "analysis/collector.h"
@@ -9,10 +10,11 @@
 #include "analysis/refiner.h"
 #include "analysis/statistics.h"
 #include "output/serializer.h"
+#include "output/json_schema_serializer.h"
 
 int main(int argc, char* argv[]) {
     CLI::App app{"autoschema — analyze JSON/NDJSON data structure"};
-    app.set_version_flag("--version", "autoschema version 0.1.0");
+    app.set_version_flag("--version", std::string("autoschema version ") + AUTOSCHEMA_VERSION);
 
     std::string file_path;
     app.add_option("file", file_path, "Input JSON/NDJSON file (reads stdin if omitted)");
@@ -29,8 +31,52 @@ int main(int argc, char* argv[]) {
                    "Max sample values to include in output")
         ->default_val(10);
     app.add_flag("--compact", config.compact, "Compact JSON output (no indentation)");
+    app.add_option("--max-depth", config.max_depth,
+                   "Max recursion depth for JSON tree analysis")
+        ->default_val(64);
+    app.add_option("--equivalence-threshold", config.equivalence_threshold,
+                   "Jaccard threshold for cross-context type merging (0.0-1.0)")
+        ->default_val(0.9)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--categorical-ratio", config.categorical_ratio,
+                   "Max unique/total ratio for categorical classification (0.0-1.0)")
+        ->default_val(0.05)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--discriminator-min-presence", config.discriminator.min_presence,
+                   "Min field presence for discriminator detection (0.0-1.0)")
+        ->default_val(0.95)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--discriminator-min-distinctness", config.discriminator.min_distinctness,
+                   "Min partition distinctness for discriminator detection (0.0-1.0)")
+        ->default_val(0.15)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--discriminator-max-cardinality", config.discriminator.max_cardinality,
+                   "Max unique values for discriminator field detection")
+        ->default_val(50);
+    app.add_option("--max-string-values", config.max_string_values,
+                   "Max unique string values to track per field")
+        ->default_val(10000);
+    app.add_option("--output-format", config.output_format,
+                   "Output format: autoschema or json-schema")
+        ->default_val("autoschema")
+        ->check(CLI::IsMember({"autoschema", "json-schema"}));
+
+    autoschema::JsonSchemaConfig js_config;
+    app.add_option("--json-schema-required-threshold", js_config.required_threshold,
+                   "Min presence for required fields in JSON Schema (0.0-1.0)")
+        ->default_val(0.95)
+        ->check(CLI::Range(0.0, 1.0));
+    bool no_extensions = false;
+    app.add_flag("--json-schema-no-extensions", no_extensions,
+                 "Omit x-autoschema extension properties from JSON Schema output");
+    bool no_additional = false;
+    app.add_flag("--json-schema-no-additional-properties", no_additional,
+                 "Set additionalProperties to false in JSON Schema output");
 
     CLI11_PARSE(app, argc, argv);
+
+    if (no_extensions) js_config.extensions = false;
+    if (no_additional) js_config.additional_properties = false;
 
     // Read input
     std::string content, error;
@@ -59,6 +105,7 @@ int main(int argc, char* argv[]) {
 
     // Pass 1: Collect
     autoschema::Collector collector;
+    collector.set_max_depth(config.max_depth);
     rc = collector.collect(result.records);
     if (rc != 0) {
         std::fprintf(stderr, "Error: data collection failed\n");
@@ -66,11 +113,13 @@ int main(int argc, char* argv[]) {
     }
 
     // Pass 2: Variant detection
-    autoschema::VariantDetector vd(config.jaccard_threshold);
+    autoschema::VariantDetector vd(config.jaccard_threshold, config.max_depth, config.discriminator);
     auto node_variants = vd.detect_all(collector.root());
 
     // Pass 3: Refinement
     autoschema::Refiner refiner;
+    refiner.set_max_depth(config.max_depth);
+    refiner.set_equivalence_threshold(config.equivalence_threshold);
     rc = refiner.refine(node_variants, collector.root());
     if (rc != 0) {
         std::fprintf(stderr, "Error: type refinement failed\n");
@@ -82,6 +131,7 @@ int main(int argc, char* argv[]) {
     autoschema::StatisticsComputer sc;
     sc.set_sample_count(config.sample_count);
     sc.set_cardinality_threshold(config.cardinality_threshold);
+    sc.set_categorical_ratio(config.categorical_ratio);
     rc = sc.compute(reg);
     if (rc != 0) {
         std::fprintf(stderr, "Error: statistics computation failed\n");
@@ -89,9 +139,14 @@ int main(int argc, char* argv[]) {
     }
 
     // Serialize and output
-    autoschema::Serializer serializer;
-    nlohmann::json output = serializer.serialize(
-        reg, result.records.size(), result.format);
+    nlohmann::json output;
+    if (config.output_format == "json-schema") {
+        autoschema::JsonSchemaSerializer js(js_config);
+        output = js.serialize(reg, result.records.size(), result.format);
+    } else {
+        autoschema::Serializer serializer;
+        output = serializer.serialize(reg, result.records.size(), result.format);
+    }
 
     int indent = config.compact ? -1 : 2;
     std::printf("%s\n", output.dump(indent).c_str());

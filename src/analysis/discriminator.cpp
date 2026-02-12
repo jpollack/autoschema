@@ -51,7 +51,8 @@ double measure_partition_distinctness(
 }
 
 std::optional<std::string> find_discriminator(
-    const std::vector<ObjectObservation>& objects) {
+    const std::vector<ObjectObservation>& objects,
+    const DiscriminatorConfig& dc) {
 
     if (objects.size() < 2) return std::nullopt;
 
@@ -63,16 +64,15 @@ std::optional<std::string> find_discriminator(
 
     std::string best_field;
     double best_distinctness = 0.0;
-    double min_distinctness = 0.15;  // minimum threshold for "meaningfully different"
 
     for (const auto& field : all_fields) {
-        // Check presence >= 95%
+        // Check presence >= min_presence
         size_t present_count = 0;
         for (const auto& obs : objects) {
             if (obs.field_names.count(field)) ++present_count;
         }
         double presence = static_cast<double>(present_count) / objects.size();
-        if (presence < 0.95) continue;
+        if (presence < dc.min_presence) continue;
 
         // Check all present values are strings
         bool all_strings = true;
@@ -88,8 +88,8 @@ std::optional<std::string> find_discriminator(
         }
         if (!all_strings) continue;
 
-        // Check cardinality: 2-50 unique values
-        if (unique_values.size() < 2 || unique_values.size() > 50) continue;
+        // Check cardinality: 2-max_cardinality unique values
+        if (unique_values.size() < 2 || unique_values.size() > dc.max_cardinality) continue;
 
         // Partition and measure distinctness (exclude objects missing this field)
         auto partitions = partition_by_field(objects, field);
@@ -102,7 +102,7 @@ std::optional<std::string> find_discriminator(
         }
     }
 
-    if (best_distinctness >= min_distinctness) {
+    if (best_distinctness >= dc.min_distinctness) {
         return best_field;
     }
     return std::nullopt;

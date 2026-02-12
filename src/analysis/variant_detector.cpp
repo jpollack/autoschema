@@ -7,8 +7,9 @@
 
 namespace autoschema {
 
-VariantDetector::VariantDetector(double jaccard_threshold, size_t max_depth)
-    : threshold_(jaccard_threshold), max_depth_(max_depth) {}
+VariantDetector::VariantDetector(double jaccard_threshold, size_t max_depth,
+                                 const DiscriminatorConfig& dc)
+    : threshold_(jaccard_threshold), max_depth_(max_depth), disc_config_(dc) {}
 
 std::vector<TypeCluster> VariantDetector::detect_variants(
     const std::vector<ObjectObservation>& objects) const {
@@ -16,7 +17,7 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
     if (objects.empty()) return {};
 
     // Step 1: Try discriminator detection (the clean case)
-    auto disc_field = find_discriminator(objects);
+    auto disc_field = find_discriminator(objects, disc_config_);
     if (disc_field.has_value()) {
         auto partitions = partition_by_field(objects, *disc_field);
         std::vector<TypeCluster> clusters;
@@ -51,7 +52,7 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
     // Step 3: Value-based refinement within each cluster
     std::vector<TypeCluster> refined;
     for (const auto& cluster : clusters) {
-        auto sub_clusters = refine_by_values(cluster);
+        auto sub_clusters = refine_by_values(cluster, disc_config_);
         for (auto& sc : sub_clusters) {
             refined.push_back(std::move(sc));
         }

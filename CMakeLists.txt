@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(autoschema VERSION 0.1.0 LANGUAGES CXX)
 
+configure_file(src/version.h.in src/version.h)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -54,13 +56,14 @@ add_library(autoschema_lib STATIC
     src/analysis/cardinality_classifier.cpp
     src/analysis/statistics.cpp
     src/output/serializer.cpp
+    src/output/json_schema_serializer.cpp
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
 
 # Main executable
 add_executable(autoschema src/main.cpp)
-target_include_directories(autoschema PRIVATE include src)
+target_include_directories(autoschema PRIVATE include src ${CMAKE_BINARY_DIR}/src)
 target_link_libraries(autoschema PRIVATE autoschema_lib CLI11::CLI11)
 
 # Tests

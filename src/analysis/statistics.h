@@ -21,12 +21,15 @@ public:
     size_t sample_count() const { return sample_count_; }
     void set_cardinality_threshold(size_t n) { cardinality_threshold_ = n; }
     size_t cardinality_threshold() const { return cardinality_threshold_; }
+    void set_categorical_ratio(double r) { categorical_ratio_ = r; }
+    double categorical_ratio() const { return categorical_ratio_; }
 
 private:
     void compute_field_stats(RegisteredType& type, const std::string& field_name);
 
     size_t sample_count_ = 10;
     size_t cardinality_threshold_ = 50;
+    double categorical_ratio_ = 0.05;
 };
 
 } // namespace autoschema

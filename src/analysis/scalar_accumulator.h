@@ -40,9 +40,12 @@ public:
     size_t true_count() const { return true_count_; }
 
     // Configuration
-    static constexpr size_t kMaxStringValues = 10000;
+    static constexpr size_t kDefaultMaxStringValues = 10000;
+    void set_max_string_values(size_t n) { max_string_values_ = n; }
+    size_t max_string_values() const { return max_string_values_; }
 
 private:
+    size_t max_string_values_ = kDefaultMaxStringValues;
     size_t string_count_ = 0;
     size_t number_count_ = 0;
     size_t boolean_count_ = 0;

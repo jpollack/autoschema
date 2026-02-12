@@ -40,7 +40,7 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
             // Only merge across different contexts
             if (all_clusters[i].context == all_clusters[j].context) continue;
 
-            if (types_are_equivalent(all_clusters[i].cluster, all_clusters[j].cluster)) {
+            if (types_are_equivalent(all_clusters[i].cluster, all_clusters[j].cluster, equivalence_threshold_)) {
                 group.push_back(j);
                 merged[j] = true;
             }

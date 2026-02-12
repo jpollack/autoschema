@@ -1,0 +1,2 @@
+#pragma once
+#define AUTOSCHEMA_VERSION "@PROJECT_VERSION@"

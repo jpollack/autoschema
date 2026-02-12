@@ -11,7 +11,7 @@ void ScalarAccumulator::observe(const nlohmann::json& value) {
         ++string_count_;
         if (!string_values_capped_) {
             string_values_.insert(value.get<std::string>());
-            if (string_values_.size() >= kMaxStringValues) {
+            if (string_values_.size() >= max_string_values_) {
                 string_values_capped_ = true;
             }
         }

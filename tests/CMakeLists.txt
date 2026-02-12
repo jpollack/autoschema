@@ -27,6 +27,8 @@ add_executable(autoschema_tests
     analysis/statistics_integration_test.cpp
     output/serializer_test.cpp
     output/serializer_integration_test.cpp
+    output/json_schema_serializer_test.cpp
+    output/json_schema_serializer_integration_test.cpp
     e2e/e2e_test.cpp
     e2e/large_input_test.cpp
 )
@@ -112,4 +114,84 @@ add_test(NAME smoke_cardinality_threshold
         "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
 set_tests_properties(smoke_cardinality_threshold PROPERTIES
     PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --max-depth is accepted
+add_test(NAME smoke_max_depth
+    COMMAND $<TARGET_FILE:autoschema> --max-depth 32
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_max_depth PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --equivalence-threshold is accepted
+add_test(NAME smoke_equivalence_threshold
+    COMMAND $<TARGET_FILE:autoschema> --equivalence-threshold 0.85
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_equivalence_threshold PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --categorical-ratio is accepted
+add_test(NAME smoke_categorical_ratio
+    COMMAND $<TARGET_FILE:autoschema> --categorical-ratio 0.1
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_categorical_ratio PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --discriminator-min-presence is accepted
+add_test(NAME smoke_discriminator_min_presence
+    COMMAND $<TARGET_FILE:autoschema> --discriminator-min-presence 0.9
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_discriminator_min_presence PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --discriminator-min-distinctness is accepted
+add_test(NAME smoke_discriminator_min_distinctness
+    COMMAND $<TARGET_FILE:autoschema> --discriminator-min-distinctness 0.2
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_discriminator_min_distinctness PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --discriminator-max-cardinality is accepted
+add_test(NAME smoke_discriminator_max_cardinality
+    COMMAND $<TARGET_FILE:autoschema> --discriminator-max-cardinality 25
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_discriminator_max_cardinality PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --max-string-values is accepted
+add_test(NAME smoke_max_string_values
+    COMMAND $<TARGET_FILE:autoschema> --max-string-values 5000
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_max_string_values PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --output-format is accepted
+add_test(NAME smoke_output_format
+    COMMAND $<TARGET_FILE:autoschema> --output-format autoschema
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_output_format PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
+# Smoke test: --output-format json-schema produces valid JSON Schema
+add_test(NAME smoke_json_schema
+    COMMAND $<TARGET_FILE:autoschema> --output-format json-schema
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_json_schema PROPERTIES
+    PASS_REGULAR_EXPRESSION "json-schema.org/draft/2020-12/schema"
+)
+
+# Smoke test: --json-schema-no-extensions omits extensions
+add_test(NAME smoke_json_schema_no_extensions
+    COMMAND $<TARGET_FILE:autoschema> --output-format json-schema --json-schema-no-extensions
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_json_schema_no_extensions PROPERTIES
+    PASS_REGULAR_EXPRESSION "json-schema.org/draft/2020-12/schema"
 )

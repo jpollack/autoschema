@@ -4,15 +4,16 @@
 
 namespace autoschema {
 
-bool types_are_equivalent(const TypeCluster& a, const TypeCluster& b) {
+bool types_are_equivalent(const TypeCluster& a, const TypeCluster& b,
+                          double threshold) {
     // Both empty field sets => equivalent (both are empty object types)
     if (a.field_union.empty() && b.field_union.empty()) {
         return true;
     }
 
-    // Check Jaccard similarity of field sets > 0.9
+    // Check Jaccard similarity of field sets > threshold
     double sim = jaccard_similarity(a.field_union, b.field_union);
-    if (sim <= 0.9) {
+    if (sim <= threshold) {
         return false;
     }
 

@@ -2,14 +2,27 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 
 namespace autoschema {
+
+struct DiscriminatorConfig {
+    double min_presence = 0.95;
+    double min_distinctness = 0.15;
+    size_t max_cardinality = 50;
+};
 
 struct AnalysisConfig {
     double jaccard_threshold = 0.8;
     size_t cardinality_threshold = 50;
     size_t sample_count = 10;
     bool compact = false;
+    size_t max_depth = 64;
+    double equivalence_threshold = 0.9;
+    double categorical_ratio = 0.05;
+    DiscriminatorConfig discriminator;
+    size_t max_string_values = 10000;
+    std::string output_format = "autoschema";
 };
 
 } // namespace autoschema

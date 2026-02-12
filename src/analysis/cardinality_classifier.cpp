@@ -5,7 +5,8 @@ namespace autoschema {
 
 Cardinality CardinalityClassifier::classify(const std::set<std::string>& values,
                                              size_t total_count,
-                                             size_t max_cardinality) {
+                                             size_t max_cardinality,
+                                             double categorical_ratio) {
     size_t cardinality = values.size();
 
     if (cardinality == 0) return Cardinality::empty;
@@ -14,7 +15,7 @@ Cardinality CardinalityClassifier::classify(const std::set<std::string>& values,
 
     if (total_count > 0) {
         double ratio = static_cast<double>(cardinality) / static_cast<double>(total_count);
-        if (cardinality <= max_cardinality && ratio < 0.05) {
+        if (cardinality <= max_cardinality && ratio < categorical_ratio) {
             return Cardinality::categorical;
         }
     }

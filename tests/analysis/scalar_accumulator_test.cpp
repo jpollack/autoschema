@@ -88,11 +88,11 @@ TEST(ScalarAccumulatorTest, IgnoresObjectsAndArrays) {
 TEST(ScalarAccumulatorTest, StringValuesCapped) {
     ScalarAccumulator acc;
     // Observe more unique strings than the cap
-    for (size_t i = 0; i < ScalarAccumulator::kMaxStringValues + 10; ++i) {
+    for (size_t i = 0; i < ScalarAccumulator::kDefaultMaxStringValues + 10; ++i) {
         acc.observe(json("val_" + std::to_string(i)));
     }
-    EXPECT_EQ(acc.string_count(), ScalarAccumulator::kMaxStringValues + 10);
-    EXPECT_EQ(acc.string_values().size(), ScalarAccumulator::kMaxStringValues);
+    EXPECT_EQ(acc.string_count(), ScalarAccumulator::kDefaultMaxStringValues + 10);
+    EXPECT_EQ(acc.string_values().size(), ScalarAccumulator::kDefaultMaxStringValues);
     EXPECT_TRUE(acc.string_values_capped());
 }
 

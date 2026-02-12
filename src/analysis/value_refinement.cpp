@@ -6,7 +6,8 @@
 
 namespace autoschema {
 
-std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
+std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster,
+                                          const DiscriminatorConfig& dc) {
     if (cluster.objects.size() < 2) {
         return {cluster};
     }
@@ -20,11 +21,11 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
             if (it == obs.field_values.end()) continue;
             if (!it->second.is_string()) continue;
             unique_values.insert(it->second.get<std::string>());
-            if (unique_values.size() > 50) break;
+            if (unique_values.size() > dc.max_cardinality) break;
         }
 
         // Skip if not low cardinality or not enough values
-        if (unique_values.size() < 2 || unique_values.size() > 50) continue;
+        if (unique_values.size() < 2 || unique_values.size() > dc.max_cardinality) continue;
 
         // Skip if too many unique values relative to total objects (not enum-like)
         double ratio = static_cast<double>(unique_values.size()) / cluster.objects.size();
@@ -45,7 +46,7 @@ std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster) {
 
         // Measure distinctness
         double distinctness = measure_partition_distinctness(partitions);
-        if (distinctness >= 0.15) {
+        if (distinctness >= dc.min_distinctness) {
             // Split the cluster
             std::vector<TypeCluster> result;
             for (auto& [val, obs_list] : partitions) {

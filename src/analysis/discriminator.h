@@ -3,6 +3,7 @@
 
 #include "analysis/collection_node.h"
 #include "analysis/type_cluster.h"
+#include "config.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,12 +12,13 @@ namespace autoschema {
 
 // Find the best discriminator field for a collection of objects.
 // A discriminator is a field that:
-//   1. Present in >= 95% of objects
-//   2. Has string values with low cardinality (2-50 unique values)
+//   1. Present in >= min_presence of objects
+//   2. Has string values with low cardinality (2-max_cardinality unique values)
 //   3. Partitions the objects into groups with meaningfully different field sets
 // Returns the field name, or nullopt if none found.
 std::optional<std::string> find_discriminator(
-    const std::vector<ObjectObservation>& objects);
+    const std::vector<ObjectObservation>& objects,
+    const DiscriminatorConfig& dc = {});
 
 // Partition objects by the value of a given field.
 // Objects missing the field or with non-string values are placed in a group keyed "".

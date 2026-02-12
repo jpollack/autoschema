@@ -22,7 +22,8 @@ public:
     // total_count: total number of non-null string observations
     static Cardinality classify(const std::set<std::string>& values,
                                  size_t total_count,
-                                 size_t max_cardinality = 50);
+                                 size_t max_cardinality = 50,
+                                 double categorical_ratio = 0.05);
 };
 
 } // namespace autoschema
