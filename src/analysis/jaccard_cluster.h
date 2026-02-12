@@ -2,11 +2,9 @@
 #pragma once
 
 #include "analysis/type_cluster.h"
-#include "analysis/collection_node.h"
 #include <set>
 #include <string>
 #include <vector>
-#include <map>
 
 namespace autoschema {
 

@@ -1,6 +1,6 @@
 // src/analysis/jaccard_cluster.cpp
 #include "analysis/jaccard_cluster.h"
-#include <algorithm>
+#include <map>
 
 namespace autoschema {
 
@@ -22,7 +22,7 @@ std::vector<TypeCluster> jaccard_cluster(const std::vector<ObjectObservation>& o
                                           double threshold) {
     if (objects.empty()) return {};
 
-    // Step 1: Group objects with identical field sets (hash-grouping optimization).
+    // Step 1: Group objects with identical field sets (deduplication optimization).
     struct FieldSetGroup {
         std::set<std::string> field_set;
         std::vector<size_t> object_indices;
