@@ -42,16 +42,30 @@ static int parse_ndjson(const std::string& content, std::vector<nlohmann::json>&
 
 static int parse_json_array(const std::string& content, std::vector<nlohmann::json>& records,
                             std::string& error) {
-    // Stub — implemented in Task 6
-    error = "JSON array parsing not yet implemented";
-    return 1;
+    auto parsed = nlohmann::json::parse(content, nullptr, false);
+    if (parsed.is_discarded()) {
+        error = "Invalid JSON";
+        return 1;
+    }
+    if (!parsed.is_array()) {
+        error = "Expected JSON array but got " + std::string(parsed.type_name());
+        return 1;
+    }
+    for (auto& elem : parsed) {
+        records.push_back(std::move(elem));
+    }
+    return 0;
 }
 
 static int parse_single(const std::string& content, std::vector<nlohmann::json>& records,
                         std::string& error) {
-    // Stub — implemented in Task 6
-    error = "Single object parsing not yet implemented";
-    return 1;
+    auto parsed = nlohmann::json::parse(content, nullptr, false);
+    if (parsed.is_discarded()) {
+        error = "Invalid JSON";
+        return 1;
+    }
+    records.push_back(std::move(parsed));
+    return 0;
 }
 
 static int parse_by_format(const std::string& content, InputFormat format,
