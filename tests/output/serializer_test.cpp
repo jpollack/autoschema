@@ -185,3 +185,104 @@ TEST(SerializerTest, FieldWithMixedTypes) {
     EXPECT_DOUBLE_EQ(field["types"][0]["frequency"].get<double>(), 0.75);
     EXPECT_EQ(field["types"][1]["type"], "null");
 }
+
+TEST(SerializerTest, StringFieldWithAllStats) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 10;
+    rt.field_union = {"status"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 10;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.unique_values = 3;
+    fd.min_length = 4;
+    fd.max_length = 8;
+    fd.format = "";  // no format
+    fd.cardinality = Cardinality::categorical;
+    fd.value_distribution = {{"active", 0.5}, {"inactive", 0.3}, {"pending", 0.2}};
+    fd.sample_values = {"active", "inactive", "pending"};
+    rt.field_descriptors["status"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 10, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["status"];
+    EXPECT_EQ(field["unique_values"], 3);
+    EXPECT_FALSE(field.contains("format"));  // empty format should be omitted
+    EXPECT_TRUE(field.contains("value_distribution"));
+    EXPECT_DOUBLE_EQ(field["value_distribution"]["active"].get<double>(), 0.5);
+    EXPECT_EQ(field["sample_values"].size(), 3u);
+}
+
+TEST(SerializerTest, StringFieldWithFormat) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 2;
+    rt.field_union = {"email"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 2;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.unique_values = 2;
+    fd.min_length = 15;
+    fd.max_length = 19;
+    fd.format = "email";
+    fd.cardinality = Cardinality::unique;  // not categorical, so no distribution
+    fd.sample_values = {"alice@example.com", "bob@example.com"};
+    rt.field_descriptors["email"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 2, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["email"];
+    EXPECT_EQ(field["format"], "email");
+    EXPECT_FALSE(field.contains("value_distribution"));  // unique, not categorical
+    EXPECT_EQ(field["sample_values"].size(), 2u);
+}
+
+TEST(SerializerTest, HighCardinalityStringOmitsDistribution) {
+    TypeRegistry registry;
+    RegisteredType rt;
+    rt.contexts.push_back(ContextPath());
+    rt.count = 100;
+    rt.field_union = {"id"};
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 100;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.unique_values = 100;
+    fd.min_length = 5;
+    fd.max_length = 5;
+    fd.cardinality = Cardinality::freeform;
+    // No value_distribution for freeform
+    fd.sample_values = {"id001"};
+    rt.field_descriptors["id"] = fd;
+
+    registry.add_type(std::move(rt));
+
+    Serializer serializer;
+    json output = serializer.serialize(registry, 100, InputFormat::ndjson);
+
+    const auto& field = output["types"][0]["fields"]["id"];
+    EXPECT_FALSE(field.contains("value_distribution"));
+    EXPECT_EQ(field["unique_values"], 100);
+}
