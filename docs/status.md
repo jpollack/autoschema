@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Progress
 
-(starting fresh)
+All 10 tasks complete. 348 tests passing (up from 300). Added array_element_type_refs to RegisteredType, Refiner detection, StatisticsComputer resolution, native serializer pass-through, JSON Schema $ref emission, 4 E2E golden file updates, integration test, and frequency distribution fix for polymorphic arrays. Code review: 0 critical issues, 2 important issues fixed (frequency sum > 1.0 bug, missing test coverage), 3 minor issues noted (dead variable, silent lookup failures, unused method).
 
 ## Completed Milestones
 
@@ -63,7 +63,7 @@ docs/plans/2026-02-12-quality-performance-plan.md
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
 - Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
 - Context-based type splitting (design doc Section 4) is deferred. The design doc notes it is "the less common case."
-- Array-of-objects field references are not yet captured in `field_type_refs` — only direct object-valued fields are mapped.
+- Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
 - `<regex>` performance may become a bottleneck for large datasets with many string values. The architecture supports swapping to hand-rolled matchers or RE2 per-format without interface changes.
 - `compute_field_stats` makes multiple passes over `type.objects` (once per stat group). A single-pass approach would be more cache-friendly but less readable. Profile before optimizing.
