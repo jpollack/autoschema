@@ -125,6 +125,44 @@ TEST(StringFormatDetectorTest, DetectsIPv4) {
     EXPECT_EQ(StringFormatDetector::detect(values), "ipv4");
 }
 
+TEST(StringFormatDetectorTest, IPv4AllZeros) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("0.0.0.0", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4MaxValues) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("255.255.255.255", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4OctetTooHigh) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("256.0.0.1", "ipv4"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("1.2.3.999", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4TooFewOctets) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("192.168.1", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4TooManyOctets) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("192.168.1.1.1", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4LeadingZeros) {
+    // The regex allows leading zeros like 01, 001 — hand-rolled must match
+    EXPECT_TRUE(StringFormatDetector::matches_format("192.168.01.1", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4NonDigit) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("192.168.1.a", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4Empty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, IPv4TrailingDot) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("192.168.1.1.", "ipv4"));
+}
+
 TEST(StringFormatDetectorTest, DetectsIPv6) {
     std::vector<std::string> values = {
         "2001:0db8:85a3:0000:0000:8a2e:0370:7334",

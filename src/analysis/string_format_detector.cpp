@@ -82,10 +82,38 @@ bool is_email_hand_rolled(const std::string& s) {
     return true;
 }
 
-const std::regex& ipv4_regex() {
-    static const std::regex r(
-        "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$");
-    return r;
+bool is_ipv4_hand_rolled(const std::string& s) {
+    // IPv4: four dot-separated decimal octets, each 0-255
+    if (s.empty()) return false;
+
+    int octet_count = 0;
+    int current_octet = 0;
+    int digit_count = 0;
+
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (c >= '0' && c <= '9') {
+            current_octet = current_octet * 10 + (c - '0');
+            digit_count++;
+            if (digit_count > 3) return false;
+        } else if (c == '.') {
+            if (digit_count == 0) return false;
+            if (current_octet > 255) return false;
+            octet_count++;
+            if (octet_count > 3) return false;
+            current_octet = 0;
+            digit_count = 0;
+        } else {
+            return false;
+        }
+    }
+
+    // Check final octet
+    if (digit_count == 0) return false;
+    if (current_octet > 255) return false;
+    octet_count++;
+
+    return octet_count == 4;
 }
 
 const std::regex& ipv6_regex() {
@@ -141,7 +169,7 @@ bool is_valid_json(const std::string& value) {
 bool test_format(const std::string& value, const std::string& format) {
     if (format == "uuid") return is_uuid(value);
     if (format == "email") return is_email_hand_rolled(value);
-    if (format == "ipv4") return std::regex_match(value, ipv4_regex());
+    if (format == "ipv4") return is_ipv4_hand_rolled(value);
     if (format == "ipv6") return std::regex_match(value, ipv6_regex());
     if (format == "date-time") return std::regex_match(value, datetime_regex());
     if (format == "date") return std::regex_match(value, date_regex());
