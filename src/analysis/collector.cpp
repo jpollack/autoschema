@@ -41,9 +41,11 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node) {
     }
 
     if (value.is_array()) {
-        auto& elem_node = node.get_element_child();
-        for (const auto& elem : value) {
-            walk(elem, elem_node);
+        if (!value.empty()) {
+            auto& elem_node = node.get_element_child();
+            for (const auto& elem : value) {
+                walk(elem, elem_node);
+            }
         }
         return;
     }
