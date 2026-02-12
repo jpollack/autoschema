@@ -51,8 +51,15 @@ const std::regex& time_regex() {
 }
 
 const std::regex& duration_regex() {
+    // ISO 8601 duration: P followed by at least one date or time component.
+    // We use alternation to require at least one component is present.
     static const std::regex r(
-        "^P(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?$");
+        "^P(\\d+Y(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
+        "(\\d+M)(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
+        "(\\d+D)(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
+        "T(\\d+H(\\d+M)?(\\d+(\\.\\d+)?S)?|"
+        "(\\d+M)(\\d+(\\.\\d+)?S)?|"
+        "\\d+(\\.\\d+)?S))$");
     return r;
 }
 

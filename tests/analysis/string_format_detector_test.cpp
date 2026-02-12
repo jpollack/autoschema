@@ -39,3 +39,120 @@ TEST(StringFormatDetectorTest, SingleUUID) {
     };
     EXPECT_EQ(StringFormatDetector::detect(values), "uuid");
 }
+
+TEST(StringFormatDetectorTest, DetectsIPv4) {
+    std::vector<std::string> values = {"192.168.1.1", "10.0.0.255"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "ipv4");
+}
+
+TEST(StringFormatDetectorTest, DetectsIPv6) {
+    std::vector<std::string> values = {
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+        "fe80:0000:0000:0000:0000:0000:0000:0001"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "ipv6");
+}
+
+TEST(StringFormatDetectorTest, DetectsDateTime) {
+    std::vector<std::string> values = {
+        "2024-01-15T10:30:00Z",
+        "2024-02-20T14:45:30+05:00"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "date-time");
+}
+
+TEST(StringFormatDetectorTest, DetectsDateTimeWithSpace) {
+    std::vector<std::string> values = {
+        "2024-01-15 10:30:00",
+        "2024-02-20 14:45:30"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "date-time");
+}
+
+TEST(StringFormatDetectorTest, DetectsDate) {
+    std::vector<std::string> values = {"2024-01-15", "2024-02-20"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "date");
+}
+
+TEST(StringFormatDetectorTest, DetectsTime) {
+    std::vector<std::string> values = {"10:30:00", "14:45:30.123"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "time");
+}
+
+TEST(StringFormatDetectorTest, DetectsDuration) {
+    std::vector<std::string> values = {"P1Y2M3D", "PT1H30M"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "duration");
+}
+
+TEST(StringFormatDetectorTest, DetectsURI) {
+    std::vector<std::string> values = {
+        "https://example.com/path",
+        "http://api.example.org/v2/users"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "uri");
+}
+
+TEST(StringFormatDetectorTest, DetectsJSON) {
+    std::vector<std::string> values = {
+        R"({"key": "value"})",
+        R"({"nested": {"a": 1}})"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "json");
+}
+
+TEST(StringFormatDetectorTest, JSONArray) {
+    std::vector<std::string> values = {
+        R"([1, 2, 3])",
+        R"(["a", "b"])"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "json");
+}
+
+TEST(StringFormatDetectorTest, PlainStringNotJSON) {
+    std::vector<std::string> values = {"hello", "world"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "");
+}
+
+TEST(StringFormatDetectorTest, DateTimePriorityOverDate) {
+    std::vector<std::string> values = {
+        "2024-01-15T10:30:00Z",
+        "2024-02-20T14:45:30Z"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "date-time");
+}
+
+TEST(StringFormatDetectorTest, EarlyElimination) {
+    std::vector<std::string> values = {
+        "550e8400-e29b-41d4-a716-446655440000",
+        "just a regular string"
+    };
+    EXPECT_EQ(StringFormatDetector::detect(values), "");
+}
+
+TEST(StringFormatDetectorTest, MatchesFormatSingle) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "550e8400-e29b-41d4-a716-446655440000", "uuid"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("not-uuid", "uuid"));
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "alice@example.com", "email"));
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "192.168.1.1", "ipv4"));
+}
+
+TEST(StringFormatDetectorTest, FormatPriorityOrder) {
+    const auto& prio = StringFormatDetector::format_priority();
+    ASSERT_EQ(prio.size(), 10u);
+    EXPECT_EQ(prio[0], "uuid");
+    EXPECT_EQ(prio[1], "email");
+    EXPECT_EQ(prio[9], "json");
+}
+
+TEST(StringFormatDetectorTest, DurationRequiresP) {
+    std::vector<std::string> values = {"PT"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "");
+}
+
+TEST(StringFormatDetectorTest, DurationWithSeconds) {
+    std::vector<std::string> values = {"PT30S", "PT1H30M45.5S"};
+    EXPECT_EQ(StringFormatDetector::detect(values), "duration");
+}
