@@ -295,6 +295,20 @@ TEST(E2ETest, EmptyInput) {
     EXPECT_EQ(actual["meta"]["total_records"], 0);
 }
 
+TEST(E2ETest, EmptyObjects) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/empty_objects.ndjson", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 3);
+    EXPECT_EQ(actual["meta"]["input_format"], "ndjson");
+    // Should have discovered at least one type
+    EXPECT_GE(actual["types"].size(), 1u);
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;

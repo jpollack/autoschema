@@ -578,6 +578,29 @@ TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
     EXPECT_DOUBLE_EQ(fd.presence, 1.0);
 }
 
+TEST(StatisticsComputerTest, EmptyObjectsProduceTypeWithZeroFields) {
+    // Create a type with empty objects (no fields)
+    autoschema::RegisteredType rt;
+    rt.index = 0;
+    rt.count = 2;
+    rt.field_union = {};  // no fields
+    rt.objects = {
+        make_obs({}, {}),
+        make_obs({}, {}),
+    };
+
+    autoschema::TypeRegistry reg;
+    reg.add_type(std::move(rt));
+
+    autoschema::StatisticsComputer sc;
+    int rc = sc.compute(reg);
+    ASSERT_EQ(rc, 0);
+
+    // Type should exist with zero field descriptors
+    EXPECT_EQ(reg.at(0).field_descriptors.size(), 0u);
+    EXPECT_EQ(reg.at(0).count, 2u);
+}
+
 TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     // Build a type with a string field that has 6 unique values out of 200 observations
     RegisteredType type;
