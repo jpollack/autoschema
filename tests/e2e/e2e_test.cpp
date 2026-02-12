@@ -335,6 +335,30 @@ TEST(E2ETest, AlwaysEmptyArrays) {
     EXPECT_TRUE(found_tags) << "Should find a type with tags field";
 }
 
+TEST(E2ETest, AlwaysNullField) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/always_null_field.ndjson", output);
+    ASSERT_EQ(rc, 0);
+
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 3);
+
+    // Verify the deleted_at field has type "null"
+    bool found = false;
+    for (const auto& type : actual["types"]) {
+        if (type["fields"].contains("deleted_at")) {
+            found = true;
+            EXPECT_EQ(type["fields"]["deleted_at"]["type"], "null");
+            EXPECT_EQ(type["fields"]["deleted_at"]["count"], 0);
+            EXPECT_DOUBLE_EQ(type["fields"]["deleted_at"]["presence"].get<double>(), 1.0);
+            break;
+        }
+    }
+    EXPECT_TRUE(found) << "Should find a type with deleted_at field";
+}
+
 TEST(E2ETest, VersionFlag) {
     std::string cmd = std::string(AUTOSCHEMA_BIN) + " --version 2>&1";
     std::array<char, 4096> buffer;
