@@ -9,6 +9,7 @@ int read_file(const std::string& path, std::string& out_content, std::string& ou
     std::ifstream file(path, std::ios::binary);
     if (!file.is_open()) {
         out_error = "Cannot open file: " + path;
+        out_content.clear();
         return 1;
     }
     std::ostringstream ss;
@@ -27,6 +28,7 @@ int read_stdin(std::string& out_content, std::string& out_error) {
     ss << std::cin.rdbuf();
     if (std::cin.bad()) {
         out_error = "Error reading from stdin";
+        out_content.clear();
         return 1;
     }
     out_content = ss.str();
