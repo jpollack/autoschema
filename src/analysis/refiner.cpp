@@ -2,7 +2,6 @@
 #include "analysis/refiner.h"
 #include "analysis/type_equivalence.h"
 #include <numeric>
-#include <functional>
 #include <map>
 
 namespace autoschema {
@@ -29,10 +28,13 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
     std::vector<size_t> parent(all_clusters.size());
     std::iota(parent.begin(), parent.end(), size_t{0});
 
-    // Find with path compression
-    std::function<size_t(size_t)> find = [&](size_t x) -> size_t {
-        if (parent[x] != x) parent[x] = find(parent[x]);
-        return parent[x];
+    // Find with path splitting (iterative, no std::function overhead)
+    auto find = [&](size_t x) -> size_t {
+        while (parent[x] != x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        return x;
     };
 
     // Unite two elements

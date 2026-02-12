@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,14 +10,15 @@ docs/plans/2026-02-12-quality-performance-plan.md
 
 ## Current Milestone
 
-3: Order-Independent Type Merging
+4: Hand-Rolled Format Matchers
 
 ## Progress
 
-All 5 tasks complete. Union-find replaces greedy merge in Refiner::refine(). 2 new tests (TransitiveEquivalence_UnionFind, OrderIndependence_ShuffledInput). 351 tests passing, 0 failures. No E2E golden file changes needed. No stale comments found. Zero deviations from plan.
-Plan: docs/plans/milestone-3-order-independent-merging.md
+(starting fresh)
 
 ## Completed Milestones
+
+QP-3: Order-Independent Type Merging — Replaced greedy forward-pass pairwise merge in Refiner::refine() with union-find (path splitting, all-pairs cross-context comparison). 2 new tests (TransitiveEquivalence_UnionFind, OrderIndependence_ShuffledInput). 351 tests passing, 0 failures. No E2E golden file changes needed. Code review: 0 critical. Fixed: replaced std::function recursive find with iterative path-splitting find (removed heap allocation overhead), updated stale learnings entry referencing greedy algorithm. Minor notes: no union-by-rank (irrelevant at current scale), O(N²) comparison same as before (improvement is correctness not performance), std::map for root_to_group provides deterministic ordering. Branch: `milestone-1-array-element-type-refs` (continued).
 
 QP-2: Value-Refined Cluster Confidence — Added confidence_is_set flag to TypeCluster, set it in refine_by_values() after splitting, added skip guard in variant_detector.cpp confidence loop. New test ValueRefinedSubClustersHaveHighConfidence uses 3-group scenario (2 similar groups + 1 dissimilar) to trigger value refinement path without discriminator detection. 349 tests pass. Code review: 0 critical, 0 important. Minor notes: confidence_is_set not propagated through Refiner merge to RegisteredType (not needed now since numeric result is correct), plan checklist items not checked off (cosmetic). Deviation from plan: test redesigned to use 3-group scenario instead of 2-group (plan's original test data triggered discriminator detection, not value refinement). Branch: `milestone-1-array-element-type-refs` (continued).
 
@@ -66,7 +67,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1. All three components use configurable members.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
-- Refiner's greedy pairwise merging algorithm compares against the representative (first) cluster in each group. Results may be order-dependent in edge cases with many similar-but-not-identical types across contexts.
+- Refiner uses union-find with path splitting for order-independent transitive equivalence class merging. The all-pairs comparison is O(N²) where N is total clusters — fine for realistic schema sizes (tens to low hundreds of types).
 - Context-based type splitting (design doc Section 4) is deferred. The design doc notes it is "the less common case."
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
