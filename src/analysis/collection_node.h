@@ -52,6 +52,7 @@ public:
     const std::vector<ObjectObservation>& objects() const { return objects_; }
     const ScalarAccumulator& scalars() const { return scalars_; }
     const std::map<std::string, CollectionNode>& field_children() const { return field_children_; }
+    std::map<std::string, CollectionNode>& field_children_mut() { return field_children_; }
     bool has_element_child() const { return element_child_ != nullptr; }
     const CollectionNode& element_child() const { return *element_child_; }
     CollectionNode& element_child_mut() { return *element_child_; }
