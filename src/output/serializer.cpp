@@ -105,6 +105,7 @@ json Serializer::serialize_type_ref(const TypeRef& ref) {
 json Serializer::serialize_field(const FieldDescriptor& fd) const {
     json field;
     field["presence"] = fd.presence;
+    field["count"] = fd.count;
 
     // Type information: singular vs plural
     if (fd.is_uniform_type) {
@@ -123,6 +124,8 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
     // String stats
     if (fd.has_string_stats) {
         field["unique_values"] = fd.unique_values;
+        field["min_length"] = fd.min_length;
+        field["max_length"] = fd.max_length;
         if (!fd.format.empty()) {
             field["format"] = fd.format;
         }
