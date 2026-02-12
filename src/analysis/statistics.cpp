@@ -294,12 +294,13 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                 if (tname == "object") {
                     auto ref_it = type.array_element_type_refs.find(field_name);
                     if (ref_it != type.array_element_type_refs.end()) {
+                        double per_type_count = static_cast<double>(tcount) / static_cast<double>(ref_it->second.size());
                         for (size_t tidx : ref_it->second) {
                             TypeFrequency tf;
                             tf.type_ref.is_primitive = false;
                             tf.type_ref.type_index = tidx;
                             tf.frequency = total_elements > 0
-                                ? static_cast<double>(tcount) / static_cast<double>(total_elements)
+                                ? per_type_count / static_cast<double>(total_elements)
                                 : 0.0;
                             fd.mixed_element_types.push_back(tf);
                         }

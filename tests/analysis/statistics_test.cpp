@@ -674,3 +674,64 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
     EXPECT_FALSE(fd.uniform_element_type.is_primitive);
     EXPECT_EQ(fd.uniform_element_type.type_index, 1u);
 }
+
+TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
+    // An array field containing a mix of objects and strings.
+    // array_element_type_refs maps "data" -> {1, 2} (two polymorphic types).
+    // The frequency for each type should be split evenly among the refs,
+    // so that the total frequency sums to 1.0.
+    TypeRegistry registry;
+
+    // Type 0: root with "data" array containing 2 objects and 1 string
+    RegisteredType root_type;
+    root_type.contexts.push_back(ContextPath());
+    root_type.count = 1;
+    root_type.field_union = {"data"};
+    root_type.array_element_type_refs["data"] = {1, 2};
+
+    ObjectObservation obs;
+    obs.field_names = {"data"};
+    // 2 objects + 1 string = 3 total elements
+    obs.field_values["data"] = json::parse(R"([{"k":"v"}, {"k":"v2"}, "plain"])");
+    root_type.objects.push_back(obs);
+
+    registry.add_type(std::move(root_type));
+
+    // Types 1 and 2: polymorphic object types (just need to exist)
+    RegisteredType type_a;
+    type_a.count = 1;
+    type_a.field_union = {"k"};
+    registry.add_type(std::move(type_a));
+
+    RegisteredType type_b;
+    type_b.count = 1;
+    type_b.field_union = {"k"};
+    registry.add_type(std::move(type_b));
+
+    StatisticsComputer stats;
+    stats.compute(registry);
+
+    const auto& fd = registry.at(0).field_descriptors.at("data");
+    EXPECT_TRUE(fd.has_array_stats);
+    EXPECT_FALSE(fd.has_uniform_element_type);
+    // 3 entries: type_a, type_b, string
+    ASSERT_EQ(fd.mixed_element_types.size(), 3u);
+
+    // Verify frequencies sum to 1.0
+    double freq_sum = 0.0;
+    for (const auto& tf : fd.mixed_element_types) {
+        freq_sum += tf.frequency;
+    }
+    EXPECT_NEAR(freq_sum, 1.0, 1e-9);
+
+    // 2 objects / 3 total = 0.6667 object share, split across 2 types = 0.3333 each
+    // 1 string / 3 total = 0.3333
+    for (const auto& tf : fd.mixed_element_types) {
+        if (tf.type_ref.is_primitive) {
+            EXPECT_EQ(tf.type_ref.primitive_name, "string");
+            EXPECT_NEAR(tf.frequency, 1.0 / 3.0, 1e-9);
+        } else {
+            EXPECT_NEAR(tf.frequency, 1.0 / 3.0, 1e-9);
+        }
+    }
+}
