@@ -1,5 +1,6 @@
 add_executable(autoschema_tests
     config_test.cpp
+    progress_test.cpp
     foundation_test.cpp
     parser/parse_result_test.cpp
     parser/input_reader_test.cpp
