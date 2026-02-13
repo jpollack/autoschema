@@ -116,10 +116,34 @@ bool is_ipv4(const std::string& s) {
     return octet_count == 4;
 }
 
-const std::regex& ipv6_regex() {
-    static const std::regex r(
-        "^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$");
-    return r;
+bool is_ipv6(const std::string& s) {
+    // Full-form IPv6: exactly 8 groups of 1-4 hex digits separated by colons.
+    // Does NOT match abbreviated forms (::1, fe80::1).
+    if (s.empty()) return false;
+
+    int group_count = 0;
+    int hex_count = 0;
+
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+            hex_count++;
+            if (hex_count > 4) return false;
+        } else if (c == ':') {
+            if (hex_count == 0) return false; // empty group
+            group_count++;
+            if (group_count > 7) return false;
+            hex_count = 0;
+        } else {
+            return false;
+        }
+    }
+
+    // Final group
+    if (hex_count == 0) return false;
+    group_count++;
+
+    return group_count == 8;
 }
 
 // Helper: check that N chars starting at pos are all digits
@@ -231,7 +255,7 @@ bool test_format(const std::string& value, const std::string& format) {
     if (format == "uuid") return is_uuid(value);
     if (format == "email") return is_email(value);
     if (format == "ipv4") return is_ipv4(value);
-    if (format == "ipv6") return std::regex_match(value, ipv6_regex());
+    if (format == "ipv6") return is_ipv6(value);
     if (format == "date-time") return is_datetime(value);
     if (format == "date") return is_date(value);
     if (format == "time") return std::regex_match(value, time_regex());

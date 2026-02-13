@@ -171,6 +171,66 @@ TEST(StringFormatDetectorTest, DetectsIPv6) {
     EXPECT_EQ(StringFormatDetector::detect(values), "ipv6");
 }
 
+TEST(StringFormatDetectorTest, IPv6FullForm) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6AllZeros) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "0:0:0:0:0:0:0:0", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6AllMax) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6MixedCase) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "2001:0DB8:85a3:0000:0000:8A2E:0370:7334", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6ShortGroups) {
+    EXPECT_TRUE(StringFormatDetector::matches_format(
+        "1:2:3:4:5:6:7:8", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6Abbreviated_NotSupported) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("::1", "ipv6"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("2001:db8::1", "ipv6"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("fe80::1", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6TooFewGroups) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2001:0db8:85a3:0000:0000:8a2e:0370", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6TooManyGroups) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334:extra", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6NonHex) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2001:0db8:85a3:0000:0000:8a2e:0370:ZZZZ", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6GroupTooLong) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2001:0db8:85a3:0000:0000:8a2e:0370:73345", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6Empty) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6EmptyGroup) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(
+        "2001::85a3:0000:0000:8a2e:0370:7334", "ipv6"));
+}
+
 TEST(StringFormatDetectorTest, DetectsDateTime) {
     std::vector<std::string> values = {
         "2024-01-15T10:30:00Z",
