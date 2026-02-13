@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-dx-performance-plan.md
 
 ## Current Milestone
 
-DX-1: Progress Indicator
+DX-2: Statistics Memory Optimization
 
 ## Progress
 
-All 5 tasks complete. Tasks 1-5 implemented and verified. 400 tests pass (392 pre-existing + 1 ConfigTest + 4 ProgressTest + 3 E2E). Code review: 0 critical, 0 important requiring fix. One Important note: dup2-based capture_stderr in tests lacks RAII guard for exception safety (test-only, low risk, acceptable). Deviations from plan: used dup2 instead of stderr pointer reassignment in test helper (more portable), added missing #include <functional> and <unistd.h>. Manual verification confirms progress output format and --quiet suppression work correctly.
+(starting fresh)
 
 ## Completed Milestones
+
+DX-1: Progress Indicator — Header-only Progress class in src/progress.h writes phase-by-phase progress to stderr via fprintf. 6 phases instrumented (parse, collect, cluster, refine, stats, serialize). Parse phase shows record count, refine phase shows type count. --quiet/-q CLI flag suppresses all progress output. 8 new tests (1 ConfigTest + 4 ProgressTest + 3 E2E), 400 tests total, all passing. Code review: 0 critical, 0 important. Minor notes: capture_stderr test helper uses dup2 (plan deviation — more portable), phase_start_ default-initialized to epoch (harmless since start_phase always called before end_phase), start_phase without end_phase on error is intentional (no misleading "done" on failure). Branch: `milestone-DX-1-progress-indicator`.
 
 QP-5: Single-Pass Statistics & Context Splitting — Merged 6 separate passes over type.objects in compute_field_stats() into a single loop with local accumulators and post-loop processing. Implemented context-based type splitting in Refiner: ObjectObservation gains source_context field set during collection, split_by_context() groups objects by parent context and splits when numeric mean ratio >5x, string Jaccard <0.3, or mixed-sign means. Minimum 3 objects per group required. 4 new tests (StatisticsSinglePassTest::AllFieldTypes_IdenticalOutput, 3 ContextSplittingTest cases). 392 tests total, all passing. Code review: 0 critical, 0 important after fixes. Fixed: added mixed-sign mean divergence detection. Minor notes: source_context uses std::string instead of ContextPath (deliberate simplification), context assignment during splitting uses prefix matching (may assign all contexts to all split types when source_context is "root"), has_numbers flag slightly redundant with group_means.size() check. Branch: `milestone-1-array-element-type-refs` (continued).
 
@@ -87,3 +89,5 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Hand-rolled email matcher accepts domain labels starting/ending with hyphens and consecutive dots in local/domain parts. This matches the original regex behavior. A stricter RFC 5321/5322-compliant validator would reject these, but for schema inference purposes this permissiveness is acceptable.
 - Hand-rolled datetime and IPv4 matchers validate structure but not value ranges (e.g., month 99 or hour 99 are accepted). This matches the original regex behavior and is appropriate for format detection (not value validation).
 - Context splitting assigns contexts to split types via prefix matching (source_context is a prefix of the type's context path). When source_context is shared across groups (e.g., all groups come from "root"), all split types may get all original contexts. This is cosmetic — the split itself is correct, only the context annotations may be broader than ideal.
+- CTest `PASS_REGULAR_EXPRESSION` matches against combined stdout+stderr. Existing smoke tests are unaffected by progress output on stderr because the regex patterns match content that appears in the output regardless. The E2E test helper `run_autoschema()` already uses `2>/dev/null` to suppress stderr.
+- `dup2(fd, STDERR_FILENO)` is more portable than reassigning the `stderr` FILE pointer for capturing stderr in tests. The `stderr` global may not be a simple assignable lvalue on all platforms.
