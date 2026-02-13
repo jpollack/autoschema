@@ -189,7 +189,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.format = StringFormatDetector::detect(all_strings);
 
         Cardinality card = CardinalityClassifier::classify(
-            unique_strings, string_count, cardinality_threshold_, categorical_ratio_);
+            unique_strings.size(), string_count, cardinality_threshold_, categorical_ratio_);
         fd.cardinality = card;
         if (card == Cardinality::constant || card == Cardinality::categorical) {
             std::map<std::string, size_t> counts;

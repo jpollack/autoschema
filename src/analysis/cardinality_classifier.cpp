@@ -3,11 +3,11 @@
 
 namespace autoschema {
 
-Cardinality CardinalityClassifier::classify(const std::set<std::string>& values,
+Cardinality CardinalityClassifier::classify(size_t unique_count,
                                              size_t total_count,
                                              size_t max_cardinality,
                                              double categorical_ratio) {
-    size_t cardinality = values.size();
+    size_t cardinality = unique_count;
 
     if (cardinality == 0) return Cardinality::empty;
     if (cardinality == 1) return Cardinality::constant;

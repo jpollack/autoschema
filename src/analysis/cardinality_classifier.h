@@ -1,8 +1,6 @@
 // src/analysis/cardinality_classifier.h
 #pragma once
 
-#include <set>
-#include <string>
 #include <cstddef>
 
 namespace autoschema {
@@ -17,10 +15,8 @@ enum class Cardinality {
 
 class CardinalityClassifier {
 public:
-    // Classify a string field based on its unique values and total count.
-    // values: the set of unique string values observed
-    // total_count: total number of non-null string observations
-    static Cardinality classify(const std::set<std::string>& values,
+    // Classify a string field based on its unique count and total count.
+    static Cardinality classify(size_t unique_count,
                                  size_t total_count,
                                  size_t max_cardinality = 50,
                                  double categorical_ratio = 0.05);
