@@ -116,6 +116,10 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Warning: %s\n", w.c_str());
     }
 
+    // Free raw content string — no longer needed after parsing
+    content.clear();
+    content.shrink_to_fit();
+
     // Pass 1: Collect
     progress.start_phase("collect");
     autoschema::Collector collector;
