@@ -198,3 +198,15 @@ TEST(JaccardClusterTest, MultiStepMergeChain) {
     std::set<std::string> expected_union = {"a", "b", "c", "d", "e", "f", "g"};
     EXPECT_EQ(clusters[0].field_union, expected_union);
 }
+
+TEST(JaccardClusterTest, AllBelowThresholdEarlyTermination) {
+    // 4 completely disjoint field sets — no pair exceeds any threshold
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b"}),
+        make_obs({"c", "d"}),
+        make_obs({"e", "f"}),
+        make_obs({"g", "h"}),
+    };
+    auto clusters = jaccard_cluster(objects, 0.8);
+    EXPECT_EQ(clusters.size(), 4u);
+}
