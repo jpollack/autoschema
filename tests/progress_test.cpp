@@ -104,3 +104,11 @@ TEST(ProgressTest, ElapsedTimeIsReasonable) {
     }
     EXPECT_EQ(newline_count, 1u) << "Each end_phase should produce exactly one line";
 }
+
+TEST(ProgressTest, TotalElapsedReturnsPositiveDuration) {
+    autoschema::Progress progress;
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    double elapsed = progress.total_elapsed();
+    EXPECT_GE(elapsed, 0.015) << "total_elapsed should return positive wall-clock time";
+    EXPECT_LE(elapsed, 5.0) << "total_elapsed should not be unreasonably large";
+}

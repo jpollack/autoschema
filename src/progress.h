@@ -9,6 +9,8 @@ namespace autoschema {
 
 class Progress {
 public:
+    Progress() : constructed_(std::chrono::steady_clock::now()) {}
+
     void set_quiet(bool q) { quiet_ = q; }
 
     void start_phase(const std::string& name) {
@@ -27,10 +29,21 @@ public:
         }
     }
 
+    double total_elapsed() const {
+        auto elapsed = std::chrono::steady_clock::now() - constructed_;
+        return std::chrono::duration<double>(elapsed).count();
+    }
+
+    void print_total() {
+        if (quiet_) return;
+        std::fprintf(stderr, "[%-10s] %.2fs\n", "total", total_elapsed());
+    }
+
 private:
     bool quiet_ = false;
     std::string current_phase_;
     std::chrono::steady_clock::time_point phase_start_;
+    std::chrono::steady_clock::time_point constructed_;
 };
 
 } // namespace autoschema
