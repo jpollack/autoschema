@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,11 +10,11 @@ docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-RP-3: Index-Based Clustering
+RP-4: Optimized Agglomerative Merge
 
 ## Progress
 
-All tasks complete, code review done.
+(starting fresh)
 
 ## Completed Milestones
 
