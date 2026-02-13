@@ -21,6 +21,14 @@ static ObjectObservation make_obs(std::set<std::string> fields,
     return obs;
 }
 
+// Populate object_ptrs from a stable owned vector.
+static void set_ptrs(RegisteredType& rt, const std::vector<ObjectObservation>& owned) {
+    rt.object_ptrs.clear();
+    for (const auto& o : owned) {
+        rt.object_ptrs.push_back(&o);
+    }
+}
+
 TEST(StatisticsComputerTest, EmptyRegistry) {
     TypeRegistry reg;
     StatisticsComputer sc;
@@ -33,10 +41,11 @@ TEST(StatisticsComputerTest, PresenceRate_AllPresent) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"name", "age"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"name", "age"}, {{"name", "Alice"}, {"age", 30}}),
         make_obs({"name", "age"}, {{"name", "Bob"}, {"age", 25}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -56,12 +65,13 @@ TEST(StatisticsComputerTest, PresenceRate_OptionalField) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"name", "phone"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"name", "phone"}, {{"name", "Alice"}, {"phone", "+1-555"}}),
         make_obs({"name"}, {{"name", "Bob"}}),
         make_obs({"name"}, {{"name", "Carol"}}),
         make_obs({"name", "phone"}, {{"name", "Dave"}, {"phone", "+1-666"}})
     };
+    set_ptrs(rt, owned);
     rt.count = 4;
     reg.add_type(std::move(rt));
 
@@ -76,10 +86,11 @@ TEST(StatisticsComputerTest, NullValuesNotCounted) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"name"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"name"}, {{"name", "Alice"}}),
         make_obs({"name"}, {{"name", nullptr}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -97,11 +108,12 @@ TEST(StatisticsComputerTest, StringStats_Basic) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"name"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"name"}, {{"name", "Alice"}}),
         make_obs({"name"}, {{"name", "Bob"}}),
         make_obs({"name"}, {{"name", "Carol"}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -121,10 +133,11 @@ TEST(StatisticsComputerTest, StringStats_FormatDetection) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"email"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"email"}, {{"email", "alice@example.com"}}),
         make_obs({"email"}, {{"email", "bob@example.com"}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -140,12 +153,14 @@ TEST(StatisticsComputerTest, StringStats_Categorical) {
     RegisteredType rt;
     rt.field_union = {"status"};
     // 100 objects: 60 active, 30 inactive, 10 pending
+    std::vector<ObjectObservation> owned;
     for (int i = 0; i < 60; ++i)
-        rt.objects.push_back(make_obs({"status"}, {{"status", "active"}}));
+        owned.push_back(make_obs({"status"}, {{"status", "active"}}));
     for (int i = 0; i < 30; ++i)
-        rt.objects.push_back(make_obs({"status"}, {{"status", "inactive"}}));
+        owned.push_back(make_obs({"status"}, {{"status", "inactive"}}));
     for (int i = 0; i < 10; ++i)
-        rt.objects.push_back(make_obs({"status"}, {{"status", "pending"}}));
+        owned.push_back(make_obs({"status"}, {{"status", "pending"}}));
+    set_ptrs(rt, owned);
     rt.count = 100;
     reg.add_type(std::move(rt));
 
@@ -165,10 +180,12 @@ TEST(StatisticsComputerTest, StringStats_SampleValues) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"id"};
+    std::vector<ObjectObservation> owned;
     for (int i = 0; i < 20; ++i) {
         std::string id = "id_" + std::to_string(i);
-        rt.objects.push_back(make_obs({"id"}, {{"id", id}}));
+        owned.push_back(make_obs({"id"}, {{"id", id}}));
     }
+    set_ptrs(rt, owned);
     rt.count = 20;
     reg.add_type(std::move(rt));
 
@@ -186,11 +203,12 @@ TEST(StatisticsComputerTest, StringStats_Constant) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"type"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"type"}, {{"type", "user"}}),
         make_obs({"type"}, {{"type", "user"}}),
         make_obs({"type"}, {{"type", "user"}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -209,11 +227,12 @@ TEST(StatisticsComputerTest, NumberStats_Integer) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"age"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"age"}, {{"age", 30}}),
         make_obs({"age"}, {{"age", 25}}),
         make_obs({"age"}, {{"age", 35}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -236,11 +255,12 @@ TEST(StatisticsComputerTest, NumberStats_Float) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"score"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"score"}, {{"score", 1.5}}),
         make_obs({"score"}, {{"score", 2.5}}),
         make_obs({"score"}, {{"score", 3.0}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -259,12 +279,13 @@ TEST(StatisticsComputerTest, BooleanStats) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"active"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"active"}, {{"active", true}}),
         make_obs({"active"}, {{"active", true}}),
         make_obs({"active"}, {{"active", false}}),
         make_obs({"active"}, {{"active", true}})
     };
+    set_ptrs(rt, owned);
     rt.count = 4;
     reg.add_type(std::move(rt));
 
@@ -282,11 +303,12 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"nickname"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"nickname"}, {{"nickname", "Al"}}),
         make_obs({"nickname"}, {{"nickname", nullptr}}),
         make_obs({"nickname"}, {{"nickname", "Bob"}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -310,10 +332,11 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"value"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"value"}, {{"value", "text"}}),
         make_obs({"value"}, {{"value", 42}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -338,12 +361,13 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
     // Type 0: parent with an "address" field pointing to type 1
     RegisteredType parent;
     parent.field_union = {"name", "address"};
-    parent.objects = {
+    std::vector<ObjectObservation> parent_owned = {
         make_obs({"name", "address"}, {
             {"name", "Alice"},
             {"address", json::object({{"street", "123 Main"}, {"city", "NY"}})}
         })
     };
+    set_ptrs(parent, parent_owned);
     parent.count = 1;
     parent.field_type_refs["address"] = 1;
     reg.add_type(std::move(parent));
@@ -351,9 +375,10 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
     // Type 1: address
     RegisteredType addr;
     addr.field_union = {"street", "city"};
-    addr.objects = {
+    std::vector<ObjectObservation> addr_owned = {
         make_obs({"street", "city"}, {{"street", "123 Main"}, {"city", "NY"}})
     };
+    set_ptrs(addr, addr_owned);
     addr.count = 1;
     reg.add_type(std::move(addr));
 
@@ -372,11 +397,12 @@ TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"tags"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"tags"}, {{"tags", json::array({"a", "b"})}}),
         make_obs({"tags"}, {{"tags", json::array({"c", "d", "e"})}}),
         make_obs({"tags"}, {{"tags", json::array({"f"})}})
     };
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 
@@ -396,9 +422,10 @@ TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"data"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"data"}, {{"data", json::array({1, "two", true})}})
     };
+    set_ptrs(rt, owned);
     rt.count = 1;
     reg.add_type(std::move(rt));
 
@@ -415,10 +442,11 @@ TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"items"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"items"}, {{"items", json::array()}}),
         make_obs({"items"}, {{"items", json::array()}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -436,10 +464,11 @@ TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"scores"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"scores"}, {{"scores", json::array({95, 87, 92})}}),
         make_obs({"scores"}, {{"scores", json::array({78, 88})}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -461,10 +490,11 @@ TEST(StatisticsComputerTest, JSONInStringDetection) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"payload"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"payload"}, {{"payload", R"({"key":"value"})"}}),
         make_obs({"payload"}, {{"payload", R"({"other":123})"}}),
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -479,10 +509,11 @@ TEST(StatisticsComputerTest, AllNullField) {
     TypeRegistry reg;
     RegisteredType rt;
     rt.field_union = {"deleted_at"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"deleted_at"}, {{"deleted_at", nullptr}}),
         make_obs({"deleted_at"}, {{"deleted_at", nullptr}})
     };
+    set_ptrs(rt, owned);
     rt.count = 2;
     reg.add_type(std::move(rt));
 
@@ -506,13 +537,15 @@ TEST(StatisticsComputerTest, MultipleTypes) {
 
     RegisteredType rt1;
     rt1.field_union = {"name"};
-    rt1.objects = {make_obs({"name"}, {{"name", "Alice"}})};
+    std::vector<ObjectObservation> owned1 = {make_obs({"name"}, {{"name", "Alice"}})};
+    set_ptrs(rt1, owned1);
     rt1.count = 1;
     reg.add_type(std::move(rt1));
 
     RegisteredType rt2;
     rt2.field_union = {"score"};
-    rt2.objects = {make_obs({"score"}, {{"score", 100}})};
+    std::vector<ObjectObservation> owned2 = {make_obs({"score"}, {{"score", 100}})};
+    set_ptrs(rt2, owned2);
     rt2.count = 1;
     reg.add_type(std::move(rt2));
 
@@ -529,10 +562,11 @@ TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
     rt.index = 0;
     rt.count = 2;
     rt.field_union = {"tags"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
         make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
     };
+    set_ptrs(rt, owned);
 
     autoschema::TypeRegistry reg;
     reg.add_type(std::move(rt));
@@ -557,11 +591,12 @@ TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
     rt.index = 0;
     rt.count = 3;
     rt.field_union = {"id", "deleted_at"};
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({"id", "deleted_at"}, {{"id", "a"}, {"deleted_at", nullptr}}),
         make_obs({"id", "deleted_at"}, {{"id", "b"}, {"deleted_at", nullptr}}),
         make_obs({"id", "deleted_at"}, {{"id", "c"}, {"deleted_at", nullptr}}),
     };
+    set_ptrs(rt, owned);
 
     autoschema::TypeRegistry reg;
     reg.add_type(std::move(rt));
@@ -584,10 +619,11 @@ TEST(StatisticsComputerTest, EmptyObjectsProduceTypeWithZeroFields) {
     rt.index = 0;
     rt.count = 2;
     rt.field_union = {};  // no fields
-    rt.objects = {
+    std::vector<ObjectObservation> owned = {
         make_obs({}, {}),
         make_obs({}, {}),
     };
+    set_ptrs(rt, owned);
 
     autoschema::TypeRegistry reg;
     reg.add_type(std::move(rt));
@@ -606,21 +642,23 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     RegisteredType type;
     type.index = 0;
     type.field_union = {"status"};
+    std::vector<ObjectObservation> owned;
     for (int i = 0; i < 200; ++i) {
         std::string val = "val" + std::to_string(i % 6);
-        type.objects.push_back(make_obs({"status"}, {{"status", val}}));
+        owned.push_back(make_obs({"status"}, {{"status", val}}));
     }
+    set_ptrs(type, owned);
     type.count = 200;
 
     TypeRegistry reg;
     reg.add_type(type);
 
-    // With default threshold (50): 6 unique, ratio 0.03 → categorical → value_distribution present
+    // With default threshold (50): 6 unique, ratio 0.03 -> categorical -> value_distribution present
     StatisticsComputer sc_default;
     sc_default.compute(reg);
     EXPECT_FALSE(reg.at(0).field_descriptors.at("status").value_distribution.empty());
 
-    // Reset by recomputing with threshold=5: 6 unique > 5 → freeform → no value_distribution
+    // Reset by recomputing with threshold=5: 6 unique > 5 -> freeform -> no value_distribution
     TypeRegistry reg2;
     RegisteredType type2 = reg.at(0);
     type2.field_descriptors.clear();
@@ -646,16 +684,18 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
     root_type.field_union = {"items"};
     root_type.array_element_type_refs["items"] = {1};
 
+    std::vector<ObjectObservation> root_owned;
     ObjectObservation obs1;
     obs1.field_names = {"items"};
     obs1.field_values["items"] = json::parse(R"([{"sku":"A"},{"sku":"B"}])");
-    root_type.objects.push_back(obs1);
+    root_owned.push_back(obs1);
 
     ObjectObservation obs2;
     obs2.field_names = {"items"};
     obs2.field_values["items"] = json::parse(R"([{"sku":"C"}])");
-    root_type.objects.push_back(obs2);
+    root_owned.push_back(obs2);
 
+    set_ptrs(root_type, root_owned);
     registry.add_type(std::move(root_type));
 
     // Type 1: item type (just needs to exist for the ref)
@@ -689,12 +729,14 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     root_type.field_union = {"data"};
     root_type.array_element_type_refs["data"] = {1, 2};
 
+    std::vector<ObjectObservation> root_owned;
     ObjectObservation obs;
     obs.field_names = {"data"};
     // 2 objects + 1 string = 3 total elements
     obs.field_values["data"] = json::parse(R"([{"k":"v"}, {"k":"v2"}, "plain"])");
-    root_type.objects.push_back(obs);
+    root_owned.push_back(obs);
 
+    set_ptrs(root_type, root_owned);
     registry.add_type(std::move(root_type));
 
     // Types 1 and 2: polymorphic object types (just need to exist)
@@ -744,9 +786,11 @@ TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     RegisteredType rt;
     rt.field_union = {"id"};
     std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
+    std::vector<ObjectObservation> owned;
     for (int i = 0; i < 100; ++i) {
-        rt.objects.push_back(make_obs({"id"}, {{"id", uuid}}));
+        owned.push_back(make_obs({"id"}, {{"id", uuid}}));
     }
+    set_ptrs(rt, owned);
     rt.count = 100;
     reg.add_type(std::move(rt));
 

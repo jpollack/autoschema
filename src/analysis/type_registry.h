@@ -20,7 +20,7 @@ struct RegisteredType {
     size_t count = 0;                               // how many objects of this type
     std::set<std::string> field_union;              // union of all field names
     std::optional<Discriminator> discriminator;     // discriminator if detected
-    std::vector<ObjectObservation> objects;          // member objects (for stats in Pass 4)
+    std::vector<const ObjectObservation*> object_ptrs;  // pointers into collector's data (for stats in Pass 4)
 
     // Field-to-child-type mappings: for each field, the index of the type
     // that its values belong to (only for object-valued fields).
@@ -58,8 +58,8 @@ public:
     // are computed — the serializer never reads objects.
     void clear_objects() {
         for (auto& rt : types_) {
-            rt.objects.clear();
-            rt.objects.shrink_to_fit();
+            rt.object_ptrs.clear();
+            rt.object_ptrs.shrink_to_fit();
         }
     }
 

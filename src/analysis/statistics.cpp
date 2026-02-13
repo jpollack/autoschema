@@ -58,8 +58,9 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     std::map<std::string, size_t> elem_type_counts;
     size_t total_elements = 0;
 
-    // --- Single pass over type.objects ---
-    for (const auto& obs : type.objects) {
+    // --- Single pass over type.object_ptrs ---
+    for (const auto* obs_ptr : type.object_ptrs) {
+        const auto& obs = *obs_ptr;
         if (obs.field_names.count(field_name) == 0) continue;
         present_count++;
 

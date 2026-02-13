@@ -21,6 +21,14 @@ static ObjectObservation make_obs(std::set<std::string> fields,
     return obs;
 }
 
+// Populate object_ptrs from a stable owned vector.
+static void set_ptrs(RegisteredType& rt, const std::vector<ObjectObservation>& owned) {
+    rt.object_ptrs.clear();
+    for (const auto& o : owned) {
+        rt.object_ptrs.push_back(&o);
+    }
+}
+
 // This test exercises every accumulation path simultaneously:
 // string, number, boolean, array, object ref, null, absent fields, mixed types.
 // The expected values were captured from the existing multi-pass implementation
@@ -40,8 +48,10 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
     rt.field_type_refs["address"] = 0;  // object ref to type 0 (child)
     rt.array_element_type_refs["tags"] = {};  // no element type refs (string array)
 
+    std::vector<ObjectObservation> owned;
+
     // Object 1: all fields present
-    rt.objects.push_back(make_obs(
+    owned.push_back(make_obs(
         {"name", "score", "active", "tags", "address", "maybe_null", "mixed"},
         {
             {"name", "Alice"},
@@ -55,7 +65,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
     ));
 
     // Object 2: some fields absent, different values
-    rt.objects.push_back(make_obs(
+    owned.push_back(make_obs(
         {"name", "score", "active", "tags", "mixed"},
         {
             {"name", "Bob"},
@@ -67,7 +77,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
     ));
 
     // Object 3: another variation
-    rt.objects.push_back(make_obs(
+    owned.push_back(make_obs(
         {"name", "score", "active", "tags", "address", "maybe_null", "mixed"},
         {
             {"name", "Carol"},
@@ -80,6 +90,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
         }
     ));
 
+    set_ptrs(rt, owned);
     rt.count = 3;
     reg.add_type(std::move(rt));
 

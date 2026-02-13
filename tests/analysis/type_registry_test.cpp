@@ -108,41 +108,44 @@ TEST(TypeRegistryTest, TypeWithMultipleContexts) {
 TEST(TypeRegistryTest, ClearObjectsEmptiesAllObjectVectors) {
     TypeRegistry reg;
 
-    // Add two types with objects
+    // Stable storage for ObjectObservation objects
+    std::vector<ObjectObservation> owned1(2);
+    owned1[0].field_names = {"name", "email"};
+    owned1[0].field_values["name"] = "Alice";
+    owned1[0].field_values["email"] = "alice@example.com";
+    owned1[1] = owned1[0];
+
+    std::vector<ObjectObservation> owned2(1);
+    owned2[0].field_names = {"id"};
+    owned2[0].field_values["id"] = "123";
+
+    // Add two types with object pointers
     RegisteredType rt1;
     rt1.index = 0;
     rt1.count = 2;
     rt1.field_union = {"name", "email"};
-    ObjectObservation obs1;
-    obs1.field_names = {"name", "email"};
-    obs1.field_values["name"] = "Alice";
-    obs1.field_values["email"] = "alice@example.com";
-    rt1.objects.push_back(obs1);
-    rt1.objects.push_back(obs1);
+    rt1.object_ptrs = {&owned1[0], &owned1[1]};
     reg.add_type(std::move(rt1));
 
     RegisteredType rt2;
     rt2.index = 0;
     rt2.count = 1;
     rt2.field_union = {"id"};
-    ObjectObservation obs2;
-    obs2.field_names = {"id"};
-    obs2.field_values["id"] = "123";
-    rt2.objects.push_back(obs2);
+    rt2.object_ptrs = {&owned2[0]};
     reg.add_type(std::move(rt2));
 
-    // Verify objects exist
-    EXPECT_EQ(reg.at(0).objects.size(), 2u);
-    EXPECT_EQ(reg.at(1).objects.size(), 1u);
+    // Verify object_ptrs exist
+    EXPECT_EQ(reg.at(0).object_ptrs.size(), 2u);
+    EXPECT_EQ(reg.at(1).object_ptrs.size(), 1u);
 
     // Clear objects
     reg.clear_objects();
 
-    // Verify objects are cleared
-    EXPECT_TRUE(reg.at(0).objects.empty());
-    EXPECT_TRUE(reg.at(1).objects.empty());
-    EXPECT_EQ(reg.at(0).objects.capacity(), 0u);
-    EXPECT_EQ(reg.at(1).objects.capacity(), 0u);
+    // Verify object_ptrs are cleared
+    EXPECT_TRUE(reg.at(0).object_ptrs.empty());
+    EXPECT_TRUE(reg.at(1).object_ptrs.empty());
+    EXPECT_EQ(reg.at(0).object_ptrs.capacity(), 0u);
+    EXPECT_EQ(reg.at(1).object_ptrs.capacity(), 0u);
 
     // Verify other fields are preserved
     EXPECT_EQ(reg.at(0).count, 2u);

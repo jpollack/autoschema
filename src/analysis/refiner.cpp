@@ -110,19 +110,19 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
             }
         }
 
-        // Resolve indices to actual ObjectObservation objects
+        // Store pointers to ObjectObservation objects (no copy)
         for (size_t idx : group) {
             const auto& cc = all_clusters[idx];
             if (cc.objects_ptr) {
                 for (size_t oi : cc.cluster.object_indices) {
-                    rt.objects.push_back((*cc.objects_ptr)[oi]);
+                    rt.object_ptrs.push_back(&(*cc.objects_ptr)[oi]);
                 }
             }
             rt.field_union.insert(cc.cluster.field_union.begin(),
                                   cc.cluster.field_union.end());
         }
 
-        rt.count = rt.objects.size();
+        rt.count = rt.object_ptrs.size();
 
         // Use the discriminator from the first cluster that has one
         for (size_t idx : group) {
@@ -210,7 +210,7 @@ void Refiner::detect_structural_refs(const CollectionNode& node,
 void Refiner::split_by_context() {
     struct SplitCandidate {
         size_t original_index;
-        std::map<std::string, std::vector<ObjectObservation>> groups;
+        std::map<std::string, std::vector<const ObjectObservation*>> groups;
     };
     std::vector<SplitCandidate> to_split;
 
@@ -220,10 +220,10 @@ void Refiner::split_by_context() {
         // Skip types with a discriminator (already distinguished)
         if (rt.discriminator.has_value()) continue;
 
-        // Group objects by source_context
-        std::map<std::string, std::vector<ObjectObservation>> groups;
-        for (const auto& obs : rt.objects) {
-            groups[obs.source_context].push_back(obs);
+        // Group object pointers by source_context
+        std::map<std::string, std::vector<const ObjectObservation*>> groups;
+        for (const auto* obs_ptr : rt.object_ptrs) {
+            groups[obs_ptr->source_context].push_back(obs_ptr);
         }
 
         // Skip if all from one context (or no context info)
@@ -250,9 +250,9 @@ void Refiner::split_by_context() {
             for (const auto& [ctx, obs_vec] : groups) {
                 double sum = 0.0;
                 size_t count = 0;
-                for (const auto& obs : obs_vec) {
-                    auto vit = obs.field_values.find(field_name);
-                    if (vit == obs.field_values.end()) continue;
+                for (const auto* obs_ptr : obs_vec) {
+                    auto vit = obs_ptr->field_values.find(field_name);
+                    if (vit == obs_ptr->field_values.end()) continue;
                     if (vit->second.is_number()) {
                         sum += vit->second.get<double>();
                         count++;
@@ -286,9 +286,9 @@ void Refiner::split_by_context() {
             bool has_strings = false;
             for (const auto& [ctx, obs_vec] : groups) {
                 std::set<std::string> values;
-                for (const auto& obs : obs_vec) {
-                    auto vit = obs.field_values.find(field_name);
-                    if (vit == obs.field_values.end()) continue;
+                for (const auto* obs_ptr : obs_vec) {
+                    auto vit = obs_ptr->field_values.find(field_name);
+                    if (vit == obs_ptr->field_values.end()) continue;
                     if (vit->second.is_string()) {
                         values.insert(vit->second.get_ref<const std::string&>());
                         has_strings = true;
@@ -350,13 +350,13 @@ void Refiner::split_by_context() {
         const auto& orig = registry_.at(sc.original_index);
         for (const auto& [ctx, obs_vec] : sc.groups) {
             RegisteredType new_rt;
-            new_rt.objects = obs_vec;
+            new_rt.object_ptrs = obs_vec;
             new_rt.count = obs_vec.size();
             new_rt.confidence = orig.confidence;
 
             // Compute field union from this group's objects
-            for (const auto& obs : obs_vec) {
-                new_rt.field_union.insert(obs.field_names.begin(), obs.field_names.end());
+            for (const auto* obs_ptr : obs_vec) {
+                new_rt.field_union.insert(obs_ptr->field_names.begin(), obs_ptr->field_names.end());
             }
 
             // Assign only contexts relevant to this group's source_context.

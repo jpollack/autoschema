@@ -156,12 +156,9 @@ int main(int argc, char* argv[]) {
     autoschema::TypeRegistry& reg = refiner.registry_mut();
     progress.end_phase(std::to_string(reg.types().size()) + " types");
 
-    // Free Pass 2 output and collector — no longer needed after refinement
+    // Free Pass 2 output — no longer needed after refinement
     node_variants.clear();
     node_variants.shrink_to_fit();
-    {
-        autoschema::Collector tmp = std::move(collector);
-    }
 
     // Pass 4: Statistics
     progress.start_phase("stats");
@@ -176,9 +173,11 @@ int main(int argc, char* argv[]) {
     }
     progress.end_phase();
 
-    // Free object data — serializers only read field_descriptors, contexts,
-    // discriminator, count, confidence, field_type_refs, array_element_type_refs.
+    // Free collector and object data — statistics are computed, pointers no longer needed
     reg.clear_objects();
+    {
+        autoschema::Collector tmp = std::move(collector);
+    }
 
     // Serialize and output
     progress.start_phase("serialize");
