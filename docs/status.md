@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,19 +10,15 @@ docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-RP-4: Optimized Agglomerative Merge
+RP-5: Index-Based Refinement
 
 ## Progress
 
-All 5 tasks complete. Plan: docs/plans/milestone-RP-4-optimized-agglomerative-merge.md
-- Tasks 1-2: Two regression tests (MultiStepMergeChain, AllBelowThresholdEarlyTermination)
-- Task 3: Replaced O(k³) merge loop with max-heap (priority_queue) agglomerative clustering
-- Task 4: All 437 tests pass, all 12 E2E golden files byte-for-byte identical
-- Task 5: Benchmark — cluster phase 7-9s (was ~37s), total ~55s (was ~116s)
-- Code review: 0 critical, 0 important. Suggestions: explicit stale-check test (implicit coverage sufficient), result.reserve() omitted (negligible impact)
-- Zero deviations from plan
+(starting fresh)
 
 ## Completed Milestones
+
+RP-4: Optimized Agglomerative Merge — Replaced O(k³) agglomerative clustering loop with max-heap (priority_queue) approach. Pre-computes above-threshold pairwise similarities into heap, uses `active` bitset instead of vector erasure, pushes updated similarities after merges. Stale-entry handling recomputes similarity before merging. 2 new regression guard tests (MultiStepMergeChain, AllBelowThresholdEarlyTermination). 437 tests pass, all 12 E2E golden files byte-for-byte identical. Benchmark: cluster phase 7-9s (was ~37s), total ~55s (was ~116s). Code review: 0 critical, 0 important. Minor notes: result.reserve() omitted (negligible impact), no explicit stale-check test (implicit coverage via golden files sufficient). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
 RP-3: Index-Based Clustering — Replaced `TypeCluster` (which copied `ObjectObservation` vectors) with `IndexCluster` (stores `vector<size_t>` indices into Collector's owned data) throughout Pass 2 clustering pipeline. New `IndexCluster` struct in `jaccard_cluster.h`, `jaccard_cluster()` returns `vector<IndexCluster>`, `partition_by_field()` returns `map<string, vector<size_t>>`, `refine_by_values`/`variant_detector`/`type_equivalence` all updated to use indices. `NodeVariants::clusters` changed to `vector<IndexCluster>`. Refiner resolves indices back to `ObjectObservation` at the boundary via `build_objects_map()` helper. `TypeCluster` struct removed — `type_cluster.h` now only contains `Discriminator`. 22 files changed, 449 insertions, 351 deletions. All 433 tests passing, E2E output byte-for-byte identical to all 12 golden files. Code review: 0 critical, 0 important. Suggestions: stale learnings updated, `type_cluster.cpp` vestigial (acceptable), no bounds check in `compute_field_union` (consistent with project conventions). One plan deviation: single commit instead of 8 per-task commits (beneficial — avoids broken intermediate compilation states). Plan had minor error: Task 1 specified forward-declaring `Discriminator` but `std::optional<Discriminator>` requires complete type; implementation correctly kept the include. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
@@ -117,3 +113,4 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `parse_json()` now takes `std::string&` (mutable reference) — BOM stripping modifies the caller's string in-place. All existing call sites already passed named variables, so no compilation issues. The `content` string in `main.cpp` is cleared shortly after parsing anyway.
 - `read_file()` uses `std::ios::ate` to get file size at open, then `seekg(0)` + `file.read()` for single-allocation read. The `<sstream>` include is still needed because `read_stdin()` still uses `ostringstream`.
 - `parse_ndjson()` in `json_parser.cpp` still uses `std::istringstream` to iterate lines. A future optimization could replace this with manual newline scanning to avoid the `istringstream` copy, but it's not on the critical path.
+- Agglomerative clustering now uses a max-heap (priority_queue) with stale-entry detection. Union-based linkage means merged clusters' field unions grow monotonically, so stale heap entries always overestimate similarity — the recomputation check is a sufficient correctness guard. The heap can accumulate O(k²) stale entries in pathological cases but this is not a practical concern for realistic schema sizes.
