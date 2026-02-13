@@ -4,3 +4,6 @@ compile_commands.json
 *.swp
 *~
 src/version.h
+build_review/
+*.prompt
+DONE
