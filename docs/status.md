@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-RP-1: Instant Feedback & Clean Exit
+RP-2: Eliminate Redundant Copies
 
 ## Progress
 
-Tasks 1-10 complete. All 432 tests passing (427 original + 1 slow + 4 new). Output byte-for-byte identical to golden files. Progress output now shows [read] (with file size in MB) and [total] phases. Eager memory freeing: content cleared after parse, result.records cleared after collect (size/format saved), node_variants and collector destroyed after refine. Code review: 0 critical, 0 important to fix. Minor: stdin read phase reports "done" instead of size (plan-intentional), QuietSuppressesReadAndTotal test somewhat redundant with existing QuietFlagSuppressesStderr. Zero deviations from plan.
+(starting fresh)
 
 ## Completed Milestones
+
+RP-1: Instant Feedback & Clean Exit — Added `Progress::total_elapsed()` and `Progress::print_total()` methods. Added `[read]` phase progress (with file size in MB for file inputs) before parsing. Added `[total]` elapsed time line after output. Eager memory freeing: `content` cleared after parse, `result.records` cleared after collect (size/format saved first), `node_variants` cleared and `collector` move-destroyed after refine. 5 new tests (3 unit + 2 E2E), 432 tests total, all passing. Output byte-for-byte identical to golden files. Code review: 0 critical, 0 important. Minor: QuietSuppressesReadAndTotal test overlaps existing QuietFlagSuppressesStderr (acceptable as documentation of intent). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit`.
 
 DX-4: Memory Lifecycle & Cleanup — Added `TypeRegistry::clear_objects()` to free ObjectObservation memory after Pass 4 statistics, called in main.cpp before serialization. Removed dead `type_name()` method (40 lines) and `used_names` variable from JsonSchemaSerializer. Labeled `HundredThousandRecords` test as "slow" via CMake `TEST_INCLUDE_FILES` — `ctest -LE slow` runs 426 tests in ~12.5s vs ~40s with slow test. 1 new test (ClearObjectsEmptiesAllObjectVectors), 427 tests total, all passing. Code review: 0 critical, 0 important. Minor note: `shrink_to_fit()` is non-binding per C++ standard but works on all mainstream implementations. Tasks 1-2 combined into single commit (beneficial — avoids broken intermediate state). Zero deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
