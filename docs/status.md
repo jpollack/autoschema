@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ DX-4: Memory Lifecycle & Cleanup
 
 ## Progress
 
-(starting fresh)
+Tasks 1-6 complete. All 427 tests pass. No deviations from plan. Tasks 1-2 combined into a single commit (splitting would leave a broken intermediate state). Code review batch 1: 0 critical, 0 important. Code review batch 2: 0 critical, 0 important (1 suggestion: updated stale learning re: removed dead code).
 
 ## Completed Milestones
 
@@ -89,7 +89,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Value-refined sub-clusters now get confidence=1.0 via the `confidence_is_set` flag (fixed in QP-2). The flag is not propagated to RegisteredType since the numeric value is preserved correctly through the Refiner merge.
 - No CLI flag for --max-depth; the default of 64 is sufficient for all realistic use cases. Add if user demand arises.
 - Polymorphic array element type frequencies use an equal-split approximation (total object count / number of registered types). Actual per-type counts would require re-examining each array element against its discriminator, which is deferred.
-- JSON Schema serializer has pre-existing unused code: `used_names` variable (line 329) and `type_name` method (reimplemented inline in `serialize`). Clean up in a future milestone.
+- JSON Schema serializer dead code (`used_names` variable and `type_name` method) cleaned up in DX-4.
 - Hand-rolled email matcher accepts domain labels starting/ending with hyphens and consecutive dots in local/domain parts. This matches the original regex behavior. A stricter RFC 5321/5322-compliant validator would reject these, but for schema inference purposes this permissiveness is acceptable.
 - Hand-rolled datetime and IPv4 matchers validate structure but not value ranges (e.g., month 99 or hour 99 are accepted). This matches the original regex behavior and is appropriate for format detection (not value validation).
 - Context splitting assigns contexts to split types via prefix matching (source_context is a prefix of the type's context path). When source_context is shared across groups (e.g., all groups come from "root"), all split types may get all original contexts. This is cosmetic — the split itself is correct, only the context annotations may be broader than ideal.
