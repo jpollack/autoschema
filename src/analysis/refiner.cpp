@@ -96,7 +96,7 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
         groups.push_back(std::move(members));
     }
 
-    // Build registered types — resolve indices to ObjectObservation copies
+    // Build registered types — store pointers to ObjectObservation (no copy)
     for (const auto& group : groups) {
         RegisteredType rt;
         rt.index = 0;  // will be set by add_type

@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ RP-5: Index-Based Refinement
 
 ## Progress
 
-(starting fresh)
+Tasks 1-10 complete. All 437 tests pass, E2E golden files byte-for-byte identical. Benchmark: refine phase 0.16-0.21s (was seconds due to O(N) copy), total 38-53s (variable, was ~55s). Code review: 0 critical, 0 important, 2 minor (stale comment and learnings — fixed). Single commit for all tasks (plan deviation: avoids broken intermediate compilation states). statistics_integration_test.cpp needed no changes (plan predicted correctly). Plan title says "Index-Based" but plan's own revised approach uses pointers — implementation follows the revised approach.
 Plan: docs/plans/milestone-RP-5-index-based-refinement.md
 
 ## Completed Milestones
@@ -84,7 +84,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `strip_comments` and `remove_trailing_commas` are exposed in the public header for testability. Consider moving to a `detail` namespace if the API surface becomes a concern.
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
-- ObjectObservation stores full JSON values (duplicating memory from input records). Pass 2 clustering now uses index-based `IndexCluster` (RP-3) to avoid copying during clustering. The Refiner still copies into `RegisteredType::objects` at the Pass 2/3 boundary — RP-5 will address this.
+- ObjectObservation stores full JSON values (duplicating memory from input records). Pass 2 clustering now uses index-based `IndexCluster` (RP-3) to avoid copying during clustering. RP-5 eliminated the remaining copy: `RegisteredType::object_ptrs` stores `const ObjectObservation*` pointers into collector-owned data. The collector is kept alive through Pass 4 (statistics), then destroyed alongside `clear_objects()`.
 - Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1. All three components use configurable members.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
 - `partition_by_field` now returns `map<string, vector<size_t>>` indices (RP-3), eliminating ObjectObservation copies during discriminator detection.
