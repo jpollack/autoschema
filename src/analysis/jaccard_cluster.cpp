@@ -1,6 +1,7 @@
 // src/analysis/jaccard_cluster.cpp
 #include "analysis/jaccard_cluster.h"
 #include <map>
+#include <queue>
 
 namespace autoschema {
 
@@ -48,62 +49,89 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
         groups.push_back({field_set, std::move(indices)});
     }
 
-    // Step 2: Agglomerative clustering on the distinct groups.
-    std::vector<std::vector<size_t>> cluster_groups;
-    cluster_groups.reserve(groups.size());
-    for (size_t i = 0; i < groups.size(); ++i) {
-        cluster_groups.push_back({i});
+    // Step 2: Heap-based agglomerative clustering on the distinct groups.
+    const size_t n = groups.size();
+
+    // Track which clusters are still active (not merged into another).
+    std::vector<bool> active(n, true);
+
+    // Each cluster's current member group indices.
+    std::vector<std::vector<size_t>> cluster_members(n);
+    for (size_t i = 0; i < n; ++i) {
+        cluster_members[i] = {i};
     }
 
-    // Cache the field-set union for each cluster
-    std::vector<std::set<std::string>> cluster_field_unions;
-    cluster_field_unions.reserve(groups.size());
-    for (const auto& g : groups) {
-        cluster_field_unions.push_back(g.field_set);
+    // Each cluster's current field-set union.
+    std::vector<std::set<std::string>> cluster_field_unions(n);
+    for (size_t i = 0; i < n; ++i) {
+        cluster_field_unions[i] = groups[i].field_set;
     }
 
-    while (cluster_groups.size() > 1) {
-        double best_sim = 0.0;
-        size_t best_i = 0, best_j = 0;
+    // Max-heap of (similarity, i, j) where i < j.
+    struct HeapEntry {
+        double similarity;
+        size_t i;
+        size_t j;
+        bool operator<(const HeapEntry& other) const {
+            return similarity < other.similarity; // max-heap by similarity
+        }
+    };
 
-        for (size_t i = 0; i < cluster_groups.size(); ++i) {
-            for (size_t j = i + 1; j < cluster_groups.size(); ++j) {
-                double sim = jaccard_similarity(cluster_field_unions[i], cluster_field_unions[j]);
-                if (sim > best_sim) {
-                    best_sim = sim;
-                    best_i = i;
-                    best_j = j;
-                }
+    std::priority_queue<HeapEntry> heap;
+
+    // Pre-compute all above-threshold pairwise similarities.
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = i + 1; j < n; ++j) {
+            double sim = jaccard_similarity(cluster_field_unions[i], cluster_field_unions[j]);
+            if (sim >= threshold) {
+                heap.push({sim, i, j});
             }
         }
-
-        if (best_sim < threshold) break;
-
-        // Merge best_j into best_i
-        for (size_t gi : cluster_groups[best_j]) {
-            cluster_groups[best_i].push_back(gi);
-        }
-        // Update field-set union
-        cluster_field_unions[best_i].insert(
-            cluster_field_unions[best_j].begin(),
-            cluster_field_unions[best_j].end());
-
-        // Remove best_j
-        cluster_groups.erase(cluster_groups.begin() + static_cast<ptrdiff_t>(best_j));
-        cluster_field_unions.erase(cluster_field_unions.begin() + static_cast<ptrdiff_t>(best_j));
     }
 
-    // Step 3: Build IndexCluster results — just collect indices, no copies.
+    // Merge loop: pop best pair, skip stale entries, merge, push updates.
+    while (!heap.empty()) {
+        auto [sim, ci, cj] = heap.top();
+        heap.pop();
+
+        // Skip if either cluster was already merged away.
+        if (!active[ci] || !active[cj]) continue;
+
+        // Stale check: the similarity in the heap may be outdated because
+        // ci's field union grew from a prior merge. Recompute and verify.
+        double current_sim = jaccard_similarity(cluster_field_unions[ci], cluster_field_unions[cj]);
+        if (current_sim < threshold) continue;
+
+        // Merge cj into ci.
+        for (size_t gi : cluster_members[cj]) {
+            cluster_members[ci].push_back(gi);
+        }
+        cluster_field_unions[ci].insert(
+            cluster_field_unions[cj].begin(),
+            cluster_field_unions[cj].end());
+        active[cj] = false;
+
+        // Push updated similarities between merged ci and all other active clusters.
+        for (size_t k = 0; k < n; ++k) {
+            if (k == ci || !active[k]) continue;
+            double new_sim = jaccard_similarity(cluster_field_unions[ci], cluster_field_unions[k]);
+            if (new_sim >= threshold) {
+                heap.push({new_sim, std::min(ci, k), std::max(ci, k)});
+            }
+        }
+    }
+
+    // Step 3: Build IndexCluster results from active clusters.
     std::vector<IndexCluster> result;
-    result.reserve(cluster_groups.size());
-    for (size_t ci = 0; ci < cluster_groups.size(); ++ci) {
+    for (size_t ci = 0; ci < n; ++ci) {
+        if (!active[ci]) continue;
         IndexCluster ic;
-        for (size_t gi : cluster_groups[ci]) {
+        for (size_t gi : cluster_members[ci]) {
             for (size_t oi : groups[gi].object_indices) {
                 ic.object_indices.push_back(oi);
             }
         }
-        ic.field_union = cluster_field_unions[ci];
+        ic.field_union = std::move(cluster_field_unions[ci]);
         result.push_back(std::move(ic));
     }
 
