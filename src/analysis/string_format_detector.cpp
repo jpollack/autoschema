@@ -273,9 +273,47 @@ const std::regex& duration_regex() {
     return r;
 }
 
-const std::regex& uri_regex() {
-    static const std::regex r("^[a-zA-Z][a-zA-Z0-9+\\-.]*://[^\\s]+$");
-    return r;
+bool is_uri(const std::string& s) {
+    // URI format: scheme://authority-and-path
+    // Scheme: alpha followed by [a-zA-Z0-9+.-]*
+    // Then ://
+    // Then one or more non-whitespace characters
+    if (s.empty()) return false;
+
+    size_t pos = 0;
+
+    // Scheme: first char must be alpha
+    char c = s[pos];
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return false;
+    pos++;
+
+    // Rest of scheme: [a-zA-Z0-9+.-]*
+    while (pos < s.size()) {
+        c = s[pos];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.') {
+            pos++;
+        } else {
+            break;
+        }
+    }
+
+    // Must have :// next
+    if (pos + 3 > s.size()) return false;
+    if (s[pos] != ':' || s[pos + 1] != '/' || s[pos + 2] != '/') return false;
+    pos += 3;
+
+    // Must have at least one non-whitespace character after ://
+    if (pos >= s.size()) return false;
+
+    // Remaining chars must all be non-whitespace
+    for (size_t i = pos; i < s.size(); ++i) {
+        c = s[i];
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v')
+            return false;
+    }
+
+    return true;
 }
 
 bool is_valid_json(const std::string& value) {
@@ -296,7 +334,7 @@ bool test_format(const std::string& value, const std::string& format) {
     if (format == "date") return is_date(value);
     if (format == "time") return is_time(value);
     if (format == "duration") return std::regex_match(value, duration_regex());
-    if (format == "uri") return std::regex_match(value, uri_regex());
+    if (format == "uri") return is_uri(value);
     if (format == "json") return is_valid_json(value);
     return false;
 }

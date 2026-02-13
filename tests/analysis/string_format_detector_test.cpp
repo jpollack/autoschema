@@ -357,6 +357,31 @@ TEST(StringFormatDetectorTest, DetectsURI) {
     EXPECT_EQ(StringFormatDetector::detect(values), "uri");
 }
 
+TEST(StringFormatDetectorTest, URIBasic) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("https://example.com", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("http://api.example.org/v2/users", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("ftp://x", "uri"));
+}
+
+TEST(StringFormatDetectorTest, URICustomScheme) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("custom+scheme://host/path?q=1", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("a://b", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("A://b", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("h2://host", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("my-scheme://x", "uri"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("my.scheme://x", "uri"));
+}
+
+TEST(StringFormatDetectorTest, URIInvalid) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("://no-scheme", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("http//missing-colon", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("not a uri", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("1http://bad", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("http://", "uri"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("http://a b", "uri"));
+}
+
 TEST(StringFormatDetectorTest, DetectsJSON) {
     std::vector<std::string> values = {
         R"({"key": "value"})",
