@@ -313,6 +313,37 @@ TEST(StringFormatDetectorTest, DetectsTime) {
     EXPECT_EQ(StringFormatDetector::detect(values), "time");
 }
 
+TEST(StringFormatDetectorTest, TimeBasic) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("12:30:00", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("00:00:00", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("23:59:59", "time"));
+}
+
+TEST(StringFormatDetectorTest, TimeWithFractional) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("12:30:00.123", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("23:59:59.1", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("23:59:59.123456789", "time"));
+}
+
+TEST(StringFormatDetectorTest, TimeWithTimezone) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("12:30:00Z", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("00:00:00+05:30", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("00:00:00-05:30", "time"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("12:30:00.5+01:00", "time"));
+}
+
+TEST(StringFormatDetectorTest, TimeInvalid) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:30", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("1:30:00", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:3:00", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:30:0", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("abc", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:30:00.", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:30:00+5:30", "time"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12:30:00+05:3", "time"));
+}
+
 TEST(StringFormatDetectorTest, DetectsDuration) {
     std::vector<std::string> values = {"P1Y2M3D", "PT1H30M"};
     EXPECT_EQ(StringFormatDetector::detect(values), "duration");

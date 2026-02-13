@@ -218,10 +218,46 @@ bool is_date(const std::string& s) {
     return true;
 }
 
-const std::regex& time_regex() {
-    static const std::regex r(
-        "^\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+\\-]\\d{2}:\\d{2})?$");
-    return r;
+bool is_time(const std::string& s) {
+    // Time format: HH:MM:SS with optional .fractional and optional Z or +/-HH:MM
+    if (s.size() < 8) return false;
+
+    // HH:MM:SS
+    if (!are_digits(s, 0, 2)) return false;
+    if (s[2] != ':') return false;
+    if (!are_digits(s, 3, 2)) return false;
+    if (s[5] != ':') return false;
+    if (!are_digits(s, 6, 2)) return false;
+
+    size_t pos = 8;
+
+    // Optional fractional seconds: .digits
+    if (pos < s.size() && s[pos] == '.') {
+        pos++;
+        if (pos >= s.size() || s[pos] < '0' || s[pos] > '9') return false;
+        while (pos < s.size() && s[pos] >= '0' && s[pos] <= '9') {
+            pos++;
+        }
+    }
+
+    // Optional timezone: Z or +/-HH:MM
+    if (pos < s.size()) {
+        if (s[pos] == 'Z') {
+            pos++;
+        } else if (s[pos] == '+' || s[pos] == '-') {
+            pos++;
+            if (!are_digits(s, pos, 2)) return false;
+            pos += 2;
+            if (pos >= s.size() || s[pos] != ':') return false;
+            pos++;
+            if (!are_digits(s, pos, 2)) return false;
+            pos += 2;
+        } else {
+            return false;
+        }
+    }
+
+    return pos == s.size();
 }
 
 const std::regex& duration_regex() {
@@ -258,7 +294,7 @@ bool test_format(const std::string& value, const std::string& format) {
     if (format == "ipv6") return is_ipv6(value);
     if (format == "date-time") return is_datetime(value);
     if (format == "date") return is_date(value);
-    if (format == "time") return std::regex_match(value, time_regex());
+    if (format == "time") return is_time(value);
     if (format == "duration") return std::regex_match(value, duration_regex());
     if (format == "uri") return std::regex_match(value, uri_regex());
     if (format == "json") return is_valid_json(value);
