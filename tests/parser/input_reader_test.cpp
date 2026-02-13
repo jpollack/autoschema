@@ -48,6 +48,29 @@ TEST(InputReaderTest, StripBomEmptyString) {
     EXPECT_TRUE(content.empty());
 }
 
+TEST(InputReaderTest, ReadFileExactSize) {
+    std::string content, error;
+    int rc = autoschema::read_file(kTestDataDir + "/single_object.json", content, error);
+    ASSERT_EQ(rc, 0) << error;
+    // single_object.json is 40 bytes — verify exact content read
+    EXPECT_EQ(content.size(), 40u);
+}
+
+TEST(InputReaderTest, ReadFileContentPreserved) {
+    // Read a known file, verify content matches
+    std::string content, error;
+    int rc = autoschema::read_file(kTestDataDir + "/design_doc_example.ndjson", content, error);
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_FALSE(content.empty());
+    // Verify it starts with a JSON object
+    size_t first_non_ws = content.find_first_not_of(" \t\r\n");
+    ASSERT_NE(first_non_ws, std::string::npos);
+    EXPECT_EQ(content[first_non_ws], '{');
+    // Verify it contains expected content
+    EXPECT_NE(content.find("Alice"), std::string::npos);
+    EXPECT_NE(content.find("Acme Corp"), std::string::npos);
+}
+
 TEST(InputReaderTest, ReadBomFile) {
     std::string content, error;
     int rc = autoschema::read_file(kTestDataDir + "/with_bom.json", content, error);
