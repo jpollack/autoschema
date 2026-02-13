@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+IMPLEMENT
 
 ## Master Plan
 
@@ -15,6 +15,7 @@ RP-5: Index-Based Refinement
 ## Progress
 
 (starting fresh)
+Plan: docs/plans/milestone-RP-5-index-based-refinement.md
 
 ## Completed Milestones
 
