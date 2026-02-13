@@ -153,6 +153,10 @@ int main(int argc, char* argv[]) {
     }
     progress.end_phase();
 
+    // Free object data — serializers only read field_descriptors, contexts,
+    // discriminator, count, confidence, field_type_refs, array_element_type_refs.
+    reg.clear_objects();
+
     // Serialize and output
     progress.start_phase("serialize");
     nlohmann::json output;
