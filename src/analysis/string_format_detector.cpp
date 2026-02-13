@@ -1,7 +1,6 @@
 // src/analysis/string_format_detector.cpp
 #include "analysis/string_format_detector.h"
 #include <nlohmann/json.hpp>
-#include <regex>
 #include <set>
 
 namespace autoschema {
