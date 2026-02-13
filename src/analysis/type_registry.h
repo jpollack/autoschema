@@ -54,6 +54,15 @@ public:
     const RegisteredType& at(size_t index) const { assert(index < types_.size()); return types_[index]; }
     RegisteredType& at_mut(size_t index) { assert(index < types_.size()); return types_[index]; }
 
+    // Free all ObjectObservation memory. Call after statistics (Pass 4)
+    // are computed — the serializer never reads objects.
+    void clear_objects() {
+        for (auto& rt : types_) {
+            rt.objects.clear();
+            rt.objects.shrink_to_fit();
+        }
+    }
+
 private:
     std::vector<RegisteredType> types_;
 };
