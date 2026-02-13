@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-dx-performance-plan.md
 
 ## Current Milestone
 
-DX-3: Hand-Roll Remaining Format Matchers
+DX-4: Memory Lifecycle & Cleanup
 
 ## Progress
 
-All 5 tasks complete. Tasks 1-4: hand-rolled is_ipv6, is_time, is_uri, is_duration. Task 5: removed #include <regex>. 426 tests passing (402 existing + 24 new edge-case tests). Zero regex usage in src/. No deviations from plan. Code review: 0 critical, 0 important. Minor: duplicated fractional-seconds/timezone parsing between is_datetime and is_time (acceptable), no semantic range validation (by design, matches original regex).
+(starting fresh)
 
 ## Completed Milestones
+
+DX-3: Hand-Roll Remaining Format Matchers — Replaced last 4 `std::regex` uses (ipv6, time, uri, duration) with hand-rolled O(n) character-by-character parsers. Removed `#include <regex>` entirely — zero regex usage in src/. 24 new edge-case tests, 426 tests total, all passing. Code review: 0 critical, 0 important. Minor notes: duplicated fractional-seconds/timezone parsing between is_datetime and is_time (acceptable, keeps each matcher self-contained), no semantic range validation (by design, matches original regex), duration try_component lambda captures by reference (pragmatic, correct). Zero deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
 DX-2: Statistics Memory Optimization — Replaced double string storage in statistics.cpp with single `std::map<std::string, size_t> string_counts` counting map. Changed `CardinalityClassifier::classify()` from `const std::set<std::string>&` to `size_t unique_count`. Format detection now receives only unique string keys (not all values). Value distribution computed directly from counting map (no re-counting loop). Sample values use `reserve()`. Removed `<set>` and `<string>` includes from cardinality_classifier.h. 2 new tests (CountBasedClassify + FormatDetection_RepeatedUUIDs), 402 tests total, all passing. Code review: 0 critical, 0 important. No deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
@@ -79,7 +81,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Context-based type splitting (design doc Section 4) implemented in QP-5. Splits types when objects from different parent contexts show divergent value distributions (numeric mean ratio >5x or string Jaccard <0.3). Minimum 3 objects per group required to avoid false splits.
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
 - IPv6 regex only matches full 8-group addresses; abbreviated forms (::1, fe80::1) are not detected. Acceptable for now; a dedicated parser function would be needed for full support.
-- `<regex>` retained only for ipv6, time, duration, uri formats. The 5 highest-frequency formats (uuid, email, ipv4, date-time, date) now use hand-rolled O(n) matchers (QP-4). Remaining regex usage is unlikely to be a bottleneck since these formats are rare in typical datasets.
+- All 10 format matchers now use hand-rolled O(n) character-by-character parsers (QP-4 for uuid, email, ipv4, date-time, date; DX-3 for ipv6, time, duration, uri). `#include <regex>` fully removed from `string_format_detector.cpp`. The `is_time()` and `is_datetime()` share identical fractional-seconds/timezone parsing logic (27 lines duplicated) — acceptable trade-off for keeping each matcher self-contained.
 - `compute_field_stats` now uses a single pass over `type.objects` (merged from 6 separate passes in QP-5). All accumulators run in one loop for better cache locality.
 - nlohmann/json default `json` type sorts object keys alphabetically. Use `nlohmann::ordered_json` if insertion-order output is needed for human readability (cosmetic, no functional impact).
 - E2E golden-file tests are fragile to pipeline output changes — all 11 tests break simultaneously on any stat computation change. Consider adding a golden-file regeneration script.
