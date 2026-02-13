@@ -269,6 +269,18 @@ TEST(JsonParserTest, BomPrefixedNdjson) {
     EXPECT_EQ(result.records.size(), 2u);
 }
 
+TEST(JsonParserTest, MutableReferenceModifiesInput) {
+    std::string content = "\xEF\xBB\xBF{\"name\":\"Alice\"}";
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    ASSERT_EQ(result.records.size(), 1u);
+    // parse_json takes std::string& — BOM stripping modifies the input in place
+    EXPECT_EQ(content.substr(0, 1), "{");
+}
+
 TEST(JsonParserTest, EmptyArray) {
     autoschema::ParseResult result;
     std::string error;
