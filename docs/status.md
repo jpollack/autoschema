@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,9 +14,11 @@ RP-3: Index-Based Clustering
 
 ## Progress
 
-(starting fresh)
+All tasks complete, code review done.
 
 ## Completed Milestones
+
+RP-3: Index-Based Clustering — Replaced `TypeCluster` (which copied `ObjectObservation` vectors) with `IndexCluster` (stores `vector<size_t>` indices into Collector's owned data) throughout Pass 2 clustering pipeline. New `IndexCluster` struct in `jaccard_cluster.h`, `jaccard_cluster()` returns `vector<IndexCluster>`, `partition_by_field()` returns `map<string, vector<size_t>>`, `refine_by_values`/`variant_detector`/`type_equivalence` all updated to use indices. `NodeVariants::clusters` changed to `vector<IndexCluster>`. Refiner resolves indices back to `ObjectObservation` at the boundary via `build_objects_map()` helper. `TypeCluster` struct removed — `type_cluster.h` now only contains `Discriminator`. 22 files changed, 449 insertions, 351 deletions. All 433 tests passing, E2E output byte-for-byte identical to all 12 golden files. Code review: 0 critical, 0 important. Suggestions: stale learnings updated, `type_cluster.cpp` vestigial (acceptable), no bounds check in `compute_field_union` (consistent with project conventions). One plan deviation: single commit instead of 8 per-task commits (beneficial — avoids broken intermediate compilation states). Plan had minor error: Task 1 specified forward-declaring `Discriminator` but `std::optional<Discriminator>` requires complete type; implementation correctly kept the include. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
 RP-2: Eliminate Redundant Copies — Changed `parse_json()` from `const std::string&` to `std::string&`, eliminating the 21MB string copy (BOM stripping now modifies caller's string in-place). Replaced `ostringstream << file.rdbuf()` in `read_file()` with direct `ifstream::ate` + `seekg(0)` + `file.read()` — eliminates intermediate buffer, pre-allocates exact size. 3 new tests (MutableReferenceModifiesInput, ReadFileExactSize, ReadFileContentPreserved), 435 tests total, all passing. Output byte-for-byte identical to all 12 golden files. Code review: 0 critical, 0 important. Minor: header comment doesn't document mutability (acceptable — signature communicates it), ReadFileExactSize hardcodes 40 bytes (acceptable — stable fixture). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
@@ -79,10 +81,10 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `strip_comments` and `remove_trailing_commas` are exposed in the public header for testability. Consider moving to a `detail` namespace if the API surface becomes a concern.
 - Format detector operates on raw content, so commented NDJSON initially misdetects as single_object. The lenient fallback handles this correctly (strips comments, re-detects, retries). This is by design.
 - `read_stdin` is implemented but has no unit tests — testing stdin in GoogleTest is awkward. Consider adding a subprocess test in a future milestone.
-- ObjectObservation stores full JSON values (duplicating memory from input records). This is by design for Pass 2 clustering. Consider optimizing to store indices into the original records vector if memory becomes a concern.
+- ObjectObservation stores full JSON values (duplicating memory from input records). Pass 2 clustering now uses index-based `IndexCluster` (RP-3) to avoid copying during clustering. The Refiner still copies into `RegisteredType::objects` at the Pass 2/3 boundary — RP-5 will address this.
 - Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1. All three components use configurable members.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
-- `partition_by_field` copies full ObjectObservation vectors. For very large datasets with many candidate discriminator fields, consider an index-based approach for performance.
+- `partition_by_field` now returns `map<string, vector<size_t>>` indices (RP-3), eliminating ObjectObservation copies during discriminator detection.
 - Refiner uses union-find with path splitting for order-independent transitive equivalence class merging. The all-pairs comparison is O(N²) where N is total clusters — fine for realistic schema sizes (tens to low hundreds of types).
 - Context-based type splitting (design doc Section 4) implemented in QP-5. Splits types when objects from different parent contexts show divergent value distributions (numeric mean ratio >5x or string Jaccard <0.3). Minimum 3 objects per group required to avoid false splits.
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
