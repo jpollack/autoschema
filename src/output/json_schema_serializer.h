@@ -23,10 +23,6 @@ public:
                              InputFormat format) const;
 
 private:
-    // Generate a name for a type to use in $defs
-    std::string type_name(const RegisteredType& rt, size_t index,
-                          const std::map<std::string, size_t>& name_counts) const;
-
     // Convert a RegisteredType to a JSON Schema object definition
     nlohmann::json type_to_schema(const RegisteredType& rt,
                                   const std::map<size_t, std::string>& type_names) const;

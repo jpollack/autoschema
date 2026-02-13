@@ -33,47 +33,6 @@ std::string JsonSchemaSerializer::map_format(const std::string& format) {
     return "";  // "json" and others don't map to standard JSON Schema formats
 }
 
-std::string JsonSchemaSerializer::type_name(const RegisteredType& rt, size_t index,
-                                            const std::map<std::string, size_t>& name_counts) const {
-    // Priority 1: discriminator value
-    if (rt.discriminator.has_value() && !rt.discriminator->value.empty()) {
-        std::string name = rt.discriminator->value;
-        auto it = name_counts.find(name);
-        if (it != name_counts.end() && it->second > 1) {
-            return name + "_" + std::to_string(index);
-        }
-        return name;
-    }
-
-    // Priority 2: last segment of first context path
-    if (!rt.contexts.empty()) {
-        const std::string& ctx = rt.contexts[0].str();
-        // Find last segment: after last '.' or '[].'
-        std::string segment;
-        auto dot_pos = ctx.rfind('.');
-        if (dot_pos != std::string::npos) {
-            segment = ctx.substr(dot_pos + 1);
-        } else {
-            segment = ctx;
-        }
-        // Remove [] suffix if present
-        auto bracket_pos = segment.find('[');
-        if (bracket_pos != std::string::npos) {
-            segment = segment.substr(0, bracket_pos);
-        }
-        if (!segment.empty()) {
-            auto it = name_counts.find(segment);
-            if (it != name_counts.end() && it->second > 1) {
-                return segment + "_" + std::to_string(index);
-            }
-            return segment;
-        }
-    }
-
-    // Priority 3: fallback
-    return "type_" + std::to_string(index);
-}
-
 json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
                                                const FieldDescriptor& fd,
                                                const std::map<size_t, std::string>& type_names) const {
