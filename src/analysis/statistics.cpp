@@ -37,8 +37,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     size_t object_count = 0;
 
     // String accumulators
-    std::set<std::string> unique_strings;
-    std::vector<std::string> all_strings;
+    std::map<std::string, size_t> string_counts;
     size_t min_str_len = SIZE_MAX;
     size_t max_str_len = 0;
 
@@ -74,8 +73,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         } else if (val.is_string()) {
             string_count++;
             const std::string& s = val.get_ref<const std::string&>();
-            all_strings.push_back(s);
-            unique_strings.insert(s);
+            string_counts[s]++;
             if (s.size() < min_str_len) min_str_len = s.size();
             if (s.size() > max_str_len) max_str_len = s.size();
         } else if (val.is_number()) {
@@ -182,30 +180,34 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     // String stats (post-loop)
     if (string_count > 0) {
         fd.has_string_stats = true;
-        fd.unique_values = unique_strings.size();
+        fd.unique_values = string_counts.size();
         fd.min_length = min_str_len == SIZE_MAX ? 0 : min_str_len;
         fd.max_length = max_str_len;
 
-        fd.format = StringFormatDetector::detect(all_strings);
+        // Build unique keys vector for format detection — if all unique values
+        // match a format, all duplicates trivially match too.
+        std::vector<std::string> unique_strings_vec;
+        unique_strings_vec.reserve(string_counts.size());
+        for (const auto& [s, _] : string_counts) {
+            unique_strings_vec.push_back(s);
+        }
+        fd.format = StringFormatDetector::detect(unique_strings_vec);
 
         Cardinality card = CardinalityClassifier::classify(
-            unique_strings.size(), string_count, cardinality_threshold_, categorical_ratio_);
+            string_counts.size(), string_count, cardinality_threshold_, categorical_ratio_);
         fd.cardinality = card;
         if (card == Cardinality::constant || card == Cardinality::categorical) {
-            std::map<std::string, size_t> counts;
-            for (const auto& s : all_strings) {
-                counts[s]++;
-            }
-            for (const auto& [val, cnt] : counts) {
+            for (const auto& [val, cnt] : string_counts) {
                 fd.value_distribution[val] =
                     static_cast<double>(cnt) / static_cast<double>(string_count);
             }
         }
 
-        size_t samples_to_take = std::min(unique_strings.size(), sample_count_);
-        auto it = unique_strings.begin();
+        size_t samples_to_take = std::min(string_counts.size(), sample_count_);
+        fd.sample_values.reserve(samples_to_take);
+        auto it = string_counts.begin();
         for (size_t i = 0; i < samples_to_take; ++i, ++it) {
-            fd.sample_values.push_back(*it);
+            fd.sample_values.push_back(it->first);
         }
     }
 
