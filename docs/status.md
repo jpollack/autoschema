@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-12-dx-performance-plan.md
 
 ## Current Milestone
 
-DX-2: Statistics Memory Optimization
+DX-3: Hand-Roll Remaining Format Matchers
 
 ## Progress
 
-All 4 tasks complete. 3 commits on branch `milestone-DX-1-progress-indicator`. 402 tests pass. Code review: PASS (0 critical, 0 important).
+(starting fresh)
 
 ## Completed Milestones
+
+DX-2: Statistics Memory Optimization — Replaced double string storage in statistics.cpp with single `std::map<std::string, size_t> string_counts` counting map. Changed `CardinalityClassifier::classify()` from `const std::set<std::string>&` to `size_t unique_count`. Format detection now receives only unique string keys (not all values). Value distribution computed directly from counting map (no re-counting loop). Sample values use `reserve()`. Removed `<set>` and `<string>` includes from cardinality_classifier.h. 2 new tests (CountBasedClassify + FormatDetection_RepeatedUUIDs), 402 tests total, all passing. Code review: 0 critical, 0 important. No deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
 DX-1: Progress Indicator — Header-only Progress class in src/progress.h writes phase-by-phase progress to stderr via fprintf. 6 phases instrumented (parse, collect, cluster, refine, stats, serialize). Parse phase shows record count, refine phase shows type count. --quiet/-q CLI flag suppresses all progress output. 8 new tests (1 ConfigTest + 4 ProgressTest + 3 E2E), 400 tests total, all passing. Code review: 0 critical, 0 important. Minor notes: capture_stderr test helper uses dup2 (plan deviation — more portable), phase_start_ default-initialized to epoch (harmless since start_phase always called before end_phase), start_phase without end_phase on error is intentional (no misleading "done" on failure). Branch: `milestone-DX-1-progress-indicator`.
 
@@ -91,3 +93,5 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Context splitting assigns contexts to split types via prefix matching (source_context is a prefix of the type's context path). When source_context is shared across groups (e.g., all groups come from "root"), all split types may get all original contexts. This is cosmetic — the split itself is correct, only the context annotations may be broader than ideal.
 - CTest `PASS_REGULAR_EXPRESSION` matches against combined stdout+stderr. Existing smoke tests are unaffected by progress output on stderr because the regex patterns match content that appears in the output regardless. The E2E test helper `run_autoschema()` already uses `2>/dev/null` to suppress stderr.
 - `dup2(fd, STDERR_FILENO)` is more portable than reassigning the `stderr` FILE pointer for capturing stderr in tests. The `stderr` global may not be a simple assignable lvalue on all platforms.
+- String statistics in `compute_field_stats` now use a single `std::map<std::string, size_t>` counting map instead of separate `std::vector<std::string>` + `std::set<std::string>`. The map serves as accumulator, unique counter, value distribution source, and sample source. Format detection receives only unique keys (if all unique values match a format, duplicates trivially do too).
+- `CardinalityClassifier::classify()` now accepts `size_t unique_count` instead of `const std::set<std::string>&`. The function never inspected actual string values — only used `.size()`.
