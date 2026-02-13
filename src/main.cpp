@@ -84,12 +84,18 @@ int main(int argc, char* argv[]) {
     progress.set_quiet(config.quiet);
 
     // Read input
+    progress.start_phase("read");
     std::string content, error;
     int rc;
     if (file_path.empty()) {
         rc = autoschema::read_stdin(content, error);
+        progress.end_phase();
     } else {
         rc = autoschema::read_file(file_path, content, error);
+        double size_mb = static_cast<double>(content.size()) / (1024.0 * 1024.0);
+        char size_buf[64];
+        std::snprintf(size_buf, sizeof(size_buf), "%.1f MB", size_mb);
+        progress.end_phase(size_buf);
     }
     if (rc != 0) {
         std::fprintf(stderr, "Error: %s\n", error.c_str());
@@ -171,6 +177,8 @@ int main(int argc, char* argv[]) {
 
     int indent = config.compact ? -1 : 2;
     std::printf("%s\n", output.dump(indent).c_str());
+
+    progress.print_total();
 
     return 0;
 }

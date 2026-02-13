@@ -359,6 +359,31 @@ TEST(E2ETest, LongQuietFlagSuppressesStderr) {
         << "With --quiet, stderr should be empty, got: " << stderr_output;
 }
 
+TEST(E2ETest, ReadAndTotalPhaseProgress) {
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+    EXPECT_NE(stderr_output.find("[read"), std::string::npos)
+        << "Should see read phase in stderr, got: " << stderr_output;
+    EXPECT_NE(stderr_output.find("[total"), std::string::npos)
+        << "Should see total phase in stderr, got: " << stderr_output;
+    // stdout should still be valid JSON
+    auto parsed = nlohmann::json::parse(stdout_output, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded());
+}
+
+TEST(E2ETest, QuietSuppressesReadAndTotal) {
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        "-q " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+    EXPECT_TRUE(stderr_output.empty())
+        << "With -q, stderr should be empty (including read and total), got: " << stderr_output;
+}
+
 TEST(E2ETest, DefaultModeProducesProgress) {
     std::string stdout_output, stderr_output;
     int rc = run_autoschema_with_stderr(
