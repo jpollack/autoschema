@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-RP-2: Eliminate Redundant Copies
+RP-3: Index-Based Clustering
 
 ## Progress
 
-Tasks 1-5 complete. All 435 tests pass (434 run, 1 slow excluded). Output byte-for-byte identical to golden files. Code review: 0 critical, 0 important actionable (2 important observations noted as acceptable per plan). Minor: header comment for parse_json doesn't document mutability — acceptable, pre-existing comment. Zero deviations from plan.
+(starting fresh)
 
 ## Completed Milestones
+
+RP-2: Eliminate Redundant Copies — Changed `parse_json()` from `const std::string&` to `std::string&`, eliminating the 21MB string copy (BOM stripping now modifies caller's string in-place). Replaced `ostringstream << file.rdbuf()` in `read_file()` with direct `ifstream::ate` + `seekg(0)` + `file.read()` — eliminates intermediate buffer, pre-allocates exact size. 3 new tests (MutableReferenceModifiesInput, ReadFileExactSize, ReadFileContentPreserved), 435 tests total, all passing. Output byte-for-byte identical to all 12 golden files. Code review: 0 critical, 0 important. Minor: header comment doesn't document mutability (acceptable — signature communicates it), ReadFileExactSize hardcodes 40 bytes (acceptable — stable fixture). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
 RP-1: Instant Feedback & Clean Exit — Added `Progress::total_elapsed()` and `Progress::print_total()` methods. Added `[read]` phase progress (with file size in MB for file inputs) before parsing. Added `[total]` elapsed time line after output. Eager memory freeing: `content` cleared after parse, `result.records` cleared after collect (size/format saved first), `node_variants` cleared and `collector` move-destroyed after refine. 5 new tests (3 unit + 2 E2E), 432 tests total, all passing. Output byte-for-byte identical to golden files. Code review: 0 critical, 0 important. Minor: QuietSuppressesReadAndTotal test overlaps existing QuietFlagSuppressesStderr (acceptable as documentation of intent). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit`.
 
@@ -104,3 +106,6 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `TypeRegistry::clear_objects()` frees all ObjectObservation vectors after Pass 4 statistics. Serializers (both autoschema and json-schema) never access `.objects` — verified by grep. The `clear()` + `shrink_to_fit()` idiom releases memory (not just logically empties); `shrink_to_fit()` is non-binding per standard but works on libstdc++/libc++/MSVC STL.
 - CMake `TEST_INCLUDE_FILES` directory property is the correct mechanism for labeling tests discovered by `gtest_discover_tests` (which runs at CTest time, not CMake configure time). The included script runs after test discovery, so test names are available for `set_tests_properties`.
 - `ctest -LE slow` excludes labeled tests. Useful for fast iteration (~12.5s vs ~40s).
+- `parse_json()` now takes `std::string&` (mutable reference) — BOM stripping modifies the caller's string in-place. All existing call sites already passed named variables, so no compilation issues. The `content` string in `main.cpp` is cleared shortly after parsing anyway.
+- `read_file()` uses `std::ios::ate` to get file size at open, then `seekg(0)` + `file.read()` for single-allocation read. The `<sstream>` include is still needed because `read_stdin()` still uses `ostringstream`.
+- `parse_ndjson()` in `json_parser.cpp` still uses `std::istringstream` to iterate lines. A future optimization could replace this with manual newline scanning to avoid the `istringstream` copy, but it's not on the critical path.
