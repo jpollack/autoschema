@@ -2,19 +2,19 @@
 
 ## Phase
 
-COMPLETE
+PLAN_NEEDED
 
 ## Master Plan
 
-docs/plans/2026-02-12-quality-performance-plan.md
+docs/plans/2026-02-12-dx-performance-plan.md
 
 ## Current Milestone
 
-(all milestones complete)
+DX-1: Progress Indicator
 
 ## Progress
 
-All 5 quality & performance milestones complete. 392 tests passing, 0 failures.
+(starting fresh)
 
 ## Completed Milestones
 
