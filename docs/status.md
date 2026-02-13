@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+IMPLEMENT
 
 ## Master Plan
 
@@ -15,6 +15,7 @@ RP-4: Optimized Agglomerative Merge
 ## Progress
 
 (starting fresh)
+Plan: docs/plans/milestone-RP-4-optimized-agglomerative-merge.md
 
 ## Completed Milestones
 
