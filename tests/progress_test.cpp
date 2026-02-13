@@ -112,3 +112,27 @@ TEST(ProgressTest, TotalElapsedReturnsPositiveDuration) {
     EXPECT_GE(elapsed, 0.015) << "total_elapsed should return positive wall-clock time";
     EXPECT_LE(elapsed, 5.0) << "total_elapsed should not be unreasonably large";
 }
+
+TEST(ProgressTest, PrintTotalProducesOutput) {
+    autoschema::Progress progress;
+    progress.set_quiet(false);
+
+    std::string output = capture_stderr([&]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        progress.print_total();
+    });
+
+    EXPECT_NE(output.find("[total"), std::string::npos) << "Should contain [total] phase";
+    EXPECT_NE(output.find("s\n"), std::string::npos) << "Should end with seconds and newline";
+}
+
+TEST(ProgressTest, PrintTotalQuietSuppressed) {
+    autoschema::Progress progress;
+    progress.set_quiet(true);
+
+    std::string output = capture_stderr([&]() {
+        progress.print_total();
+    });
+
+    EXPECT_TRUE(output.empty()) << "Quiet mode should suppress print_total output";
+}
