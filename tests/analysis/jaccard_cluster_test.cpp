@@ -171,3 +171,30 @@ TEST(JaccardClusterTest, CustomThreshold) {
     auto clusters = jaccard_cluster(objects, 0.5);
     ASSERT_EQ(clusters.size(), 1u);
 }
+
+TEST(JaccardClusterTest, MultiStepMergeChain) {
+    // 4 groups that merge in a chain with threshold=0.6:
+    // A: {a,b,c,d,e}       B: {a,b,c,d,f}       Jaccard(A,B)=4/6=0.67
+    // C: {a,b,c,d,e,f,g}   D: {x,y,z}
+    // Merge order: A+B (0.67), then AB+C (union {a,b,c,d,e,f} vs C: 6/7=0.857), D stays separate.
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b", "c", "d", "e"}),           // group A
+        make_obs({"a", "b", "c", "d", "f"}),           // group B
+        make_obs({"a", "b", "c", "d", "e", "f", "g"}), // group C
+        make_obs({"x", "y", "z"}),                      // group D
+    };
+    auto clusters = jaccard_cluster(objects, 0.6);
+
+    // Sort by size descending for deterministic assertions
+    std::sort(clusters.begin(), clusters.end(),
+              [](const IndexCluster& a, const IndexCluster& b) {
+                  return a.object_indices.size() > b.object_indices.size();
+              });
+
+    ASSERT_EQ(clusters.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 3u); // A+B+C merged
+    EXPECT_EQ(clusters[1].object_indices.size(), 1u); // D alone
+    // Merged cluster's field union should be the union of A, B, C
+    std::set<std::string> expected_union = {"a", "b", "c", "d", "e", "f", "g"};
+    EXPECT_EQ(clusters[0].field_union, expected_union);
+}
