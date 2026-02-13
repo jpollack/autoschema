@@ -260,17 +260,86 @@ bool is_time(const std::string& s) {
     return pos == s.size();
 }
 
-const std::regex& duration_regex() {
-    // ISO 8601 duration: P followed by at least one date or time component.
-    // We use alternation to require at least one component is present.
-    static const std::regex r(
-        "^P(\\d+Y(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
-        "(\\d+M)(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
-        "(\\d+D)(T(\\d+H)?(\\d+M)?(\\d+(\\.\\d+)?S)?)?|"
-        "T(\\d+H(\\d+M)?(\\d+(\\.\\d+)?S)?|"
-        "(\\d+M)(\\d+(\\.\\d+)?S)?|"
-        "\\d+(\\.\\d+)?S))$");
-    return r;
+bool is_duration(const std::string& s) {
+    // ISO 8601 duration: P followed by date components and/or T + time components.
+    // Date components: \d+Y, \d+M, \d+D (in order, each optional)
+    // Time components: T then \d+H, \d+M, \d+(\.\d+)?S (in order, each optional)
+    // Must have at least one date or time component (P alone or PT alone invalid).
+    // Note: matches existing regex behavior where P1YT (T with no time components) is valid.
+    if (s.size() < 2) return false;
+    if (s[0] != 'P') return false;
+
+    size_t pos = 1;
+    bool has_any_component = false;
+
+    // Helper: try to consume \d+<unit> at current pos. Returns true if consumed.
+    auto try_component = [&](char unit) -> bool {
+        size_t start = pos;
+        while (pos < s.size() && s[pos] >= '0' && s[pos] <= '9') {
+            pos++;
+        }
+        if (pos == start) return false; // no digits
+        if (pos >= s.size() || s[pos] != unit) {
+            pos = start; // backtrack
+            return false;
+        }
+        pos++; // consume unit char
+        return true;
+    };
+
+    // Date components: Y, M, D (in order)
+    if (try_component('Y')) has_any_component = true;
+    if (try_component('M')) has_any_component = true;
+    if (try_component('D')) has_any_component = true;
+
+    // Time section
+    if (pos < s.size() && s[pos] == 'T') {
+        pos++; // consume T
+
+        bool has_time_component = false;
+
+        // Time components: H, M
+        if (try_component('H')) has_time_component = true;
+        if (try_component('M')) has_time_component = true;
+
+        // Seconds: \d+(\.\d+)?S
+        {
+            size_t start = pos;
+            while (pos < s.size() && s[pos] >= '0' && s[pos] <= '9') {
+                pos++;
+            }
+            if (pos > start) {
+                // Got digits — check for optional fractional part
+                if (pos < s.size() && s[pos] == '.') {
+                    pos++;
+                    size_t frac_start = pos;
+                    while (pos < s.size() && s[pos] >= '0' && s[pos] <= '9') {
+                        pos++;
+                    }
+                    if (pos == frac_start) {
+                        pos = start; // backtrack: dot but no fractional digits
+                    } else if (pos < s.size() && s[pos] == 'S') {
+                        pos++;
+                        has_time_component = true;
+                    } else {
+                        pos = start; // backtrack
+                    }
+                } else if (pos < s.size() && s[pos] == 'S') {
+                    pos++;
+                    has_time_component = true;
+                } else {
+                    pos = start; // backtrack: digits but no S
+                }
+            }
+        }
+
+        if (!has_any_component && !has_time_component) return false; // "PT" alone
+        if (has_time_component) has_any_component = true;
+    }
+
+    if (!has_any_component) return false; // "P" alone
+
+    return pos == s.size();
 }
 
 bool is_uri(const std::string& s) {
@@ -333,7 +402,7 @@ bool test_format(const std::string& value, const std::string& format) {
     if (format == "date-time") return is_datetime(value);
     if (format == "date") return is_date(value);
     if (format == "time") return is_time(value);
-    if (format == "duration") return std::regex_match(value, duration_regex());
+    if (format == "duration") return is_duration(value);
     if (format == "uri") return is_uri(value);
     if (format == "json") return is_valid_json(value);
     return false;

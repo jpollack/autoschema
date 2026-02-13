@@ -446,3 +446,45 @@ TEST(StringFormatDetectorTest, DurationWithSeconds) {
     std::vector<std::string> values = {"PT30S", "PT1H30M45.5S"};
     EXPECT_EQ(StringFormatDetector::detect(values), "duration");
 }
+
+TEST(StringFormatDetectorTest, DurationDateOnly) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1Y", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1M", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1D", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1Y2M3D", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P0Y", "duration"));
+}
+
+TEST(StringFormatDetectorTest, DurationTimeOnly) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT1H", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT1M", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT1S", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT0S", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT1H30M", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT1H30M45.5S", "duration"));
+}
+
+TEST(StringFormatDetectorTest, DurationDateAndTime) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1Y2M3DT4H5M6S", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1Y2M3DT4H5M6.7S", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1DT1H", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("PT0H0M0S", "duration"));
+}
+
+TEST(StringFormatDetectorTest, DurationDateWithTrailingT) {
+    // The existing regex allows P1YT (T with no time components after it).
+    // Our hand-rolled matcher must match this behavior for behavioral equivalence.
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1YT", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1DT", "duration"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("P1Y2M3DT", "duration"));
+}
+
+TEST(StringFormatDetectorTest, DurationInvalid) {
+    EXPECT_FALSE(StringFormatDetector::matches_format("P", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("PT", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("1Y", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("PTS", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("P1X", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("", "duration"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("P30S", "duration"));
+}
