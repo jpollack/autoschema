@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <array>
 #include <string>
+#include <unistd.h>
 
 using json = nlohmann::json;
 
@@ -44,6 +45,42 @@ std::string read_file(const std::string& path) {
     std::stringstream ss;
     ss << f.rdbuf();
     return ss.str();
+}
+
+// Run autoschema on a file and capture both stdout and stderr.
+// Returns exit code. Output in out_stdout and out_stderr.
+int run_autoschema_with_stderr(const std::string& args, std::string& out_stdout, std::string& out_stderr) {
+    // Create temp file for stderr
+    char tmpname[] = "/tmp/autoschema_stderr_XXXXXX";
+    int fd = mkstemp(tmpname);
+    if (fd == -1) return -1;
+    close(fd);
+
+    std::string cmd = std::string(AUTOSCHEMA_BIN) + " " + args + " 2>" + tmpname;
+    std::array<char, 4096> buffer;
+    std::string result;
+
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) {
+        std::remove(tmpname);
+        return -1;
+    }
+
+    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
+        result += buffer.data();
+    }
+
+    int status = pclose(pipe);
+    out_stdout = result;
+
+    // Read stderr from temp file
+    std::ifstream stderr_file(tmpname);
+    std::stringstream ss;
+    ss << stderr_file.rdbuf();
+    out_stderr = ss.str();
+    std::remove(tmpname);
+
+    return WEXITSTATUS(status);
 }
 
 // Compare two JSON values, ignoring key order (nlohmann::json handles this).
@@ -297,4 +334,53 @@ TEST(E2ETest, VersionFlag) {
     }
     pclose(pipe);
     EXPECT_NE(result.find("autoschema version"), std::string::npos);
+}
+
+TEST(E2ETest, QuietFlagSuppressesStderr) {
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        "-q " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+    EXPECT_TRUE(stderr_output.empty())
+        << "With -q, stderr should be empty, got: " << stderr_output;
+    // stdout should still have valid JSON
+    auto parsed = nlohmann::json::parse(stdout_output, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded()) << "stdout should still be valid JSON";
+}
+
+TEST(E2ETest, LongQuietFlagSuppressesStderr) {
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        "--quiet " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+    EXPECT_TRUE(stderr_output.empty())
+        << "With --quiet, stderr should be empty, got: " << stderr_output;
+}
+
+TEST(E2ETest, DefaultModeProducesProgress) {
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+    // Should have progress lines for each phase
+    EXPECT_NE(stderr_output.find("[parse"), std::string::npos)
+        << "Should see parse phase in stderr";
+    EXPECT_NE(stderr_output.find("[collect"), std::string::npos)
+        << "Should see collect phase in stderr";
+    EXPECT_NE(stderr_output.find("[cluster"), std::string::npos)
+        << "Should see cluster phase in stderr";
+    EXPECT_NE(stderr_output.find("[refine"), std::string::npos)
+        << "Should see refine phase in stderr";
+    EXPECT_NE(stderr_output.find("[stats"), std::string::npos)
+        << "Should see stats phase in stderr";
+    EXPECT_NE(stderr_output.find("[serialize"), std::string::npos)
+        << "Should see serialize phase in stderr";
+    EXPECT_NE(stderr_output.find("4 records"), std::string::npos)
+        << "Parse phase should report record count";
+    // stdout should still be valid JSON
+    auto parsed = nlohmann::json::parse(stdout_output, nullptr, false);
+    EXPECT_FALSE(parsed.is_discarded());
 }
