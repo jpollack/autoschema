@@ -9,3 +9,8 @@ TEST(ConfigTest, DefaultValues) {
     EXPECT_EQ(config.sample_count, 10);
     EXPECT_FALSE(config.compact);
 }
+
+TEST(ConfigTest, QuietDefaultFalse) {
+    autoschema::AnalysisConfig config;
+    EXPECT_FALSE(config.quiet);
+}
