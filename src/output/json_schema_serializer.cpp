@@ -289,7 +289,6 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
 
     // Second pass: resolve collisions
     std::map<size_t, std::string> type_names;
-    std::map<std::string, size_t> used_names;
     for (size_t i = 0; i < registry.size(); ++i) {
         std::string name = candidate_names[i];
         if (name_counts[name] > 1) {
