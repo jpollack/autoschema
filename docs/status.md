@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+COMPLETE
 
 ## Master Plan
 
@@ -14,9 +14,11 @@ DX-4: Memory Lifecycle & Cleanup
 
 ## Progress
 
-Tasks 1-6 complete. All 427 tests pass. No deviations from plan. Tasks 1-2 combined into a single commit (splitting would leave a broken intermediate state). Code review batch 1: 0 critical, 0 important. Code review batch 2: 0 critical, 0 important (1 suggestion: updated stale learning re: removed dead code).
+All 4 DX milestones complete. 427 tests pass, 0 failures.
 
 ## Completed Milestones
+
+DX-4: Memory Lifecycle & Cleanup — Added `TypeRegistry::clear_objects()` to free ObjectObservation memory after Pass 4 statistics, called in main.cpp before serialization. Removed dead `type_name()` method (40 lines) and `used_names` variable from JsonSchemaSerializer. Labeled `HundredThousandRecords` test as "slow" via CMake `TEST_INCLUDE_FILES` — `ctest -LE slow` runs 426 tests in ~12.5s vs ~40s with slow test. 1 new test (ClearObjectsEmptiesAllObjectVectors), 427 tests total, all passing. Code review: 0 critical, 0 important. Minor note: `shrink_to_fit()` is non-binding per C++ standard but works on all mainstream implementations. Tasks 1-2 combined into single commit (beneficial — avoids broken intermediate state). Zero deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
 DX-3: Hand-Roll Remaining Format Matchers — Replaced last 4 `std::regex` uses (ipv6, time, uri, duration) with hand-rolled O(n) character-by-character parsers. Removed `#include <regex>` entirely — zero regex usage in src/. 24 new edge-case tests, 426 tests total, all passing. Code review: 0 critical, 0 important. Minor notes: duplicated fractional-seconds/timezone parsing between is_datetime and is_time (acceptable, keeps each matcher self-contained), no semantic range validation (by design, matches original regex), duration try_component lambda captures by reference (pragmatic, correct). Zero deviations from plan. Branch: `milestone-DX-1-progress-indicator` (continued).
 
@@ -97,3 +99,6 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `dup2(fd, STDERR_FILENO)` is more portable than reassigning the `stderr` FILE pointer for capturing stderr in tests. The `stderr` global may not be a simple assignable lvalue on all platforms.
 - String statistics in `compute_field_stats` now use a single `std::map<std::string, size_t>` counting map instead of separate `std::vector<std::string>` + `std::set<std::string>`. The map serves as accumulator, unique counter, value distribution source, and sample source. Format detection receives only unique keys (if all unique values match a format, duplicates trivially do too).
 - `CardinalityClassifier::classify()` now accepts `size_t unique_count` instead of `const std::set<std::string>&`. The function never inspected actual string values — only used `.size()`.
+- `TypeRegistry::clear_objects()` frees all ObjectObservation vectors after Pass 4 statistics. Serializers (both autoschema and json-schema) never access `.objects` — verified by grep. The `clear()` + `shrink_to_fit()` idiom releases memory (not just logically empties); `shrink_to_fit()` is non-binding per standard but works on libstdc++/libc++/MSVC STL.
+- CMake `TEST_INCLUDE_FILES` directory property is the correct mechanism for labeling tests discovered by `gtest_discover_tests` (which runs at CTest time, not CMake configure time). The included script runs after test discovery, so test names are available for `set_tests_properties`.
+- `ctest -LE slow` excludes labeled tests. Useful for fast iteration (~12.5s vs ~40s).
