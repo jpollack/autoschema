@@ -2,19 +2,19 @@
 
 ## Phase
 
-COMPLETE
+PLAN_NEEDED
 
 ## Master Plan
 
-docs/plans/2026-02-12-dx-performance-plan.md
+docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-DX-4: Memory Lifecycle & Cleanup
+RP-1: Instant Feedback & Clean Exit
 
 ## Progress
 
-All 4 DX milestones complete. 427 tests pass, 0 failures.
+(starting fresh)
 
 ## Completed Milestones
 
