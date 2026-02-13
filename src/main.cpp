@@ -131,6 +131,12 @@ int main(int argc, char* argv[]) {
     }
     progress.end_phase();
 
+    // Save metadata needed by serializer, then free parsed records
+    const size_t total_records = result.records.size();
+    const auto input_format = result.format;
+    result.records.clear();
+    result.records.shrink_to_fit();
+
     // Pass 2: Variant detection
     progress.start_phase("cluster");
     autoschema::VariantDetector vd(config.jaccard_threshold, config.max_depth, config.discriminator);
@@ -172,10 +178,10 @@ int main(int argc, char* argv[]) {
     nlohmann::json output;
     if (config.output_format == "json-schema") {
         autoschema::JsonSchemaSerializer js(js_config);
-        output = js.serialize(reg, result.records.size(), result.format);
+        output = js.serialize(reg, total_records, input_format);
     } else {
         autoschema::Serializer serializer;
-        output = serializer.serialize(reg, result.records.size(), result.format);
+        output = serializer.serialize(reg, total_records, input_format);
     }
     progress.end_phase();
 
