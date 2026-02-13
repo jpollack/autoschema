@@ -735,3 +735,26 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
         }
     }
 }
+
+TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
+    // Verify that format detection works correctly when the same UUID
+    // appears many times — the counting map optimization passes only
+    // unique values to the format detector.
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {"id"};
+    std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
+    for (int i = 0; i < 100; ++i) {
+        rt.objects.push_back(make_obs({"id"}, {{"id", uuid}}));
+    }
+    rt.count = 100;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at("id");
+    EXPECT_EQ(fd.format, "uuid") << "Should detect UUID format even with 100 identical values";
+    EXPECT_EQ(fd.unique_values, 1u);
+    EXPECT_EQ(fd.count, 100u);
+}
