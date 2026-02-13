@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+COMPLETE
 
 ## Master Plan
 
@@ -10,14 +10,15 @@ docs/plans/2026-02-13-responsiveness-performance-plan.md
 
 ## Current Milestone
 
-RP-5: Index-Based Refinement
+(all 5 milestones complete)
 
 ## Progress
 
-Tasks 1-10 complete. All 437 tests pass, E2E golden files byte-for-byte identical. Benchmark: refine phase 0.16-0.21s (was seconds due to O(N) copy), total 38-53s (variable, was ~55s). Code review: 0 critical, 0 important, 2 minor (stale comment and learnings — fixed). Single commit for all tasks (plan deviation: avoids broken intermediate compilation states). statistics_integration_test.cpp needed no changes (plan predicted correctly). Plan title says "Index-Based" but plan's own revised approach uses pointers — implementation follows the revised approach.
-Plan: docs/plans/milestone-RP-5-index-based-refinement.md
+All 5 RP milestones complete. 437 tests passing, all 12 E2E golden files byte-for-byte identical. Final benchmark: ~24s total (was ~116s at start of RP plan). Code review: APPROVE on all milestones.
 
 ## Completed Milestones
+
+RP-5: Index-Based Refinement — Replaced `RegisteredType::objects` (vector<ObjectObservation>) with `object_ptrs` (vector<const ObjectObservation*>) pointing into collector-owned data. Refiner stores pointers instead of copying, split_by_context() operates on pointer vectors, statistics loop dereferences pointers. Collector lifetime extended through Pass 4 (stats), then destroyed alongside clear_objects(). 437 tests pass, all 12 E2E golden files byte-for-byte identical. Benchmark: total ~24s (was ~55s before RP-5, ~116s before RP plan). Code review: APPROVE, 0 critical, 0 important, 3 minor (cosmetic). Single commit for all tasks (plan deviation: avoids broken intermediate compilation states). statistics_integration_test.cpp needed no changes (plan predicted correctly). Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
 RP-4: Optimized Agglomerative Merge — Replaced O(k³) agglomerative clustering loop with max-heap (priority_queue) approach. Pre-computes above-threshold pairwise similarities into heap, uses `active` bitset instead of vector erasure, pushes updated similarities after merges. Stale-entry handling recomputes similarity before merging. 2 new regression guard tests (MultiStepMergeChain, AllBelowThresholdEarlyTermination). 437 tests pass, all 12 E2E golden files byte-for-byte identical. Benchmark: cluster phase 7-9s (was ~37s), total ~55s (was ~116s). Code review: 0 critical, 0 important. Minor notes: result.reserve() omitted (negligible impact), no explicit stale-check test (implicit coverage via golden files sufficient). Zero deviations from plan. Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
