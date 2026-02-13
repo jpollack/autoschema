@@ -156,6 +156,13 @@ int main(int argc, char* argv[]) {
     autoschema::TypeRegistry& reg = refiner.registry_mut();
     progress.end_phase(std::to_string(reg.types().size()) + " types");
 
+    // Free Pass 2 output and collector — no longer needed after refinement
+    node_variants.clear();
+    node_variants.shrink_to_fit();
+    {
+        autoschema::Collector tmp = std::move(collector);
+    }
+
     // Pass 4: Statistics
     progress.start_phase("stats");
     autoschema::StatisticsComputer sc;
