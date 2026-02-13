@@ -49,6 +49,9 @@ target_compile_definitions(autoschema_tests PRIVATE
 include(GoogleTest)
 gtest_discover_tests(autoschema_tests)
 
+set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/label_slow_tests.cmake")
+
 # Smoke test: --version flag shows version string
 add_test(NAME smoke_version COMMAND $<TARGET_FILE:autoschema> --version)
 set_tests_properties(smoke_version PROPERTIES
