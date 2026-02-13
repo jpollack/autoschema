@@ -5,33 +5,34 @@
 
 namespace autoschema {
 
-std::map<std::string, std::vector<ObjectObservation>> partition_by_field(
+std::map<std::string, std::vector<size_t>> partition_by_field(
     const std::vector<ObjectObservation>& objects,
     const std::string& field_name) {
 
-    std::map<std::string, std::vector<ObjectObservation>> result;
-    for (const auto& obs : objects) {
-        auto it = obs.field_values.find(field_name);
-        if (it == obs.field_values.end() || !it->second.is_string()) {
-            result[""].push_back(obs);
+    std::map<std::string, std::vector<size_t>> result;
+    for (size_t i = 0; i < objects.size(); ++i) {
+        auto it = objects[i].field_values.find(field_name);
+        if (it == objects[i].field_values.end() || !it->second.is_string()) {
+            result[""].push_back(i);
         } else {
-            result[it->second.get<std::string>()].push_back(obs);
+            result[it->second.get<std::string>()].push_back(i);
         }
     }
     return result;
 }
 
 double measure_partition_distinctness(
-    const std::map<std::string, std::vector<ObjectObservation>>& partitions) {
+    const std::map<std::string, std::vector<size_t>>& partitions,
+    const std::vector<ObjectObservation>& objects) {
 
     if (partitions.size() < 2) return 0.0;
 
     // Compute the field-set union for each partition
     std::vector<std::set<std::string>> field_sets;
-    for (const auto& [val, objects] : partitions) {
+    for (const auto& [val, indices] : partitions) {
         std::set<std::string> fs;
-        for (const auto& obs : objects) {
-            fs.insert(obs.field_names.begin(), obs.field_names.end());
+        for (size_t idx : indices) {
+            fs.insert(objects[idx].field_names.begin(), objects[idx].field_names.end());
         }
         field_sets.push_back(std::move(fs));
     }
@@ -95,7 +96,7 @@ std::optional<std::string> find_discriminator(
         auto partitions = partition_by_field(objects, field);
         partitions.erase("");
         if (partitions.size() < 2) continue;
-        double distinctness = measure_partition_distinctness(partitions);
+        double distinctness = measure_partition_distinctness(partitions, objects);
         if (distinctness > best_distinctness) {
             best_distinctness = distinctness;
             best_field = field;

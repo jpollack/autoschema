@@ -61,7 +61,7 @@ TEST(VariantDetectorIntegrationTest, DesignDocExample) {
     // Org cluster
     EXPECT_EQ(clusters[0].discriminator->field, "type");
     EXPECT_EQ(clusters[0].discriminator->value, "org");
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
     EXPECT_TRUE(clusters[0].field_union.count("tax_id"));
     EXPECT_TRUE(clusters[0].field_union.count("employee_count"));
     EXPECT_TRUE(clusters[0].field_union.count("type"));
@@ -71,7 +71,7 @@ TEST(VariantDetectorIntegrationTest, DesignDocExample) {
     // User cluster
     EXPECT_EQ(clusters[1].discriminator->field, "type");
     EXPECT_EQ(clusters[1].discriminator->value, "user");
-    EXPECT_EQ(clusters[1].objects.size(), 2u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 2u);
     EXPECT_TRUE(clusters[1].field_union.count("email"));
     EXPECT_TRUE(clusters[1].field_union.count("age"));
     EXPECT_TRUE(clusters[1].field_union.count("type"));
@@ -133,7 +133,7 @@ TEST(VariantDetectorIntegrationTest, LargeUniformData) {
     auto results = detector.detect_all(collector.root());
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0].clusters.size(), 1u);
-    EXPECT_EQ(results[0].clusters[0].objects.size(), 1000u);
+    EXPECT_EQ(results[0].clusters[0].object_indices.size(), 1000u);
 }
 
 TEST(VariantDetectorIntegrationTest, LargeMixedData) {
@@ -163,9 +163,9 @@ TEST(VariantDetectorIntegrationTest, LargeMixedData) {
                   return a.discriminator->value < b.discriminator->value;
               });
     EXPECT_EQ(results[0].clusters[0].discriminator->value, "org");
-    EXPECT_EQ(results[0].clusters[0].objects.size(), 500u);
+    EXPECT_EQ(results[0].clusters[0].object_indices.size(), 500u);
     EXPECT_EQ(results[0].clusters[1].discriminator->value, "user");
-    EXPECT_EQ(results[0].clusters[1].objects.size(), 500u);
+    EXPECT_EQ(results[0].clusters[1].object_indices.size(), 500u);
 }
 
 TEST(VariantDetectorIntegrationTest, MixedTypesNested) {
@@ -210,9 +210,9 @@ TEST(VariantDetectorIntegrationTest, MixedTypesNested) {
                   return a.discriminator->value < b.discriminator->value;
               });
     EXPECT_EQ(clusters[0].discriminator->value, "click");
-    EXPECT_EQ(clusters[0].objects.size(), 3u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 3u);
     EXPECT_EQ(clusters[1].discriminator->value, "purchase");
-    EXPECT_EQ(clusters[1].objects.size(), 1u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 1u);
     EXPECT_EQ(clusters[2].discriminator->value, "view");
-    EXPECT_EQ(clusters[2].objects.size(), 3u);
+    EXPECT_EQ(clusters[2].object_indices.size(), 3u);
 }

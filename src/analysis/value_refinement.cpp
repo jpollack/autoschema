@@ -6,69 +6,74 @@
 
 namespace autoschema {
 
-std::vector<TypeCluster> refine_by_values(const TypeCluster& cluster,
-                                          const DiscriminatorConfig& dc) {
-    if (cluster.objects.size() < 2) {
+std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
+                                            const std::vector<ObjectObservation>& objects,
+                                            const DiscriminatorConfig& dc) {
+    if (cluster.object_indices.size() < 2) {
         return {cluster};
     }
 
-    // For each string field with low cardinality, check if partitions have different field sets
     for (const auto& field : cluster.field_union) {
-        // Count how many objects have this field as a string
+        // Count how many cluster objects have this field as a string
         std::set<std::string> unique_values;
-        for (const auto& obs : cluster.objects) {
-            auto it = obs.field_values.find(field);
-            if (it == obs.field_values.end()) continue;
+        for (size_t idx : cluster.object_indices) {
+            auto it = objects[idx].field_values.find(field);
+            if (it == objects[idx].field_values.end()) continue;
             if (!it->second.is_string()) continue;
             unique_values.insert(it->second.get<std::string>());
             if (unique_values.size() > dc.max_cardinality) break;
         }
 
-        // Skip if not low cardinality or not enough values
         if (unique_values.size() < 2 || unique_values.size() > dc.max_cardinality) continue;
 
-        // Skip if too many unique values relative to total objects (not enum-like)
-        double ratio = static_cast<double>(unique_values.size()) / cluster.objects.size();
+        double ratio = static_cast<double>(unique_values.size()) / cluster.object_indices.size();
         if (ratio > 0.5) continue;
 
-        // Partition by this field
-        auto partitions = partition_by_field(cluster.objects, field);
+        // Partition this cluster's indices by the field value
+        std::map<std::string, std::vector<size_t>> partitions;
+        for (size_t idx : cluster.object_indices) {
+            auto it = objects[idx].field_values.find(field);
+            if (it == objects[idx].field_values.end() || !it->second.is_string()) {
+                partitions[""].push_back(idx);
+            } else {
+                partitions[it->second.get<std::string>()].push_back(idx);
+            }
+        }
 
-        // Extract and remove the "" (missing/non-string) partition from consideration
-        std::vector<ObjectObservation> missing_objects;
+        // Extract missing partition
+        std::vector<size_t> missing_indices;
         auto empty_it = partitions.find("");
         if (empty_it != partitions.end()) {
-            missing_objects = std::move(empty_it->second);
+            missing_indices = std::move(empty_it->second);
             partitions.erase(empty_it);
         }
 
         if (partitions.size() < 2) continue;
 
         // Measure distinctness
-        double distinctness = measure_partition_distinctness(partitions);
+        double distinctness = measure_partition_distinctness(partitions, objects);
         if (distinctness >= dc.min_distinctness) {
-            // Split the cluster
-            std::vector<TypeCluster> result;
-            for (auto& [val, obs_list] : partitions) {
-                TypeCluster tc;
-                tc.objects = std::move(obs_list);
-                tc.compute_field_union();
-                tc.confidence = 1.0;
-                tc.confidence_is_set = true;
-                result.push_back(std::move(tc));
+            std::vector<IndexCluster> result;
+            for (auto& [val, indices] : partitions) {
+                IndexCluster ic;
+                ic.object_indices = std::move(indices);
+                ic.compute_field_union(objects);
+                ic.confidence = 1.0;
+                ic.confidence_is_set = true;
+                result.push_back(std::move(ic));
             }
-            // Add back objects from the "" group (if any) to the largest cluster
-            if (!missing_objects.empty() && !result.empty()) {
+            // Add missing indices to largest cluster
+            if (!missing_indices.empty() && !result.empty()) {
                 size_t largest = 0;
                 for (size_t i = 1; i < result.size(); ++i) {
-                    if (result[i].objects.size() > result[largest].objects.size()) {
+                    if (result[i].object_indices.size() > result[largest].object_indices.size()) {
                         largest = i;
                     }
                 }
-                for (auto& obs : missing_objects) {
-                    result[largest].objects.push_back(std::move(obs));
+                for (size_t idx : missing_indices) {
+                    result[largest].object_indices.push_back(idx);
                 }
-                result[largest].compute_field_union();
+                result[largest].compute_field_union(objects);
             }
             return result;
         }

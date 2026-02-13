@@ -3,20 +3,16 @@
 #include "analysis/type_equivalence.h"
 #include "analysis/type_cluster.h"
 
-using autoschema::TypeCluster;
-using autoschema::ObjectObservation;
+using autoschema::IndexCluster;
 using autoschema::Discriminator;
 using autoschema::types_are_equivalent;
 
-static TypeCluster make_cluster(std::set<std::string> fields,
-                                 std::optional<Discriminator> disc = std::nullopt) {
-    TypeCluster tc;
-    ObjectObservation obs;
-    obs.field_names = fields;
-    tc.objects.push_back(obs);
-    tc.field_union = std::move(fields);
-    tc.discriminator = std::move(disc);
-    return tc;
+static IndexCluster make_cluster(std::set<std::string> fields,
+                                  std::optional<Discriminator> disc = std::nullopt) {
+    IndexCluster ic;
+    ic.field_union = std::move(fields);
+    ic.discriminator = std::move(disc);
+    return ic;
 }
 
 TEST(TypeEquivalenceTest, IdenticalFieldSetsAreEquivalent) {

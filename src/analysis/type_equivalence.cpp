@@ -1,10 +1,10 @@
 // src/analysis/type_equivalence.cpp
 #include "analysis/type_equivalence.h"
-#include "analysis/jaccard_cluster.h"  // for jaccard_similarity
+#include "analysis/jaccard_cluster.h"
 
 namespace autoschema {
 
-bool types_are_equivalent(const TypeCluster& a, const TypeCluster& b,
+bool types_are_equivalent(const IndexCluster& a, const IndexCluster& b,
                           double threshold) {
     // Both empty field sets => equivalent (both are empty object types)
     if (a.field_union.empty() && b.field_union.empty()) {

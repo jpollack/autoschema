@@ -54,42 +54,38 @@ TEST(PartitionByFieldTest, NonStringValue) {
 
 TEST(MeasureDistinctnessTest, PerfectlyDistinct) {
     // Two partitions with completely different field sets
-    std::vector<ObjectObservation> users = {
-        make_obs({"type", "name", "email", "age"}, {})
-    };
-    std::vector<ObjectObservation> orgs = {
+    std::vector<ObjectObservation> objects = {
+        make_obs({"type", "name", "email", "age"}, {}),
         make_obs({"type", "name", "tax_id", "employee_count"}, {})
     };
-    std::map<std::string, std::vector<ObjectObservation>> parts = {
-        {"user", users}, {"org", orgs}
+    std::map<std::string, std::vector<size_t>> parts = {
+        {"user", {0}}, {"org", {1}}
     };
-    double d = measure_partition_distinctness(parts);
+    double d = measure_partition_distinctness(parts, objects);
     EXPECT_GT(d, 0.3);  // Should be notably distinct
 }
 
 TEST(MeasureDistinctnessTest, IdenticalFieldSets) {
     // Two partitions with identical field sets — not distinct at all
-    std::vector<ObjectObservation> group1 = {
+    std::vector<ObjectObservation> objects = {
+        make_obs({"name", "age", "email"}, {}),
         make_obs({"name", "age", "email"}, {})
     };
-    std::vector<ObjectObservation> group2 = {
-        make_obs({"name", "age", "email"}, {})
+    std::map<std::string, std::vector<size_t>> parts = {
+        {"a", {0}}, {"b", {1}}
     };
-    std::map<std::string, std::vector<ObjectObservation>> parts = {
-        {"a", group1}, {"b", group2}
-    };
-    double d = measure_partition_distinctness(parts);
+    double d = measure_partition_distinctness(parts, objects);
     EXPECT_DOUBLE_EQ(d, 0.0);
 }
 
 TEST(MeasureDistinctnessTest, SinglePartition) {
-    std::vector<ObjectObservation> group = {
+    std::vector<ObjectObservation> objects = {
         make_obs({"name", "age"}, {})
     };
-    std::map<std::string, std::vector<ObjectObservation>> parts = {
-        {"a", group}
+    std::map<std::string, std::vector<size_t>> parts = {
+        {"a", {0}}
     };
-    double d = measure_partition_distinctness(parts);
+    double d = measure_partition_distinctness(parts, objects);
     EXPECT_DOUBLE_EQ(d, 0.0);  // single partition = no distinctness
 }
 
@@ -125,8 +121,6 @@ TEST(FindDiscriminatorTest, NoDiscriminator) {
 
 TEST(FindDiscriminatorTest, FieldNotPresentEnough) {
     // "type" field present in only 3 of 21 objects (14%) — below 95% threshold
-    // Many objects with identical fields so no string field has low-enough cardinality
-    // relative to partition distinctness to become a discriminator
     std::vector<ObjectObservation> objects;
     // 18 objects without "type"
     for (int i = 0; i < 18; ++i) {

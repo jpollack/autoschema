@@ -11,7 +11,7 @@ VariantDetector::VariantDetector(double jaccard_threshold, size_t max_depth,
                                  const DiscriminatorConfig& dc)
     : threshold_(jaccard_threshold), max_depth_(max_depth), disc_config_(dc) {}
 
-std::vector<TypeCluster> VariantDetector::detect_variants(
+std::vector<IndexCluster> VariantDetector::detect_variants(
     const std::vector<ObjectObservation>& objects) const {
 
     if (objects.empty()) return {};
@@ -20,28 +20,28 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
     auto disc_field = find_discriminator(objects, disc_config_);
     if (disc_field.has_value()) {
         auto partitions = partition_by_field(objects, *disc_field);
-        std::vector<TypeCluster> clusters;
-        for (auto& [value, group_objects] : partitions) {
+        std::vector<IndexCluster> clusters;
+        for (auto& [value, group_indices] : partitions) {
             if (value.empty()) continue;  // skip objects missing the discriminator
-            TypeCluster tc;
-            tc.objects = std::move(group_objects);
-            tc.discriminator = Discriminator{*disc_field, value};
-            tc.compute_field_union();
-            clusters.push_back(std::move(tc));
+            IndexCluster ic;
+            ic.object_indices = std::move(group_indices);
+            ic.discriminator = Discriminator{*disc_field, value};
+            ic.compute_field_union(objects);
+            clusters.push_back(std::move(ic));
         }
         // Add objects missing the discriminator to the largest cluster
         auto missing_it = partitions.find("");
         if (missing_it != partitions.end() && !missing_it->second.empty() && !clusters.empty()) {
             size_t largest = 0;
             for (size_t i = 1; i < clusters.size(); ++i) {
-                if (clusters[i].objects.size() > clusters[largest].objects.size()) {
+                if (clusters[i].object_indices.size() > clusters[largest].object_indices.size()) {
                     largest = i;
                 }
             }
-            for (auto& obs : missing_it->second) {
-                clusters[largest].objects.push_back(std::move(obs));
+            for (size_t idx : missing_it->second) {
+                clusters[largest].object_indices.push_back(idx);
             }
-            clusters[largest].compute_field_union();
+            clusters[largest].compute_field_union(objects);
         }
         return clusters;
     }
@@ -50,9 +50,9 @@ std::vector<TypeCluster> VariantDetector::detect_variants(
     auto clusters = jaccard_cluster(objects, threshold_);
 
     // Step 3: Value-based refinement within each cluster
-    std::vector<TypeCluster> refined;
+    std::vector<IndexCluster> refined;
     for (const auto& cluster : clusters) {
-        auto sub_clusters = refine_by_values(cluster, disc_config_);
+        auto sub_clusters = refine_by_values(cluster, objects, disc_config_);
         for (auto& sc : sub_clusters) {
             refined.push_back(std::move(sc));
         }

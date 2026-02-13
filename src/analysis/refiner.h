@@ -9,7 +9,7 @@
 
 namespace autoschema {
 
-// Pass 3 driver: collects all TypeClusters from Pass 2, runs pairwise
+// Pass 3 driver: collects all IndexClusters from Pass 2, runs pairwise
 // equivalence checks across different contexts, merges equivalent types,
 // records structural relationships, and populates the type registry.
 class Refiner {

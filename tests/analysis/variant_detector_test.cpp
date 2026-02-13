@@ -5,7 +5,7 @@
 #include <nlohmann/json.hpp>
 
 using autoschema::VariantDetector;
-using autoschema::TypeCluster;
+using autoschema::IndexCluster;
 using autoschema::ObjectObservation;
 using autoschema::NodeVariants;
 using autoschema::Collector;
@@ -34,7 +34,7 @@ TEST(VariantDetectorTest, SingleObject) {
     };
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 1u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 1u);
     EXPECT_FALSE(clusters[0].discriminator.has_value());
 }
 
@@ -47,7 +47,7 @@ TEST(VariantDetectorTest, UniformObjects) {
     };
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 3u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 3u);
 }
 
 TEST(VariantDetectorTest, DiscriminatorBasedSplit) {
@@ -73,13 +73,13 @@ TEST(VariantDetectorTest, DiscriminatorBasedSplit) {
 
     // Sort by discriminator value for determinism
     std::sort(clusters.begin(), clusters.end(),
-              [](const TypeCluster& a, const TypeCluster& b) {
+              [](const IndexCluster& a, const IndexCluster& b) {
                   return a.discriminator->value < b.discriminator->value;
               });
     EXPECT_EQ(clusters[0].discriminator->value, "org");
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
     EXPECT_EQ(clusters[1].discriminator->value, "user");
-    EXPECT_EQ(clusters[1].objects.size(), 2u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 2u);
 }
 
 TEST(VariantDetectorTest, JaccardFallback) {
@@ -94,7 +94,7 @@ TEST(VariantDetectorTest, JaccardFallback) {
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 2u);
     for (const auto& c : clusters) {
-        EXPECT_EQ(c.objects.size(), 2u);
+        EXPECT_EQ(c.object_indices.size(), 2u);
     }
 }
 
@@ -118,19 +118,19 @@ TEST(VariantDetectorTest, DesignDocExample) {
     ASSERT_EQ(clusters.size(), 2u);
 
     std::sort(clusters.begin(), clusters.end(),
-              [](const TypeCluster& a, const TypeCluster& b) {
+              [](const IndexCluster& a, const IndexCluster& b) {
                   return a.discriminator->value < b.discriminator->value;
               });
 
     // Org cluster
     EXPECT_EQ(clusters[0].discriminator->value, "org");
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
     EXPECT_TRUE(clusters[0].field_union.count("tax_id"));
     EXPECT_TRUE(clusters[0].field_union.count("employee_count"));
 
     // User cluster
     EXPECT_EQ(clusters[1].discriminator->value, "user");
-    EXPECT_EQ(clusters[1].objects.size(), 2u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 2u);
     EXPECT_TRUE(clusters[1].field_union.count("email"));
     EXPECT_TRUE(clusters[1].field_union.count("age"));
 }
@@ -152,7 +152,7 @@ TEST(VariantDetectorDetectAllTest, FlatUniformRecords) {
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0].context.str(), "root");
     EXPECT_EQ(results[0].clusters.size(), 1u);
-    EXPECT_EQ(results[0].clusters[0].objects.size(), 2u);
+    EXPECT_EQ(results[0].clusters[0].object_indices.size(), 2u);
 }
 
 TEST(VariantDetectorDetectAllTest, NestedArrayOfObjects) {
@@ -177,11 +177,11 @@ TEST(VariantDetectorDetectAllTest, NestedArrayOfObjects) {
 
     EXPECT_EQ(results[0].context.str(), "root");
     EXPECT_EQ(results[0].clusters.size(), 1u);
-    EXPECT_EQ(results[0].clusters[0].objects.size(), 2u);
+    EXPECT_EQ(results[0].clusters[0].object_indices.size(), 2u);
 
     EXPECT_EQ(results[1].context.str(), "root.orders[]");
     EXPECT_EQ(results[1].clusters.size(), 1u);
-    EXPECT_EQ(results[1].clusters[0].objects.size(), 3u);
+    EXPECT_EQ(results[1].clusters[0].object_indices.size(), 3u);
 }
 
 TEST(VariantDetectorDetectAllTest, MixedTypesInNestedArray) {
@@ -229,7 +229,7 @@ TEST(VariantDetectorTest, AllIdenticalObjects) {
     }
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 10u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 10u);
 }
 
 TEST(VariantDetectorTest, EmptyObjectsInCollection) {
@@ -241,7 +241,7 @@ TEST(VariantDetectorTest, EmptyObjectsInCollection) {
     };
     auto clusters = vd.detect_variants(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
 }
 
 TEST(VariantDetectorTest, ManySmallClusters) {
@@ -325,14 +325,6 @@ TEST(VariantDetectorTest, CustomThreshold) {
 }
 
 TEST(VariantDetectorTest, ValueRefinedSubClustersHaveHighConfidence) {
-    // Three groups: two similar groups (A, A') that Jaccard-cluster together,
-    // plus a dissimilar group B. "status" has <95% global presence (absent from B),
-    // so discriminator detection skips it. Value refinement splits A+A' by "status"
-    // because the "active" and "terminated" partitions have field-set distinctness >= 0.15.
-    //
-    // After the fix: value-refined sub-clusters get confidence 1.0.
-    // Before the fix: confidence is computed as min_jaccard_distance/threshold_distance,
-    // giving ~0.83 instead of 1.0.
     std::vector<ObjectObservation> objects = {
         // Group A: status=active, fields {status, name, amount, date, category}
         make_obs({"status", "name", "amount", "date", "category"},

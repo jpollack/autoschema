@@ -4,6 +4,14 @@
 
 namespace autoschema {
 
+void IndexCluster::compute_field_union(const std::vector<ObjectObservation>& objects) {
+    field_union.clear();
+    for (size_t idx : object_indices) {
+        field_union.insert(objects[idx].field_names.begin(),
+                           objects[idx].field_names.end());
+    }
+}
+
 double jaccard_similarity(const std::set<std::string>& a, const std::set<std::string>& b) {
     if (a.empty() && b.empty()) return 1.0;
 
@@ -18,8 +26,8 @@ double jaccard_similarity(const std::set<std::string>& a, const std::set<std::st
     return static_cast<double>(intersection_size) / static_cast<double>(union_size);
 }
 
-std::vector<TypeCluster> jaccard_cluster(const std::vector<ObjectObservation>& objects,
-                                          double threshold) {
+std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& objects,
+                                           double threshold) {
     if (objects.empty()) return {};
 
     // Step 1: Group objects with identical field sets (deduplication optimization).
@@ -85,18 +93,18 @@ std::vector<TypeCluster> jaccard_cluster(const std::vector<ObjectObservation>& o
         cluster_field_unions.erase(cluster_field_unions.begin() + static_cast<ptrdiff_t>(best_j));
     }
 
-    // Step 3: Build TypeCluster results.
-    std::vector<TypeCluster> result;
+    // Step 3: Build IndexCluster results — just collect indices, no copies.
+    std::vector<IndexCluster> result;
     result.reserve(cluster_groups.size());
     for (size_t ci = 0; ci < cluster_groups.size(); ++ci) {
-        TypeCluster tc;
+        IndexCluster ic;
         for (size_t gi : cluster_groups[ci]) {
             for (size_t oi : groups[gi].object_indices) {
-                tc.objects.push_back(objects[oi]);
+                ic.object_indices.push_back(oi);
             }
         }
-        tc.field_union = cluster_field_unions[ci];
-        result.push_back(std::move(tc));
+        ic.field_union = cluster_field_unions[ci];
+        result.push_back(std::move(ic));
     }
 
     return result;

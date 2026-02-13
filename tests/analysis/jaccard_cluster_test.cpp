@@ -6,7 +6,7 @@
 using autoschema::jaccard_similarity;
 using autoschema::jaccard_cluster;
 using autoschema::ObjectObservation;
-using autoschema::TypeCluster;
+using autoschema::IndexCluster;
 using json = nlohmann::json;
 
 // --- Jaccard similarity tests ---
@@ -71,7 +71,7 @@ TEST(JaccardClusterTest, SingleObject) {
     };
     auto clusters = jaccard_cluster(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 1u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 1u);
     EXPECT_EQ(clusters[0].field_union, (std::set<std::string>{"name", "age"}));
 }
 
@@ -84,7 +84,7 @@ TEST(JaccardClusterTest, IdenticalFieldSets) {
     };
     auto clusters = jaccard_cluster(objects);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 3u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 3u);
 }
 
 TEST(JaccardClusterTest, TwoDistinctTypes) {
@@ -98,13 +98,13 @@ TEST(JaccardClusterTest, TwoDistinctTypes) {
     auto clusters = jaccard_cluster(objects);
     ASSERT_EQ(clusters.size(), 2u);
     // Each cluster should have 2 objects
-    // Sort by cluster size for deterministic assertions
+    // Sort by field_union for deterministic assertions
     std::sort(clusters.begin(), clusters.end(),
-              [](const TypeCluster& a, const TypeCluster& b) {
+              [](const IndexCluster& a, const IndexCluster& b) {
                   return a.field_union < b.field_union;
               });
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
-    EXPECT_EQ(clusters[1].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 2u);
 }
 
 TEST(JaccardClusterTest, HighOverlapMerges) {
@@ -116,7 +116,7 @@ TEST(JaccardClusterTest, HighOverlapMerges) {
     };
     auto clusters = jaccard_cluster(objects, 0.8);
     ASSERT_EQ(clusters.size(), 1u);
-    EXPECT_EQ(clusters[0].objects.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u);
 }
 
 TEST(JaccardClusterTest, LowOverlapSplits) {
@@ -154,12 +154,12 @@ TEST(JaccardClusterTest, HashGroupOptimization) {
     ASSERT_EQ(clusters.size(), 2u);
     // Sort to get deterministic order
     std::sort(clusters.begin(), clusters.end(),
-              [](const TypeCluster& a, const TypeCluster& b) {
-                  return a.objects.size() > b.objects.size() ||
-                         (a.objects.size() == b.objects.size() && a.field_union < b.field_union);
+              [](const IndexCluster& a, const IndexCluster& b) {
+                  return a.object_indices.size() > b.object_indices.size() ||
+                         (a.object_indices.size() == b.object_indices.size() && a.field_union < b.field_union);
               });
-    EXPECT_EQ(clusters[0].objects.size(), 100u);
-    EXPECT_EQ(clusters[1].objects.size(), 100u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 100u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 100u);
 }
 
 TEST(JaccardClusterTest, CustomThreshold) {

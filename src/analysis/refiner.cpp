@@ -9,20 +9,44 @@
 
 namespace autoschema {
 
+// Build a mapping from context path string to the node's objects vector.
+static void build_objects_map(const CollectionNode& node,
+                               std::map<std::string, const std::vector<ObjectObservation>*>& out) {
+    if (!node.objects().empty()) {
+        out[node.context().str()] = &node.objects();
+    }
+    for (const auto& [field_name, child] : node.field_children()) {
+        build_objects_map(child, out);
+    }
+    if (node.has_element_child()) {
+        build_objects_map(node.element_child(), out);
+    }
+}
+
 int Refiner::refine(const std::vector<NodeVariants>& node_variants,
                     const CollectionNode& root) {
     registry_ = TypeRegistry{};
 
-    // Collect all clusters with their context paths
+    // Build context -> objects mapping
+    std::map<std::string, const std::vector<ObjectObservation>*> objects_map;
+    build_objects_map(root, objects_map);
+
+    // Collect all clusters with their context paths and objects source
     struct ContextualCluster {
         ContextPath context;
-        TypeCluster cluster;
+        IndexCluster cluster;
+        const std::vector<ObjectObservation>* objects_ptr;
     };
     std::vector<ContextualCluster> all_clusters;
 
     for (const auto& nv : node_variants) {
+        auto map_it = objects_map.find(nv.context.str());
+        const std::vector<ObjectObservation>* obj_ptr = nullptr;
+        if (map_it != objects_map.end()) {
+            obj_ptr = map_it->second;
+        }
         for (const auto& cluster : nv.clusters) {
-            all_clusters.push_back({nv.context, cluster});
+            all_clusters.push_back({nv.context, cluster, obj_ptr});
         }
     }
 
@@ -68,11 +92,11 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
 
     std::vector<std::vector<size_t>> groups;
     groups.reserve(root_to_group.size());
-    for (auto& [root, members] : root_to_group) {
+    for (auto& [root_val, members] : root_to_group) {
         groups.push_back(std::move(members));
     }
 
-    // Build registered types from groups
+    // Build registered types — resolve indices to ObjectObservation copies
     for (const auto& group : groups) {
         RegisteredType rt;
         rt.index = 0;  // will be set by add_type
@@ -86,14 +110,16 @@ int Refiner::refine(const std::vector<NodeVariants>& node_variants,
             }
         }
 
-        // Merge objects and field unions
+        // Resolve indices to actual ObjectObservation objects
         for (size_t idx : group) {
-            const auto& cluster = all_clusters[idx].cluster;
-            rt.objects.insert(rt.objects.end(),
-                              cluster.objects.begin(),
-                              cluster.objects.end());
-            rt.field_union.insert(cluster.field_union.begin(),
-                                  cluster.field_union.end());
+            const auto& cc = all_clusters[idx];
+            if (cc.objects_ptr) {
+                for (size_t oi : cc.cluster.object_indices) {
+                    rt.objects.push_back((*cc.objects_ptr)[oi]);
+                }
+            }
+            rt.field_union.insert(cc.cluster.field_union.begin(),
+                                  cc.cluster.field_union.end());
         }
 
         rt.count = rt.objects.size();
@@ -334,9 +360,6 @@ void Refiner::split_by_context() {
             }
 
             // Assign only contexts relevant to this group's source_context.
-            // A context belongs to this group if the source_context is a prefix
-            // of the context path (e.g., source_context "root.orders" matches
-            // context "root.orders[]").
             for (const auto& orig_ctx : orig.contexts) {
                 const auto& cstr = orig_ctx.str();
                 if (ctx.empty() || cstr.find(ctx) == 0) {

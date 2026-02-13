@@ -2,7 +2,7 @@
 #pragma once
 
 #include "analysis/collection_node.h"
-#include "analysis/type_cluster.h"
+#include "analysis/jaccard_cluster.h"
 #include "analysis/context_path.h"
 #include "config.h"
 #include <vector>
@@ -12,7 +12,7 @@ namespace autoschema {
 // Result of variant detection at a single collection node.
 struct NodeVariants {
     ContextPath context;
-    std::vector<TypeCluster> clusters;
+    std::vector<IndexCluster> clusters;
 };
 
 // Pass 2 driver: runs variant detection at every collection node with objects.
@@ -23,12 +23,10 @@ public:
                              const DiscriminatorConfig& dc = {});
 
     // Detect variants for a set of objects at a single collection node.
-    // This is the core algorithm from design doc Section 6.1.
-    std::vector<TypeCluster> detect_variants(
+    std::vector<IndexCluster> detect_variants(
         const std::vector<ObjectObservation>& objects) const;
 
     // Run variant detection recursively over the entire collection tree.
-    // Returns results for every node that contains objects.
     std::vector<NodeVariants> detect_all(const CollectionNode& root) const;
 
 private:
