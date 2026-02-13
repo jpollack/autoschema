@@ -165,9 +165,7 @@ static int parse_by_format(const std::string& content, InputFormat format,
     return 1;
 }
 
-int parse_json(const std::string& raw_content, ParseResult& out, std::string& out_error) {
-    std::string content = raw_content;
-
+int parse_json(std::string& content, ParseResult& out, std::string& out_error) {
     // Strip BOM
     if (strip_bom(content)) {
         out.warnings.push_back("Stripped UTF-8 BOM from input");

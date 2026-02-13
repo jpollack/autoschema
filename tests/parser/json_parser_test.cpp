@@ -210,7 +210,8 @@ TEST(JsonParserTest, ParseWithComments) {
 TEST(JsonParserTest, EmptyInput) {
     autoschema::ParseResult result;
     std::string error;
-    int rc = autoschema::parse_json("", result, error);
+    std::string content;
+    int rc = autoschema::parse_json(content, result, error);
 
     ASSERT_EQ(rc, 0) << error;
     EXPECT_EQ(result.format, autoschema::InputFormat::empty);
@@ -220,7 +221,8 @@ TEST(JsonParserTest, EmptyInput) {
 TEST(JsonParserTest, WhitespaceOnly) {
     autoschema::ParseResult result;
     std::string error;
-    int rc = autoschema::parse_json("  \n\t\n  ", result, error);
+    std::string content = "  \n\t\n  ";
+    int rc = autoschema::parse_json(content, result, error);
 
     ASSERT_EQ(rc, 0) << error;
     EXPECT_EQ(result.format, autoschema::InputFormat::empty);
@@ -230,7 +232,8 @@ TEST(JsonParserTest, WhitespaceOnly) {
 TEST(JsonParserTest, InvalidJson) {
     autoschema::ParseResult result;
     std::string error;
-    int rc = autoschema::parse_json("{not valid json at all}", result, error);
+    std::string content = "{not valid json at all}";
+    int rc = autoschema::parse_json(content, result, error);
 
     EXPECT_NE(rc, 0);
     EXPECT_FALSE(error.empty());
@@ -284,7 +287,8 @@ TEST(JsonParserTest, MutableReferenceModifiesInput) {
 TEST(JsonParserTest, EmptyArray) {
     autoschema::ParseResult result;
     std::string error;
-    int rc = autoschema::parse_json("[]", result, error);
+    std::string content = "[]";
+    int rc = autoschema::parse_json(content, result, error);
 
     ASSERT_EQ(rc, 0) << error;
     EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
