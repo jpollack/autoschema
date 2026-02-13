@@ -2,6 +2,7 @@
 #include <string>
 #include <CLI/CLI.hpp>
 #include "config.h"
+#include "progress.h"
 #include "version.h"
 #include "parser/input_reader.h"
 #include "parser/json_parser.h"
@@ -31,6 +32,7 @@ int main(int argc, char* argv[]) {
                    "Max sample values to include in output")
         ->default_val(10);
     app.add_flag("--compact", config.compact, "Compact JSON output (no indentation)");
+    app.add_flag("-q,--quiet", config.quiet, "Suppress progress output on stderr");
     app.add_option("--max-depth", config.max_depth,
                    "Max recursion depth for JSON tree analysis")
         ->default_val(64);
@@ -78,6 +80,9 @@ int main(int argc, char* argv[]) {
     if (no_extensions) js_config.extensions = false;
     if (no_additional) js_config.additional_properties = false;
 
+    autoschema::Progress progress;
+    progress.set_quiet(config.quiet);
+
     // Read input
     std::string content, error;
     int rc;
@@ -92,18 +97,21 @@ int main(int argc, char* argv[]) {
     }
 
     // Parse
+    progress.start_phase("parse");
     autoschema::ParseResult result;
     rc = autoschema::parse_json(content, result, error);
     if (rc != 0) {
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         return 1;
     }
+    progress.end_phase(std::to_string(result.records.size()) + " records");
 
     for (const auto& w : result.warnings) {
         std::fprintf(stderr, "Warning: %s\n", w.c_str());
     }
 
     // Pass 1: Collect
+    progress.start_phase("collect");
     autoschema::Collector collector;
     collector.set_max_depth(config.max_depth);
     rc = collector.collect(result.records);
@@ -111,12 +119,16 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Error: data collection failed\n");
         return 1;
     }
+    progress.end_phase();
 
     // Pass 2: Variant detection
+    progress.start_phase("cluster");
     autoschema::VariantDetector vd(config.jaccard_threshold, config.max_depth, config.discriminator);
     auto node_variants = vd.detect_all(collector.root());
+    progress.end_phase();
 
     // Pass 3: Refinement
+    progress.start_phase("refine");
     autoschema::Refiner refiner;
     refiner.set_max_depth(config.max_depth);
     refiner.set_equivalence_threshold(config.equivalence_threshold);
@@ -125,9 +137,11 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Error: type refinement failed\n");
         return 1;
     }
+    autoschema::TypeRegistry& reg = refiner.registry_mut();
+    progress.end_phase(std::to_string(reg.types().size()) + " types");
 
     // Pass 4: Statistics
-    autoschema::TypeRegistry& reg = refiner.registry_mut();
+    progress.start_phase("stats");
     autoschema::StatisticsComputer sc;
     sc.set_sample_count(config.sample_count);
     sc.set_cardinality_threshold(config.cardinality_threshold);
@@ -137,8 +151,10 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Error: statistics computation failed\n");
         return 1;
     }
+    progress.end_phase();
 
     // Serialize and output
+    progress.start_phase("serialize");
     nlohmann::json output;
     if (config.output_format == "json-schema") {
         autoschema::JsonSchemaSerializer js(js_config);
@@ -147,6 +163,7 @@ int main(int argc, char* argv[]) {
         autoschema::Serializer serializer;
         output = serializer.serialize(reg, result.records.size(), result.format);
     }
+    progress.end_phase();
 
     int indent = config.compact ? -1 : 2;
     std::printf("%s\n", output.dump(indent).c_str());
