@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+PLAN_READY
 
 ## Master Plan
 
@@ -14,7 +14,9 @@ PO-6: Parallel Statistics & Output Optimization
 
 ## Progress
 
-(starting fresh)
+Plan: `docs/plans/milestone-PO-6-parallel-statistics.md` (8 tasks)
+Scope: `--max-string-length` CLI flag + parallel per-type statistics with `std::async`
+Deferred from master plan: columnar field-value storage (6a) and streaming output (6d) — not cost-effective for current performance profile
 
 ## Completed Milestones
 
