@@ -7,6 +7,7 @@ add_executable(autoschema_tests
     parser/format_detector_test.cpp
     parser/json_parser_test.cpp
     parser/simdjson_parser_test.cpp
+    parser/simdjson_equivalence_test.cpp
     analysis/context_path_test.cpp
     analysis/scalar_accumulator_test.cpp
     analysis/collection_node_test.cpp
