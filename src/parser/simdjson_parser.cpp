@@ -253,7 +253,9 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
                                                 Collector& collector,
                                                 StringInternTable& /*intern*/,
                                                 SimdjsonParseResult& out_result,
-                                                std::string& out_error) {
+                                                std::string& out_error,
+                                                size_t max_string_length) {
+    collector.set_max_string_length(max_string_length);
     ParseResult parse_result;
     int rc = parse_json(content, parse_result, out_error);
     if (rc != 0) return rc;
@@ -326,7 +328,7 @@ int simdjson_parse_and_collect(std::string& content,
         out_error = simdjson_error;
         return 1;
     }
-    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error);
+    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error, max_string_length);
     return rc;
 }
 

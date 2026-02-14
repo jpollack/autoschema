@@ -23,6 +23,9 @@ public:
     void set_max_depth(size_t depth) { max_depth_ = depth; }
     size_t max_depth() const { return max_depth_; }
 
+    void set_max_string_length(size_t n) { max_string_length_ = n; }
+    size_t max_string_length() const { return max_string_length_; }
+
     // Compute absent counts after collection is complete.
     // Called by simdjson_parse_and_collect after the walk loop.
     void finalize() { compute_absent_counts(root_); }
@@ -34,6 +37,7 @@ private:
     CollectionNode root_;
     StringInternTable& intern_table_;
     size_t max_depth_ = 64;
+    size_t max_string_length_ = 0;
 };
 
 } // namespace autoschema

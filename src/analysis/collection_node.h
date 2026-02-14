@@ -28,7 +28,8 @@ public:
 
     // Record that this location was visited with an object value.
     void observe_object(const nlohmann::json& obj, StringInternTable& intern,
-                        const std::string& source_context = "");
+                        const std::string& source_context = "",
+                        size_t max_string_length = 0);
 
     // Record that this location was visited with a scalar value.
     void observe_scalar(const nlohmann::json& value);

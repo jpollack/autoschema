@@ -7,13 +7,18 @@ namespace autoschema {
 CollectionNode::CollectionNode(ContextPath context) : context_(std::move(context)) {}
 
 void CollectionNode::observe_object(const nlohmann::json& obj, StringInternTable& intern,
-                                     const std::string& source_context) {
+                                     const std::string& source_context,
+                                     size_t max_string_length) {
     ObjectObservation obs;
     for (auto& [key, val] : obj.items()) {
         uint32_t id = intern.intern(key);
         obs.field_ids.push_back(id);
         if (val.is_string()) {
-            obs.field_values.emplace_back(id, ExtractedValue{val.get<std::string>()});
+            std::string s = val.get<std::string>();
+            if (max_string_length > 0 && s.size() > max_string_length) {
+                s.resize(max_string_length);
+            }
+            obs.field_values.emplace_back(id, ExtractedValue{std::move(s)});
         } else if (val.is_number()) {
             obs.field_values.emplace_back(id, ExtractedValue{val.get<double>()});
         } else if (val.is_boolean()) {

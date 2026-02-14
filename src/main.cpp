@@ -117,7 +117,8 @@ int main(int argc, char* argv[]) {
     collector.set_max_depth(config.max_depth);
 
     autoschema::SimdjsonParseResult parse_result;
-    rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error);
+    rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error,
+                                                 config.max_string_length);
     if (rc != 0) {
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         return 1;

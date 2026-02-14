@@ -27,7 +27,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
     }
 
     if (value.is_object()) {
-        node.observe_object(value, intern_table_, parent_context);
+        node.observe_object(value, intern_table_, parent_context, max_string_length_);
         const std::string& this_context = node.context().str();
         for (auto& [key, val] : value.items()) {
             auto& child = node.get_field_child(key);
