@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-1: Profiling Infrastructure & Quick Wins (pending)
+PO-1: Profiling Infrastructure & Quick Wins (complete, awaiting review)
 
 ## Progress
 
-(starting fresh)
+All 12 tasks complete. 442 tests passing. Benchmark: providers.json 57.6s, alpaca_data.json 20.8s (debug build).
 
 ## Completed Milestones
+
+PO-1: Profiling Infrastructure & Quick Wins — Added `--timing` CLI flag with per-phase CPU + wall time JSON output via `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)`. Zero-copy NDJSON line splitting (replaced `istringstream` with `string::find()`-based scanning + iterator `json::parse`). Container optimizations in statistics.cpp: `string_counts` → `unordered_map`, `unique_nums` → `unordered_set`, `elem_type_counts` → `std::array<size_t, 6>`. Removed redundant `field_names.count()` before `field_values.find()` in statistics inner loop. Absent counts computed post-collection as `parent_objects - visit_count` instead of per-object tracking. Discriminator/partition functions switched to `unordered_map` with deterministic sort for output stability. Benchmark script (`benchmarks/run_benchmarks.sh`) with per-phase markdown table and `--compare` baseline support. 442 tests passing (5 new), all E2E golden files identical. Benchmark (debug build): providers.json 57.6s, alpaca_data.json 20.8s. Branch: `milestone-PO-1-profiling-quick-wins`.
 
 RP-5: Index-Based Refinement — Replaced `RegisteredType::objects` (vector<ObjectObservation>) with `object_ptrs` (vector<const ObjectObservation*>) pointing into collector-owned data. Refiner stores pointers instead of copying, split_by_context() operates on pointer vectors, statistics loop dereferences pointers. Collector lifetime extended through Pass 4 (stats), then destroyed alongside clear_objects(). 437 tests pass, all 12 E2E golden files byte-for-byte identical. Benchmark: total ~24s (was ~55s before RP-5, ~116s before RP plan). Code review: APPROVE, 0 critical, 0 important, 3 minor (cosmetic). Single commit for all tasks (plan deviation: avoids broken intermediate compilation states). statistics_integration_test.cpp needed no changes (plan predicted correctly). Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
@@ -88,7 +90,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - ObjectObservation stores full JSON values (duplicating memory from input records). Pass 2 clustering now uses index-based `IndexCluster` (RP-3) to avoid copying during clustering. RP-5 eliminated the remaining copy: `RegisteredType::object_ptrs` stores `const ObjectObservation*` pointers into collector-owned data. The collector is kept alive through Pass 4 (statistics), then destroyed alongside `clear_objects()`.
 - Recursion depth limit (default 64) added in Milestone 9 to Collector::walk(), VariantDetector::detect_recursive(), and Refiner::detect_structural_refs(). Uses `depth >= max_depth` guard (not `depth > max_depth`) so max_depth=N allows depths 0 through N-1. All three components use configurable members.
 - Agglomerative clustering uses union-based linkage: merged cluster field-set unions grow monotonically. With the 0.8 default threshold, chain-merging is unlikely, but be aware of this behavior when tuning thresholds.
-- `partition_by_field` now returns `map<string, vector<size_t>>` indices (RP-3), eliminating ObjectObservation copies during discriminator detection.
+- `partition_by_field` now returns `unordered_map<string, vector<size_t>>` indices (RP-3, PO-1), eliminating ObjectObservation copies during discriminator detection. Output clusters sorted for deterministic ordering.
 - Refiner uses union-find with path splitting for order-independent transitive equivalence class merging. The all-pairs comparison is O(N²) where N is total clusters — fine for realistic schema sizes (tens to low hundreds of types).
 - Context-based type splitting (design doc Section 4) implemented in QP-5. Splits types when objects from different parent contexts show divergent value distributions (numeric mean ratio >5x or string Jaccard <0.3). Minimum 3 objects per group required to avoid false splits.
 - Array-of-objects field references now captured in `array_element_type_refs` (Milestone 1 quality plan). Direct object-valued fields remain in `field_type_refs`.
@@ -107,12 +109,12 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Context splitting assigns contexts to split types via prefix matching (source_context is a prefix of the type's context path). When source_context is shared across groups (e.g., all groups come from "root"), all split types may get all original contexts. This is cosmetic — the split itself is correct, only the context annotations may be broader than ideal.
 - CTest `PASS_REGULAR_EXPRESSION` matches against combined stdout+stderr. Existing smoke tests are unaffected by progress output on stderr because the regex patterns match content that appears in the output regardless. The E2E test helper `run_autoschema()` already uses `2>/dev/null` to suppress stderr.
 - `dup2(fd, STDERR_FILENO)` is more portable than reassigning the `stderr` FILE pointer for capturing stderr in tests. The `stderr` global may not be a simple assignable lvalue on all platforms.
-- String statistics in `compute_field_stats` now use a single `std::map<std::string, size_t>` counting map instead of separate `std::vector<std::string>` + `std::set<std::string>`. The map serves as accumulator, unique counter, value distribution source, and sample source. Format detection receives only unique keys (if all unique values match a format, duplicates trivially do too).
+- String statistics in `compute_field_stats` now use a single `std::unordered_map<std::string, size_t>` counting map (PO-1) instead of separate `std::vector<std::string>` + `std::set<std::string>`. The map serves as accumulator, unique counter, value distribution source, and sample source. Format detection receives only unique keys (if all unique values match a format, duplicates trivially do too).
 - `CardinalityClassifier::classify()` now accepts `size_t unique_count` instead of `const std::set<std::string>&`. The function never inspected actual string values — only used `.size()`.
 - `TypeRegistry::clear_objects()` frees all ObjectObservation vectors after Pass 4 statistics. Serializers (both autoschema and json-schema) never access `.objects` — verified by grep. The `clear()` + `shrink_to_fit()` idiom releases memory (not just logically empties); `shrink_to_fit()` is non-binding per standard but works on libstdc++/libc++/MSVC STL.
 - CMake `TEST_INCLUDE_FILES` directory property is the correct mechanism for labeling tests discovered by `gtest_discover_tests` (which runs at CTest time, not CMake configure time). The included script runs after test discovery, so test names are available for `set_tests_properties`.
 - `ctest -LE slow` excludes labeled tests. Useful for fast iteration (~12.5s vs ~40s).
 - `parse_json()` now takes `std::string&` (mutable reference) — BOM stripping modifies the caller's string in-place. All existing call sites already passed named variables, so no compilation issues. The `content` string in `main.cpp` is cleared shortly after parsing anyway.
 - `read_file()` uses `std::ios::ate` to get file size at open, then `seekg(0)` + `file.read()` for single-allocation read. The `<sstream>` include is still needed because `read_stdin()` still uses `ostringstream`.
-- `parse_ndjson()` in `json_parser.cpp` still uses `std::istringstream` to iterate lines. A future optimization could replace this with manual newline scanning to avoid the `istringstream` copy, but it's not on the critical path.
+- `parse_ndjson()` in `json_parser.cpp` uses `string::find('\n')` zero-copy line scanning with iterator-based `json::parse` (PO-1). No `istringstream` copy.
 - Agglomerative clustering now uses a max-heap (priority_queue) with stale-entry detection. Union-based linkage means merged clusters' field unions grow monotonically, so stale heap entries always overestimate similarity — the recomputation check is a sufficient correctness guard. The heap can accumulate O(k²) stale entries in pathological cases but this is not a practical concern for realistic schema sizes.
