@@ -16,6 +16,7 @@
       "discriminator": null,
       "fields": {
         "date_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "date",
           "max_length": 10,
@@ -31,6 +32,7 @@
           "unique_values": 4
         },
         "datetime_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "date-time",
           "max_length": 25,
@@ -46,6 +48,7 @@
           "unique_values": 4
         },
         "email_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "email",
           "max_length": 17,
@@ -61,6 +64,7 @@
           "unique_values": 4
         },
         "ipv4_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "ipv4",
           "max_length": 13,
@@ -76,6 +80,7 @@
           "unique_values": 4
         },
         "uri_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "uri",
           "max_length": 31,
@@ -91,6 +96,7 @@
           "unique_values": 4
         },
         "uuid_field": {
+          "cardinality": "unique",
           "count": 4,
           "format": "uuid",
           "max_length": 36,
@@ -105,7 +111,8 @@
           "type": "string",
           "unique_values": 4
         }
-      }
+      },
+      "signature": "{date_field, datetime_field, email_field, ipv4_field, uri_field, uuid_field}"
     }
   ]
 }

@@ -16,6 +16,7 @@
       "discriminator": null,
       "fields": {
         "id": {
+          "cardinality": "unique",
           "count": 3,
           "max_length": 1,
           "min_length": 1,
@@ -29,6 +30,7 @@
           "unique_values": 3
         },
         "name": {
+          "cardinality": "unique",
           "count": 3,
           "max_length": 5,
           "min_length": 3,
@@ -52,7 +54,8 @@
           "presence": 1.0,
           "type": "array"
         }
-      }
+      },
+      "signature": "{id, name, tags}"
     }
   ]
 }

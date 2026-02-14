@@ -27,11 +27,14 @@
           "max": 30,
           "mean": 30.0,
           "min": 30,
+          "num_cardinality": "constant",
           "presence": 1.0,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
         "name": {
+          "cardinality": "constant",
           "count": 1,
           "max_length": 5,
           "min_length": 5,
@@ -45,7 +48,8 @@
             "Alice": 1.0
           }
         }
-      }
+      },
+      "signature": "{active, age, name}"
     }
   ]
 }

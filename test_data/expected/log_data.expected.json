@@ -7,10 +7,12 @@
     "count": 10,
     "types": [
       {
+        "count": 7,
         "frequency": 0.7,
         "type": 0
       },
       {
+        "count": 3,
         "frequency": 0.3,
         "type": 1
       }
@@ -33,11 +35,14 @@
           "max": 250,
           "mean": 215.0,
           "min": 180,
+          "num_cardinality": "binary",
           "presence": 0.2857142857142857,
+          "stddev": 35.0,
           "type": "integer",
           "unique_values": 2
         },
         "host": {
+          "cardinality": "constant",
           "count": 7,
           "format": "ipv4",
           "max_length": 11,
@@ -53,6 +58,7 @@
           }
         },
         "level": {
+          "cardinality": "freeform",
           "count": 7,
           "max_length": 5,
           "min_length": 4,
@@ -71,11 +77,14 @@
           "max": 85.5,
           "mean": 85.5,
           "min": 85.5,
+          "num_cardinality": "constant",
           "presence": 0.14285714285714285,
+          "stddev": 0.0,
           "type": "number",
           "unique_values": 1
         },
         "message": {
+          "cardinality": "freeform",
           "count": 7,
           "max_length": 22,
           "min_length": 14,
@@ -97,7 +106,9 @@
           "max": 8080,
           "mean": 8080.0,
           "min": 8080,
+          "num_cardinality": "constant",
           "presence": 0.2857142857142857,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
@@ -107,7 +118,9 @@
           "max": 0.95,
           "mean": 0.95,
           "min": 0.95,
+          "num_cardinality": "constant",
           "presence": 0.14285714285714285,
+          "stddev": 0.0,
           "type": "number",
           "unique_values": 1
         },
@@ -117,11 +130,14 @@
           "max": 200,
           "mean": 200.0,
           "min": 200,
+          "num_cardinality": "constant",
           "presence": 0.2857142857142857,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
         "timestamp": {
+          "cardinality": "unique",
           "count": 7,
           "format": "date-time",
           "max_length": 20,
@@ -139,7 +155,8 @@
           "type": "string",
           "unique_values": 7
         }
-      }
+      },
+      "signature": "{host, level, message, timestamp, duration_ms, port, status_code, memory_pct, ...+1}"
     },
     {
       "contexts": [
@@ -157,7 +174,9 @@
           "max": 5200,
           "mean": 5200.0,
           "min": 5200,
+          "num_cardinality": "constant",
           "presence": 0.3333333333333333,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
@@ -167,11 +186,14 @@
           "max": 111,
           "mean": 111.0,
           "min": 111,
+          "num_cardinality": "constant",
           "presence": 0.6666666666666666,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
         "host": {
+          "cardinality": "constant",
           "count": 3,
           "format": "ipv4",
           "max_length": 11,
@@ -187,6 +209,7 @@
           }
         },
         "level": {
+          "cardinality": "freeform",
           "count": 3,
           "max_length": 5,
           "min_length": 4,
@@ -199,6 +222,7 @@
           "unique_values": 2
         },
         "message": {
+          "cardinality": "unique",
           "count": 3,
           "max_length": 18,
           "min_length": 10,
@@ -212,6 +236,7 @@
           "unique_values": 3
         },
         "query": {
+          "cardinality": "constant",
           "count": 1,
           "max_length": 19,
           "min_length": 19,
@@ -231,11 +256,14 @@
           "max": 3,
           "mean": 3.0,
           "min": 3,
+          "num_cardinality": "constant",
           "presence": 0.3333333333333333,
+          "stddev": 0.0,
           "type": "integer",
           "unique_values": 1
         },
         "target": {
+          "cardinality": "constant",
           "count": 2,
           "format": "ipv4",
           "max_length": 11,
@@ -251,6 +279,7 @@
           }
         },
         "timestamp": {
+          "cardinality": "unique",
           "count": 3,
           "format": "date-time",
           "max_length": 20,
@@ -264,7 +293,8 @@
           "type": "string",
           "unique_values": 3
         }
-      }
+      },
+      "signature": "{host, level, message, timestamp, error_code, target, duration_ms, query, ...+1}"
     }
   ]
 }

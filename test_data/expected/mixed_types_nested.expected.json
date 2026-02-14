@@ -45,11 +45,14 @@
           "max": 2,
           "mean": 1.5,
           "min": 1,
+          "num_cardinality": "binary",
           "presence": 1.0,
+          "stddev": 0.5,
           "type": "integer",
           "unique_values": 2
         }
-      }
+      },
+      "signature": "{events, id}"
     },
     {
       "contexts": [
@@ -62,6 +65,7 @@
       },
       "fields": {
         "target": {
+          "cardinality": "unique",
           "count": 3,
           "max_length": 6,
           "min_length": 4,
@@ -75,6 +79,7 @@
           "unique_values": 3
         },
         "type": {
+          "cardinality": "constant",
           "count": 3,
           "max_length": 5,
           "min_length": 5,
@@ -94,7 +99,9 @@
           "max": 300,
           "mean": 150.0,
           "min": 50,
+          "num_cardinality": "continuous",
           "presence": 1.0,
+          "stddev": 108.01234497346434,
           "type": "integer",
           "unique_values": 3
         },
@@ -104,11 +111,14 @@
           "max": 400,
           "mean": 225.0,
           "min": 75,
+          "num_cardinality": "continuous",
           "presence": 1.0,
+          "stddev": 133.8531533684084,
           "type": "integer",
           "unique_values": 3
         }
-      }
+      },
+      "signature": "{target, type, x, y}"
     },
     {
       "contexts": [
@@ -126,11 +136,14 @@
           "max": 29.99,
           "mean": 29.99,
           "min": 29.99,
+          "num_cardinality": "constant",
           "presence": 1.0,
+          "stddev": 0.0,
           "type": "number",
           "unique_values": 1
         },
         "currency": {
+          "cardinality": "constant",
           "count": 1,
           "max_length": 3,
           "min_length": 3,
@@ -145,6 +158,7 @@
           }
         },
         "item": {
+          "cardinality": "constant",
           "count": 1,
           "max_length": 6,
           "min_length": 6,
@@ -159,6 +173,7 @@
           }
         },
         "type": {
+          "cardinality": "constant",
           "count": 1,
           "max_length": 8,
           "min_length": 8,
@@ -172,7 +187,8 @@
             "purchase": 1.0
           }
         }
-      }
+      },
+      "signature": "{amount, currency, item, type}"
     },
     {
       "contexts": [
@@ -190,11 +206,14 @@
           "max": 60,
           "mean": 35.0,
           "min": 15,
+          "num_cardinality": "continuous",
           "presence": 1.0,
+          "stddev": 18.708286933869708,
           "type": "integer",
           "unique_values": 3
         },
         "page": {
+          "cardinality": "unique",
           "count": 3,
           "max_length": 9,
           "min_length": 5,
@@ -208,6 +227,7 @@
           "unique_values": 3
         },
         "type": {
+          "cardinality": "constant",
           "count": 3,
           "max_length": 4,
           "min_length": 4,
@@ -221,7 +241,8 @@
             "view": 1.0
           }
         }
-      }
+      },
+      "signature": "{duration, page, type}"
     }
   ]
 }
