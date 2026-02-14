@@ -62,11 +62,9 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     // --- Single pass over type.object_ptrs ---
     for (const auto* obs_ptr : type.object_ptrs) {
         const auto& obs = *obs_ptr;
-        if (obs.field_names.count(field_name) == 0) continue;
-        present_count++;
-
         auto vit = obs.field_values.find(field_name);
         if (vit == obs.field_values.end()) continue;
+        present_count++;
 
         const auto& val = vit->second;
 
