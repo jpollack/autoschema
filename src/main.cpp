@@ -170,6 +170,7 @@ int main(int argc, char* argv[]) {
         std::fprintf(stderr, "Error: statistics computation failed\n");
         return 1;
     }
+    autoschema::StatisticsComputer::generate_signatures(reg, intern_table);
     progress.end_phase();
 
     // Free collector and object data — statistics are computed, pointers no longer needed

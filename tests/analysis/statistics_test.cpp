@@ -980,6 +980,83 @@ TEST(StatisticsComputerTest, NumCardinality_Continuous) {
     EXPECT_EQ(fd.num_cardinality, "continuous");
 }
 
+// --- FR-1 Task 5: Type signature tests ---
+
+TEST(StatisticsComputerTest, TypeSignature_SmallType) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"age", "email", "name"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"name", "Alice"}, {"email", "a@b.com"}, {"age", 30}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 1;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+    StatisticsComputer::generate_signatures(reg, g_intern);
+
+    // All 3 fields fit (< 8 limit), so no truncation
+    const auto& sig = reg.at(0).signature;
+    EXPECT_FALSE(sig.empty());
+    EXPECT_EQ(sig.front(), '{');
+    EXPECT_EQ(sig.back(), '}');
+    EXPECT_EQ(sig.find("..."), std::string::npos);
+    // All fields present at 100%, so sorted alphabetically
+    EXPECT_EQ(sig, "{age, email, name}");
+}
+
+TEST(StatisticsComputerTest, TypeSignature_Truncated) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    // Create a type with 12 fields — signature should show top 8 by presence + "+4"
+    std::vector<std::string> field_names;
+    for (int i = 0; i < 12; ++i) {
+        field_names.push_back("field_" + std::to_string(i));
+    }
+    // Intern fields manually since intern_fields takes initializer_list
+    std::vector<uint32_t> field_ids;
+    for (const auto& f : field_names) {
+        field_ids.push_back(g_intern.intern(f));
+    }
+    std::sort(field_ids.begin(), field_ids.end());
+    rt.field_union = field_ids;
+    json obj;
+    for (const auto& f : field_names) {
+        obj[f] = "val";
+    }
+    std::vector<ObjectObservation> owned = { make_obs(obj) };
+    set_ptrs(rt, owned);
+    rt.count = 1;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+    StatisticsComputer::generate_signatures(reg, g_intern);
+
+    const auto& sig = reg.at(0).signature;
+    EXPECT_FALSE(sig.empty());
+    EXPECT_EQ(sig.front(), '{');
+    EXPECT_EQ(sig.back(), '}');
+    // Should contain truncation indicator: 12 - 8 = 4
+    EXPECT_NE(sig.find("...+4"), std::string::npos);
+}
+
+TEST(StatisticsComputerTest, TypeSignature_EmptyType) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = {};
+    rt.count = 1;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+    StatisticsComputer::generate_signatures(reg, g_intern);
+
+    EXPECT_EQ(reg.at(0).signature, "{}");
+}
+
 TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     // Verify that format detection works correctly when the same UUID
     // appears many times — the counting map optimization passes only

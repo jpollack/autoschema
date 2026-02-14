@@ -38,6 +38,11 @@ json Serializer::serialize(const TypeRegistry& registry,
         // Count
         type_obj["count"] = rt.count;
 
+        // Signature
+        if (!rt.signature.empty()) {
+            type_obj["signature"] = rt.signature;
+        }
+
         // Discriminator
         if (rt.discriminator.has_value()) {
             type_obj["discriminator"] = {

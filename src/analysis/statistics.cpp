@@ -365,4 +365,49 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     type.field_descriptors[field_id] = std::move(fd);
 }
 
+void StatisticsComputer::generate_signatures(TypeRegistry& registry,
+                                              const StringInternTable& intern) {
+    constexpr size_t MAX_DISPLAY_FIELDS = 8;
+
+    for (size_t i = 0; i < registry.size(); ++i) {
+        auto& type = registry.at_mut(i);
+        if (type.field_union.empty()) {
+            type.signature = "{}";
+            continue;
+        }
+
+        // Collect field names, sort by presence (descending), then alphabetically
+        struct FieldEntry {
+            std::string name;
+            double presence;
+        };
+        std::vector<FieldEntry> entries;
+        entries.reserve(type.field_union.size());
+        for (uint32_t fid : type.field_union) {
+            double pres = 0.0;
+            auto it = type.field_descriptors.find(fid);
+            if (it != type.field_descriptors.end()) {
+                pres = it->second.presence;
+            }
+            entries.push_back({intern.resolve(fid), pres});
+        }
+        std::sort(entries.begin(), entries.end(), [](const FieldEntry& a, const FieldEntry& b) {
+            if (a.presence != b.presence) return a.presence > b.presence;
+            return a.name < b.name;
+        });
+
+        std::string sig = "{";
+        size_t show = std::min(entries.size(), MAX_DISPLAY_FIELDS);
+        for (size_t j = 0; j < show; ++j) {
+            if (j > 0) sig += ", ";
+            sig += entries[j].name;
+        }
+        if (entries.size() > MAX_DISPLAY_FIELDS) {
+            sig += ", ...+" + std::to_string(entries.size() - MAX_DISPLAY_FIELDS);
+        }
+        sig += "}";
+        type.signature = std::move(sig);
+    }
+}
+
 } // namespace autoschema

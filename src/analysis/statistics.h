@@ -2,6 +2,7 @@
 #pragma once
 
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
 
 namespace autoschema {
 
@@ -25,6 +26,9 @@ public:
     double categorical_ratio() const { return categorical_ratio_; }
     void set_parallel_threshold(size_t n) { parallel_threshold_ = n; }
     size_t parallel_threshold() const { return parallel_threshold_; }
+
+    // Generate type signatures (call after compute())
+    static void generate_signatures(TypeRegistry& registry, const StringInternTable& intern);
 
 private:
     void compute_field_stats(RegisteredType& type, uint32_t field_id);

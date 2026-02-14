@@ -31,6 +31,9 @@ struct RegisteredType {
     // lower values indicate ambiguous variant boundaries.
     double confidence = 1.0;
 
+    // Compact type description: "{field1, field2, ...+N}"
+    std::string signature;
+
     // Per-field statistics computed by Pass 4, keyed by interned field ID.
     std::unordered_map<uint32_t, FieldDescriptor> field_descriptors;
 };
