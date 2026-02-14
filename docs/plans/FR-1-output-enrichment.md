@@ -1,6 +1,6 @@
 # FR-1: Output Enrichment Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan.
 
 **Goal:** Add 7 high-value output improvements: string cardinality labels, null_count/null_rate, numeric cardinality, type signatures, root absolute counts, --output flag, and standard deviation.
 
