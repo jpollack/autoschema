@@ -9,16 +9,39 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include <future>
 
 namespace autoschema {
 
 int StatisticsComputer::compute(TypeRegistry& registry) {
-    for (size_t i = 0; i < registry.size(); ++i) {
-        auto& type = registry.at_mut(i);
-        for (uint32_t field_id : type.field_union) {
-            compute_field_stats(type, field_id);
+    size_t n = registry.size();
+
+    if (n < parallel_threshold_ || n <= 1) {
+        // Sequential path
+        for (size_t i = 0; i < n; ++i) {
+            auto& type = registry.at_mut(i);
+            for (uint32_t field_id : type.field_union) {
+                compute_field_stats(type, field_id);
+            }
         }
+        return 0;
     }
+
+    // Parallel path: one async task per type
+    std::vector<std::future<void>> futures;
+    futures.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+        futures.push_back(std::async(std::launch::async, [this, &registry, i]() {
+            auto& type = registry.at_mut(i);
+            for (uint32_t field_id : type.field_union) {
+                compute_field_stats(type, field_id);
+            }
+        }));
+    }
+    for (auto& f : futures) {
+        f.get();
+    }
+
     return 0;
 }
 
