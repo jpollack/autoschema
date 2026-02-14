@@ -56,7 +56,7 @@ std::vector<IndexCluster> VariantDetector::detect_variants(
     }
 
     // Step 2: No discriminator — cluster by field-set similarity
-    auto clusters = jaccard_cluster(objects, threshold_);
+    auto clusters = jaccard_cluster(objects, threshold_, intern_.size());
 
     // Step 3: Value-based refinement within each cluster
     std::vector<IndexCluster> refined;
