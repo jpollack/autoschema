@@ -26,7 +26,7 @@ This project runs unattended. You MUST NOT stop to ask the human for input, feed
 
 **Instead of asking for help when stuck (TDD, debugging):**
 - Try your best approach.
-- If systematic-debugging reaches 4+ failed fix attempts (suggesting an architectural problem): stop the IMPLEMENT phase cleanly, update docs/status.md Progress with a detailed description of the problem and what you tried, set Phase to IMPLEMENT (so the next run picks it up with fresh context), commit, and stop. This is the one case where stopping early is correct.
+- If systematic-debugging reaches 4+ failed fix attempts (suggesting an architectural problem): stop cleanly, update docs/status.md Progress with a detailed description of the problem and what you tried, keep Phase unchanged (IMPLEMENT or FIX — so the next run picks it up with fresh context), commit, and stop. This is the one case where stopping early is correct.
 
 **The ONLY reason to stop and request human intervention** is a truly unrecoverable situation: disk full, can't install dependencies, repository corrupted, or similar infrastructure failure. Not "I'm unsure which approach is better." In this case you MUST write a file named 'DONE' to the root project directory containing the reason. Presence of this file is the only way to stop execution.
 
@@ -147,11 +147,11 @@ You are fixing issues identified during REVIEW. The issues are listed in docs/st
    c. If the fix requires new tests, write them (TDD: test first, then fix, then verify).
    d. Build and run all tests after each fix.
    e. Commit each fix individually with a message referencing the review item (e.g., "fix: address review item 2 — missing bounds check in ...").
-4. After all Critical and Important items are resolved:
+4. After all Critical and Important items are resolved OR if you are running low on context:
    a. Run the full test suite one final time. Record results.
    b. Update docs/status.md:
-      - Set Phase to REVIEW.
-      - Under Progress, summarize what was fixed (e.g., "Fixed review items 1-3. Re-running review.").
+      - If ALL items are fixed: set Phase to REVIEW. Under Progress, summarize what was fixed (e.g., "Fixed review items 1-3. Re-running review.").
+      - If items remain (context exhaustion): keep Phase as FIX. Under Progress, note which items are fixed and which remain.
    c. Commit and stop.
 
 ---
