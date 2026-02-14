@@ -3,8 +3,9 @@
 #include "analysis/string_format_detector.h"
 #include "analysis/cardinality_classifier.h"
 #include <nlohmann/json.hpp>
-#include <set>
-#include <map>
+#include <unordered_set>
+#include <unordered_map>
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <limits>
@@ -37,7 +38,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     size_t object_count = 0;
 
     // String accumulators
-    std::map<std::string, size_t> string_counts;
+    std::unordered_map<std::string, size_t> string_counts;
     size_t min_str_len = SIZE_MAX;
     size_t max_str_len = 0;
 
@@ -46,7 +47,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     double nmax = -std::numeric_limits<double>::infinity();
     double nsum = 0.0;
     bool all_int = true;
-    std::set<double> unique_nums;
+    std::unordered_set<double> unique_nums;
 
     // Boolean accumulator
     size_t true_count = 0;
@@ -55,7 +56,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     size_t lmin = SIZE_MAX;
     size_t lmax = 0;
     size_t lsum = 0;
-    std::map<std::string, size_t> elem_type_counts;
+    std::array<size_t, 6> elem_type_counts = {};  // string=0,number=1,boolean=2,null=3,array=4,object=5
     size_t total_elements = 0;
 
     // --- Single pass over type.object_ptrs ---
@@ -96,12 +97,12 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             lsum += len;
             for (const auto& elem : val) {
                 total_elements++;
-                if (elem.is_string()) elem_type_counts["string"]++;
-                else if (elem.is_number()) elem_type_counts["number"]++;
-                else if (elem.is_boolean()) elem_type_counts["boolean"]++;
-                else if (elem.is_null()) elem_type_counts["null"]++;
-                else if (elem.is_object()) elem_type_counts["object"]++;
-                else if (elem.is_array()) elem_type_counts["array"]++;
+                if (elem.is_string()) elem_type_counts[0]++;
+                else if (elem.is_number()) elem_type_counts[1]++;
+                else if (elem.is_boolean()) elem_type_counts[2]++;
+                else if (elem.is_null()) elem_type_counts[3]++;
+                else if (elem.is_array()) elem_type_counts[4]++;
+                else if (elem.is_object()) elem_type_counts[5]++;
             }
         } else if (val.is_object()) {
             object_count++;
@@ -210,6 +211,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         for (size_t i = 0; i < samples_to_take; ++i, ++it) {
             fd.sample_values.push_back(it->first);
         }
+        std::sort(fd.sample_values.begin(), fd.sample_values.end());
     }
 
     // Number stats (post-loop)
@@ -235,13 +237,27 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.length_max = lmax;
         fd.length_mean = static_cast<double>(lsum) / static_cast<double>(array_count);
 
-        if (elem_type_counts.empty()) {
+        // Map array index back to type name
+        static const char* type_names[] = {"string", "number", "boolean", "null", "array", "object"};
+
+        // Count how many distinct element types exist
+        size_t distinct_types = 0;
+        for (size_t k = 0; k < 6; ++k) {
+            if (elem_type_counts[k] > 0) distinct_types++;
+        }
+
+        if (distinct_types == 0) {
             fd.has_uniform_element_type = true;
             fd.uniform_element_type.is_primitive = true;
             fd.uniform_element_type.primitive_name = "unknown";
-        } else if (elem_type_counts.size() == 1) {
+        } else if (distinct_types == 1) {
             fd.has_uniform_element_type = true;
-            const std::string& elem_type_name = elem_type_counts.begin()->first;
+            // Find the single type
+            size_t type_idx = 0;
+            for (size_t k = 0; k < 6; ++k) {
+                if (elem_type_counts[k] > 0) { type_idx = k; break; }
+            }
+            const std::string elem_type_name = type_names[type_idx];
             if (elem_type_name == "object") {
                 auto ref_it = type.array_element_type_refs.find(field_name);
                 if (ref_it != type.array_element_type_refs.end() && ref_it->second.size() == 1) {
@@ -264,13 +280,16 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                 fd.uniform_element_type.is_primitive = true;
                 fd.uniform_element_type.primitive_name = elem_type_name;
             }
-        } else if (elem_type_counts.size() > 1) {
+        } else {
             fd.has_uniform_element_type = false;
-            for (const auto& [tname, tcount] : elem_type_counts) {
+            for (size_t k = 0; k < 6; ++k) {
+                if (elem_type_counts[k] == 0) continue;
+                const std::string tname = type_names[k];
                 if (tname == "object") {
                     auto ref_it = type.array_element_type_refs.find(field_name);
                     if (ref_it != type.array_element_type_refs.end()) {
-                        double per_type_count = static_cast<double>(tcount) / static_cast<double>(ref_it->second.size());
+                        double per_type_count = static_cast<double>(elem_type_counts[k]) /
+                                                static_cast<double>(ref_it->second.size());
                         for (size_t tidx : ref_it->second) {
                             TypeFrequency tf;
                             tf.type_ref.is_primitive = false;
@@ -287,7 +306,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                 tf.type_ref.is_primitive = true;
                 tf.type_ref.primitive_name = tname;
                 tf.frequency = total_elements > 0
-                    ? static_cast<double>(tcount) / static_cast<double>(total_elements)
+                    ? static_cast<double>(elem_type_counts[k]) / static_cast<double>(total_elements)
                     : 0.0;
                 fd.mixed_element_types.push_back(tf);
             }
