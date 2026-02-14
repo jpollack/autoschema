@@ -24,6 +24,7 @@ struct AnalysisConfig {
     double categorical_ratio = 0.05;
     DiscriminatorConfig discriminator;
     size_t max_string_values = 10000;
+    size_t max_string_length = 0;  // 0 = unlimited
     std::string output_format = "autoschema";
 };
 

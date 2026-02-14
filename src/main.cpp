@@ -60,6 +60,9 @@ int main(int argc, char* argv[]) {
     app.add_option("--max-string-values", config.max_string_values,
                    "Max unique string values to track per field")
         ->default_val(10000);
+    app.add_option("--max-string-length", config.max_string_length,
+                   "Max string value length to store (0 = unlimited, truncates longer strings)")
+        ->default_val(0);
     app.add_option("--output-format", config.output_format,
                    "Output format: autoschema or json-schema")
         ->default_val("autoschema")
