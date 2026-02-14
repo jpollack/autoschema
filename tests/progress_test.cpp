@@ -3,10 +3,12 @@
 #include "progress.h"
 #include <cstdio>
 #include <string>
+#include <sstream>
 #include <thread>
 #include <chrono>
 #include <functional>
 #include <unistd.h>
+#include <nlohmann/json.hpp>
 
 // Helper: redirect stderr to a file, run a lambda, return captured output.
 static std::string capture_stderr(std::function<void()> fn) {
@@ -135,4 +137,74 @@ TEST(ProgressTest, PrintTotalQuietSuppressed) {
     });
 
     EXPECT_TRUE(output.empty()) << "Quiet mode should suppress print_total output";
+}
+
+TEST(ProgressTest, TimingMode_DumpJsonProducesValidJson) {
+    autoschema::Progress progress;
+    progress.set_timing(true);
+
+    std::string output = capture_stderr([&]() {
+        progress.start_phase("parse");
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        progress.end_phase("100 records");
+        progress.dump_timing();
+    });
+
+    // Find the JSON line (starts with '{')
+    std::string json_line;
+    std::istringstream iss(output);
+    std::string line;
+    while (std::getline(iss, line)) {
+        size_t start = line.find_first_not_of(" \t");
+        if (start != std::string::npos && line[start] == '{') {
+            json_line = line;
+            break;
+        }
+    }
+    ASSERT_FALSE(json_line.empty()) << "dump_timing should produce a JSON line, got:\n" << output;
+
+    auto j = nlohmann::json::parse(json_line, nullptr, false);
+    ASSERT_FALSE(j.is_discarded()) << "Timing JSON should be valid, got: " << json_line;
+
+    ASSERT_TRUE(j.contains("phases"));
+    ASSERT_TRUE(j["phases"].contains("parse"));
+    EXPECT_TRUE(j["phases"]["parse"].contains("wall"));
+    EXPECT_TRUE(j["phases"]["parse"].contains("cpu"));
+    EXPECT_GT(j["phases"]["parse"]["wall"].get<double>(), 0.0);
+    EXPECT_GE(j["phases"]["parse"]["cpu"].get<double>(), 0.0);
+
+    ASSERT_TRUE(j.contains("total"));
+    EXPECT_TRUE(j["total"].contains("wall"));
+    EXPECT_TRUE(j["total"].contains("cpu"));
+    EXPECT_GT(j["total"]["wall"].get<double>(), 0.0);
+}
+
+TEST(ProgressTest, TimingMode_ImpliesNotQuiet) {
+    autoschema::Progress progress;
+    progress.set_quiet(true);
+    progress.set_timing(true);
+
+    std::string output = capture_stderr([&]() {
+        progress.start_phase("parse");
+        progress.end_phase("100 records");
+    });
+
+    // Timing mode overrides quiet: phase output should still appear
+    EXPECT_NE(output.find("parse"), std::string::npos)
+        << "Timing mode should override quiet for phase output";
+}
+
+TEST(ProgressTest, TimingMode_NoJsonWhenNotEnabled) {
+    autoschema::Progress progress;
+    progress.set_timing(false);
+
+    std::string output = capture_stderr([&]() {
+        progress.start_phase("test");
+        progress.end_phase();
+        progress.dump_timing();
+    });
+
+    // Should not contain JSON timing output
+    EXPECT_EQ(output.find("\"phases\""), std::string::npos)
+        << "Without --timing, dump_timing should produce no JSON";
 }

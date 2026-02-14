@@ -18,6 +18,7 @@ struct AnalysisConfig {
     size_t sample_count = 10;
     bool compact = false;
     bool quiet = false;
+    bool timing = false;
     size_t max_depth = 64;
     double equivalence_threshold = 0.9;
     double categorical_ratio = 0.05;

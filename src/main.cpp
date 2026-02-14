@@ -33,6 +33,7 @@ int main(int argc, char* argv[]) {
         ->default_val(10);
     app.add_flag("--compact", config.compact, "Compact JSON output (no indentation)");
     app.add_flag("-q,--quiet", config.quiet, "Suppress progress output on stderr");
+    app.add_flag("--timing", config.timing, "Print JSON timing summary to stderr");
     app.add_option("--max-depth", config.max_depth,
                    "Max recursion depth for JSON tree analysis")
         ->default_val(64);
@@ -82,6 +83,7 @@ int main(int argc, char* argv[]) {
 
     autoschema::Progress progress;
     progress.set_quiet(config.quiet);
+    progress.set_timing(config.timing);
 
     // Read input
     progress.start_phase("read");
@@ -195,6 +197,7 @@ int main(int argc, char* argv[]) {
     std::printf("%s\n", output.dump(indent).c_str());
 
     progress.print_total();
+    progress.dump_timing();
 
     return 0;
 }
