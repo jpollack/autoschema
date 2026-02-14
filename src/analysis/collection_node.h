@@ -33,6 +33,11 @@ public:
     // Record that this location was visited with a scalar value.
     void observe_scalar(const nlohmann::json& value);
 
+    // Typed scalar observers (avoid nlohmann::json temporaries from simdjson path).
+    void observe_scalar_string(std::string_view s) { scalars_.observe_string(s); }
+    void observe_scalar_number(double v) { scalars_.observe_number(v); }
+    void observe_scalar_boolean(bool v) { scalars_.observe_boolean(v); }
+
     // Record that this location was visited with a null value.
     void observe_null();
 

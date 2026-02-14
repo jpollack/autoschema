@@ -3,6 +3,7 @@
 
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 #include <set>
 #include <cstddef>
 #include <cmath>
@@ -18,6 +19,12 @@ public:
 
     // Observe a scalar JSON value. Ignores objects and arrays.
     void observe(const nlohmann::json& value);
+
+    // Typed scalar observers (avoid nlohmann::json temporaries).
+    void observe_string(std::string_view s);
+    void observe_number(double v);
+    void observe_boolean(bool v);
+    void observe_null();
 
     // Type counts
     size_t string_count() const { return string_count_; }

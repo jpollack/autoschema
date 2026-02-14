@@ -117,28 +117,23 @@ static void walk_simdjson_element(simdjson::dom::element value,
 
     case simdjson::dom::element_type::STRING: {
         std::string_view sv = value.get_string().value();
-        nlohmann::json j = std::string(sv);
-        node.observe_scalar(j);
+        node.observe_scalar_string(sv);
         break;
     }
     case simdjson::dom::element_type::INT64: {
-        nlohmann::json j = static_cast<double>(value.get_int64().value());
-        node.observe_scalar(j);
+        node.observe_scalar_number(static_cast<double>(value.get_int64().value()));
         break;
     }
     case simdjson::dom::element_type::UINT64: {
-        nlohmann::json j = static_cast<double>(value.get_uint64().value());
-        node.observe_scalar(j);
+        node.observe_scalar_number(static_cast<double>(value.get_uint64().value()));
         break;
     }
     case simdjson::dom::element_type::DOUBLE: {
-        nlohmann::json j = value.get_double().value();
-        node.observe_scalar(j);
+        node.observe_scalar_number(value.get_double().value());
         break;
     }
     case simdjson::dom::element_type::BOOL: {
-        nlohmann::json j = value.get_bool().value();
-        node.observe_scalar(j);
+        node.observe_scalar_boolean(value.get_bool().value());
         break;
     }
     }

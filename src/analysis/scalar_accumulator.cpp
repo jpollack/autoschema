@@ -35,4 +35,33 @@ void ScalarAccumulator::observe(const nlohmann::json& value) {
     // Ignore objects and arrays — they're handled structurally, not as scalars
 }
 
+void ScalarAccumulator::observe_string(std::string_view s) {
+    ++string_count_;
+    if (!string_values_capped_) {
+        string_values_.emplace(s);
+        if (string_values_.size() >= max_string_values_) {
+            string_values_capped_ = true;
+        }
+    }
+}
+
+void ScalarAccumulator::observe_number(double v) {
+    ++number_count_;
+    if (v < num_min_) num_min_ = v;
+    if (v > num_max_) num_max_ = v;
+    num_sum_ += v;
+    if (all_integers_ && std::floor(v) != v) {
+        all_integers_ = false;
+    }
+}
+
+void ScalarAccumulator::observe_boolean(bool v) {
+    ++boolean_count_;
+    if (v) ++true_count_;
+}
+
+void ScalarAccumulator::observe_null() {
+    ++null_count_;
+}
+
 } // namespace autoschema
