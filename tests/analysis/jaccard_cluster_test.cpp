@@ -1,6 +1,8 @@
 // tests/analysis/jaccard_cluster_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/jaccard_cluster.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::jaccard_similarity;
@@ -12,50 +14,53 @@ using json = nlohmann::json;
 // --- Jaccard similarity tests ---
 
 TEST(JaccardSimilarityTest, IdenticalSets) {
-    std::set<std::string> a = {"name", "age", "email"};
-    std::set<std::string> b = {"name", "age", "email"};
+    autoschema::StringInternTable intern;
+    auto a = autoschema::test::intern_fields({"name", "age", "email"}, intern);
+    auto b = autoschema::test::intern_fields({"name", "age", "email"}, intern);
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 1.0);
 }
 
 TEST(JaccardSimilarityTest, DisjointSets) {
-    std::set<std::string> a = {"name", "age"};
-    std::set<std::string> b = {"tax_id", "revenue"};
+    autoschema::StringInternTable intern;
+    auto a = autoschema::test::intern_fields({"name", "age"}, intern);
+    auto b = autoschema::test::intern_fields({"tax_id", "revenue"}, intern);
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 0.0);
 }
 
 TEST(JaccardSimilarityTest, OverlappingSets) {
-    std::set<std::string> a = {"name", "age", "email"};
-    std::set<std::string> b = {"name", "age", "phone"};
+    autoschema::StringInternTable intern;
+    auto a = autoschema::test::intern_fields({"name", "age", "email"}, intern);
+    auto b = autoschema::test::intern_fields({"name", "age", "phone"}, intern);
     // intersection = {name, age} = 2, union = {name, age, email, phone} = 4
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 0.5);
 }
 
 TEST(JaccardSimilarityTest, BothEmpty) {
-    std::set<std::string> a;
-    std::set<std::string> b;
+    std::vector<uint32_t> a;
+    std::vector<uint32_t> b;
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 1.0);
 }
 
 TEST(JaccardSimilarityTest, OneEmpty) {
-    std::set<std::string> a = {"name"};
-    std::set<std::string> b;
+    autoschema::StringInternTable intern;
+    auto a = autoschema::test::intern_fields({"name"}, intern);
+    std::vector<uint32_t> b;
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 0.0);
 }
 
 TEST(JaccardSimilarityTest, SubsetRelation) {
-    std::set<std::string> a = {"name", "age"};
-    std::set<std::string> b = {"name", "age", "email", "phone"};
+    autoschema::StringInternTable intern;
+    auto a = autoschema::test::intern_fields({"name", "age"}, intern);
+    auto b = autoschema::test::intern_fields({"name", "age", "email", "phone"}, intern);
     // intersection = 2, union = 4
     EXPECT_DOUBLE_EQ(jaccard_similarity(a, b), 0.5);
 }
 
-// Helper to create an ObjectObservation with given field names
-static ObjectObservation make_obs(std::set<std::string> fields,
-                                   std::map<std::string, json> values = {}) {
-    ObjectObservation obs;
-    obs.field_names = std::move(fields);
-    obs.field_values = std::move(values);
-    return obs;
+// Global intern table for clustering tests
+static autoschema::StringInternTable g_intern;
+
+static ObjectObservation make_obs(std::initializer_list<const char*> fields) {
+    return autoschema::test::make_obs_fields(fields, g_intern);
 }
 
 // --- Clustering tests ---
@@ -72,7 +77,11 @@ TEST(JaccardClusterTest, SingleObject) {
     auto clusters = jaccard_cluster(objects);
     ASSERT_EQ(clusters.size(), 1u);
     EXPECT_EQ(clusters[0].object_indices.size(), 1u);
-    EXPECT_EQ(clusters[0].field_union, (std::set<std::string>{"name", "age"}));
+    auto expected = autoschema::test::intern_fields({"name", "age"}, g_intern);
+    std::sort(expected.begin(), expected.end());
+    auto actual = clusters[0].field_union;
+    std::sort(actual.begin(), actual.end());
+    EXPECT_EQ(actual, expected);
 }
 
 TEST(JaccardClusterTest, IdenticalFieldSets) {
@@ -195,8 +204,11 @@ TEST(JaccardClusterTest, MultiStepMergeChain) {
     EXPECT_EQ(clusters[0].object_indices.size(), 3u); // A+B+C merged
     EXPECT_EQ(clusters[1].object_indices.size(), 1u); // D alone
     // Merged cluster's field union should be the union of A, B, C
-    std::set<std::string> expected_union = {"a", "b", "c", "d", "e", "f", "g"};
-    EXPECT_EQ(clusters[0].field_union, expected_union);
+    auto expected_union = autoschema::test::intern_fields({"a", "b", "c", "d", "e", "f", "g"}, g_intern);
+    std::sort(expected_union.begin(), expected_union.end());
+    auto actual = clusters[0].field_union;
+    std::sort(actual.begin(), actual.end());
+    EXPECT_EQ(actual, expected_union);
 }
 
 TEST(JaccardClusterTest, AllBelowThresholdEarlyTermination) {

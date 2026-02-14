@@ -2,15 +2,19 @@
 #include <gtest/gtest.h>
 #include "output/serializer.h"
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
 #include "parser/parse_result.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using namespace autoschema;
 using json = nlohmann::json;
 
+static autoschema::StringInternTable g_intern;
+
 TEST(SerializerTest, EmptyRegistryProducesValidStructure) {
     TypeRegistry registry;
-    Serializer serializer;
+    Serializer serializer(g_intern);
 
     json output = serializer.serialize(registry, 0, InputFormat::ndjson);
 
@@ -31,11 +35,11 @@ TEST(SerializerTest, SingleTypeWithDiscriminator) {
     rt.contexts.push_back(ContextPath());  // "root"
     rt.count = 5;
     rt.discriminator = Discriminator{"type", "user"};
-    rt.field_union = {"type", "name"};
+    rt.field_union = autoschema::test::intern_fields({"type", "name"}, g_intern);
     // No field_descriptors yet — this test verifies type-level fields only
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 5, InputFormat::ndjson);
 
     ASSERT_EQ(output["types"].size(), 1u);
@@ -53,10 +57,10 @@ TEST(SerializerTest, TypeWithoutDiscriminator) {
     rt.contexts.push_back(ContextPath());
     rt.count = 3;
     // No discriminator
-    rt.field_union = {"a"};
+    rt.field_union = autoschema::test::intern_fields({"a"}, g_intern);
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 3, InputFormat::json_array);
 
     const auto& t = output["types"][0];
@@ -69,10 +73,10 @@ TEST(SerializerTest, TypeWithMultipleContexts) {
     rt.contexts.push_back(ContextPath());  // "root"
     rt.contexts.push_back(ContextPath().child_field("orders").child_element());  // "root.orders[]"
     rt.count = 10;
-    rt.field_union = {"id"};
+    rt.field_union = autoschema::test::intern_fields({"id"}, g_intern);
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 10, InputFormat::ndjson);
 
     EXPECT_EQ(output["types"][0]["contexts"], json::array({"root", "root.orders[]"}));
@@ -83,7 +87,7 @@ TEST(SerializerTest, FieldWithUniformPrimitiveType) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 3;
-    rt.field_union = {"name"};
+    rt.field_union = autoschema::test::intern_fields({"name"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -96,11 +100,11 @@ TEST(SerializerTest, FieldWithUniformPrimitiveType) {
     fd.min_length = 3;
     fd.max_length = 5;
     fd.sample_values = {"Alice", "Bob", "Carol"};
-    rt.field_descriptors["name"] = fd;
+    rt.field_descriptors[g_intern.intern("name")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 3, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["name"];
@@ -116,7 +120,7 @@ TEST(SerializerTest, FieldWithUniformObjectType) {
     RegisteredType parent;
     parent.contexts.push_back(ContextPath());
     parent.count = 2;
-    parent.field_union = {"address"};
+    parent.field_union = autoschema::test::intern_fields({"address"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -124,17 +128,17 @@ TEST(SerializerTest, FieldWithUniformObjectType) {
     fd.is_uniform_type = true;
     fd.uniform_type.is_primitive = false;
     fd.uniform_type.type_index = 1;
-    parent.field_descriptors["address"] = fd;
+    parent.field_descriptors[g_intern.intern("address")] = fd;
     registry.add_type(std::move(parent));
 
     // Type 1: address
     RegisteredType child;
     child.contexts.push_back(ContextPath().child_field("address"));
     child.count = 2;
-    child.field_union = {"street"};
+    child.field_union = autoschema::test::intern_fields({"street"}, g_intern);
     registry.add_type(std::move(child));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 2, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["address"];
@@ -146,7 +150,7 @@ TEST(SerializerTest, FieldWithMixedTypes) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 4;
-    rt.field_union = {"value"};
+    rt.field_union = autoschema::test::intern_fields({"value"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -170,11 +174,11 @@ TEST(SerializerTest, FieldWithMixedTypes) {
     fd.min_length = 1;
     fd.max_length = 5;
     fd.sample_values = {"a", "hello"};
-    rt.field_descriptors["value"] = fd;
+    rt.field_descriptors[g_intern.intern("value")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 4, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["value"];
@@ -191,7 +195,7 @@ TEST(SerializerTest, StringFieldWithAllStats) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 10;
-    rt.field_union = {"status"};
+    rt.field_union = autoschema::test::intern_fields({"status"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -207,11 +211,11 @@ TEST(SerializerTest, StringFieldWithAllStats) {
     fd.cardinality = Cardinality::categorical;
     fd.value_distribution = {{"active", 0.5}, {"inactive", 0.3}, {"pending", 0.2}};
     fd.sample_values = {"active", "inactive", "pending"};
-    rt.field_descriptors["status"] = fd;
+    rt.field_descriptors[g_intern.intern("status")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 10, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["status"];
@@ -227,7 +231,7 @@ TEST(SerializerTest, StringFieldWithFormat) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 2;
-    rt.field_union = {"email"};
+    rt.field_union = autoschema::test::intern_fields({"email"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -242,11 +246,11 @@ TEST(SerializerTest, StringFieldWithFormat) {
     fd.format = "email";
     fd.cardinality = Cardinality::unique;  // not categorical, so no distribution
     fd.sample_values = {"alice@example.com", "bob@example.com"};
-    rt.field_descriptors["email"] = fd;
+    rt.field_descriptors[g_intern.intern("email")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 2, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["email"];
@@ -260,7 +264,7 @@ TEST(SerializerTest, HighCardinalityStringOmitsDistribution) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 100;
-    rt.field_union = {"id"};
+    rt.field_union = autoschema::test::intern_fields({"id"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -275,11 +279,11 @@ TEST(SerializerTest, HighCardinalityStringOmitsDistribution) {
     fd.cardinality = Cardinality::freeform;
     // No value_distribution for freeform
     fd.sample_values = {"id001"};
-    rt.field_descriptors["id"] = fd;
+    rt.field_descriptors[g_intern.intern("id")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 100, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["id"];
@@ -292,10 +296,10 @@ TEST(SerializerTest, SingleTypeRoot) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());  // "root"
     rt.count = 10;
-    rt.field_union = {"id"};
+    rt.field_union = autoschema::test::intern_fields({"id"}, g_intern);
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 10, InputFormat::ndjson);
 
     // Single type at root -> singular "type" key
@@ -310,18 +314,18 @@ TEST(SerializerTest, MultipleTypeRoot) {
     RegisteredType rt0;
     rt0.contexts.push_back(ContextPath());  // "root"
     rt0.count = 3;
-    rt0.field_union = {"name", "email"};
+    rt0.field_union = autoschema::test::intern_fields({"name", "email"}, g_intern);
     rt0.discriminator = Discriminator{"type", "user"};
     registry.add_type(std::move(rt0));
 
     RegisteredType rt1;
     rt1.contexts.push_back(ContextPath());  // "root"
     rt1.count = 1;
-    rt1.field_union = {"name", "tax_id"};
+    rt1.field_union = autoschema::test::intern_fields({"name", "tax_id"}, g_intern);
     rt1.discriminator = Discriminator{"type", "org"};
     registry.add_type(std::move(rt1));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 4, InputFormat::ndjson);
 
     // Multiple types at root -> plural "types" key
@@ -343,17 +347,17 @@ TEST(SerializerTest, NestedTypeNotAtRoot) {
     RegisteredType root_type;
     root_type.contexts.push_back(ContextPath());  // "root"
     root_type.count = 5;
-    root_type.field_union = {"items"};
+    root_type.field_union = autoschema::test::intern_fields({"items"}, g_intern);
     registry.add_type(std::move(root_type));
 
     // Type 1: nested type (not at root)
     RegisteredType nested_type;
     nested_type.contexts.push_back(ContextPath().child_field("items").child_element());
     nested_type.count = 10;
-    nested_type.field_union = {"sku"};
+    nested_type.field_union = autoschema::test::intern_fields({"sku"}, g_intern);
     registry.add_type(std::move(nested_type));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 5, InputFormat::ndjson);
 
     // Only type 0 is at root -> singular
@@ -369,7 +373,7 @@ TEST(SerializerTest, NumberFieldStats) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 3;
-    rt.field_union = {"age"};
+    rt.field_union = autoschema::test::intern_fields({"age"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -383,11 +387,11 @@ TEST(SerializerTest, NumberFieldStats) {
     fd.num_mean = 30;
     fd.is_integer = true;
     fd.num_unique_values = 3;
-    rt.field_descriptors["age"] = fd;
+    rt.field_descriptors[g_intern.intern("age")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 3, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["age"];
@@ -404,7 +408,7 @@ TEST(SerializerTest, BooleanFieldStats) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 4;
-    rt.field_union = {"active"};
+    rt.field_union = autoschema::test::intern_fields({"active"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -414,11 +418,11 @@ TEST(SerializerTest, BooleanFieldStats) {
     fd.uniform_type.primitive_name = "boolean";
     fd.has_boolean_stats = true;
     fd.true_rate = 0.75;
-    rt.field_descriptors["active"] = fd;
+    rt.field_descriptors[g_intern.intern("active")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 4, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["active"];
@@ -432,7 +436,7 @@ TEST(SerializerTest, ArrayFieldStats) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 2;
-    rt.field_union = {"tags"};
+    rt.field_union = autoschema::test::intern_fields({"tags"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -447,11 +451,11 @@ TEST(SerializerTest, ArrayFieldStats) {
     fd.has_uniform_element_type = true;
     fd.uniform_element_type.is_primitive = true;
     fd.uniform_element_type.primitive_name = "string";
-    rt.field_descriptors["tags"] = fd;
+    rt.field_descriptors[g_intern.intern("tags")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 2, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["tags"];
@@ -468,7 +472,7 @@ TEST(SerializerTest, ArrayFieldWithMixedElementTypes) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 2;
-    rt.field_union = {"data"};
+    rt.field_union = autoschema::test::intern_fields({"data"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -494,10 +498,10 @@ TEST(SerializerTest, ArrayFieldWithMixedElementTypes) {
     tf_num.frequency = 0.5;
     fd.mixed_element_types.push_back(tf_num);
 
-    rt.field_descriptors["data"] = fd;
+    rt.field_descriptors[g_intern.intern("data")] = fd;
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 2, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["data"];
@@ -512,7 +516,7 @@ TEST(SerializerTest, ConfidenceSerializedWhenBelowOne) {
     RegisteredType rt;
     rt.contexts.push_back(ContextPath());
     rt.count = 5;
-    rt.field_union = {"a"};
+    rt.field_union = autoschema::test::intern_fields({"a"}, g_intern);
     rt.confidence = 0.75;
 
     FieldDescriptor fd;
@@ -527,11 +531,11 @@ TEST(SerializerTest, ConfidenceSerializedWhenBelowOne) {
     fd.max_length = 3;
     fd.cardinality = Cardinality::unique;
     fd.sample_values = {"x"};
-    rt.field_descriptors["a"] = fd;
+    rt.field_descriptors[g_intern.intern("a")] = fd;
 
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     auto output = serializer.serialize(registry, 5, InputFormat::ndjson);
 
     // Confidence should appear in the type entry
@@ -546,7 +550,7 @@ TEST(SerializerTest, ArrayFieldWithObjectElementTypeRef) {
     RegisteredType parent;
     parent.contexts.push_back(ContextPath());
     parent.count = 2;
-    parent.field_union = {"items"};
+    parent.field_union = autoschema::test::intern_fields({"items"}, g_intern);
 
     FieldDescriptor fd;
     fd.presence = 1.0;
@@ -561,17 +565,17 @@ TEST(SerializerTest, ArrayFieldWithObjectElementTypeRef) {
     fd.has_uniform_element_type = true;
     fd.uniform_element_type.is_primitive = false;
     fd.uniform_element_type.type_index = 1;
-    parent.field_descriptors["items"] = fd;
+    parent.field_descriptors[g_intern.intern("items")] = fd;
     registry.add_type(std::move(parent));
 
     // Type 1: item
     RegisteredType child;
     child.contexts.push_back(ContextPath().child_field("items").child_element());
     child.count = 5;
-    child.field_union = {"sku"};
+    child.field_union = autoschema::test::intern_fields({"sku"}, g_intern);
     registry.add_type(std::move(child));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     json output = serializer.serialize(registry, 2, InputFormat::ndjson);
 
     const auto& field = output["types"][0]["fields"]["items"];
@@ -589,7 +593,7 @@ TEST(SerializerTest, ConfidenceOmittedWhenOne) {
     rt.confidence = 1.0;
     registry.add_type(std::move(rt));
 
-    Serializer serializer;
+    Serializer serializer(g_intern);
     auto output = serializer.serialize(registry, 5, InputFormat::ndjson);
 
     // Confidence of 1.0 should be omitted

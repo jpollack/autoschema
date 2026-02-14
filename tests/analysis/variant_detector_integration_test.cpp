@@ -5,12 +5,16 @@
 #include "parser/json_parser.h"
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 
 namespace {
 const std::string kTestDataDir = TEST_DATA_DIR;
 }
+
+static autoschema::StringInternTable g_intern;
 
 using autoschema::Collector;
 using autoschema::VariantDetector;
@@ -33,12 +37,12 @@ TEST(VariantDetectorIntegrationTest, DesignDocExample) {
     ASSERT_EQ(parse_result.records.size(), 4u);
 
     // Pass 1: Collect
-    Collector collector;
+    Collector collector(g_intern);
     rc = collector.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 
     // Pass 2: Detect variants
-    VariantDetector detector;
+    VariantDetector detector(g_intern);
     auto results = detector.detect_all(collector.root());
 
     // Should have variant results for root (the only node with objects)
@@ -62,23 +66,23 @@ TEST(VariantDetectorIntegrationTest, DesignDocExample) {
     EXPECT_EQ(clusters[0].discriminator->field, "type");
     EXPECT_EQ(clusters[0].discriminator->value, "org");
     EXPECT_EQ(clusters[0].object_indices.size(), 2u);
-    EXPECT_TRUE(clusters[0].field_union.count("tax_id"));
-    EXPECT_TRUE(clusters[0].field_union.count("employee_count"));
-    EXPECT_TRUE(clusters[0].field_union.count("type"));
-    EXPECT_TRUE(clusters[0].field_union.count("id"));
-    EXPECT_TRUE(clusters[0].field_union.count("name"));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[0].field_union, "tax_id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[0].field_union, "employee_count", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[0].field_union, "type", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[0].field_union, "id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[0].field_union, "name", g_intern));
 
     // User cluster
     EXPECT_EQ(clusters[1].discriminator->field, "type");
     EXPECT_EQ(clusters[1].discriminator->value, "user");
     EXPECT_EQ(clusters[1].object_indices.size(), 2u);
-    EXPECT_TRUE(clusters[1].field_union.count("email"));
-    EXPECT_TRUE(clusters[1].field_union.count("age"));
-    EXPECT_TRUE(clusters[1].field_union.count("type"));
-    EXPECT_TRUE(clusters[1].field_union.count("id"));
-    EXPECT_TRUE(clusters[1].field_union.count("name"));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "email", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "age", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "type", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "name", g_intern));
     // phone is optional — present in one user
-    EXPECT_TRUE(clusters[1].field_union.count("phone"));
+    EXPECT_TRUE(autoschema::test::has_field(clusters[1].field_union, "phone", g_intern));
 }
 
 TEST(VariantDetectorIntegrationTest, NestedOrdersExample) {
@@ -94,12 +98,12 @@ TEST(VariantDetectorIntegrationTest, NestedOrdersExample) {
     ASSERT_EQ(rc, 0) << error;
 
     // Pass 1
-    Collector collector;
+    Collector collector(g_intern);
     rc = collector.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 
     // Pass 2
-    VariantDetector detector;
+    VariantDetector detector(g_intern);
     auto results = detector.detect_all(collector.root());
 
     // Should have variants at: root, root.orders[], root.orders[].items[], root.orders[].shipping
@@ -125,11 +129,11 @@ TEST(VariantDetectorIntegrationTest, LargeUniformData) {
         records.push_back({{"id", i}, {"name", "Name" + std::to_string(i)}, {"active", true}});
     }
 
-    Collector collector;
+    Collector collector(g_intern);
     int rc = collector.collect(records);
     ASSERT_EQ(rc, 0);
 
-    VariantDetector detector;
+    VariantDetector detector(g_intern);
     auto results = detector.detect_all(collector.root());
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0].clusters.size(), 1u);
@@ -149,11 +153,11 @@ TEST(VariantDetectorIntegrationTest, LargeMixedData) {
                             {"tax_id", "TID" + std::to_string(i)}});
     }
 
-    Collector collector;
+    Collector collector(g_intern);
     int rc = collector.collect(records);
     ASSERT_EQ(rc, 0);
 
-    VariantDetector detector;
+    VariantDetector detector(g_intern);
     auto results = detector.detect_all(collector.root());
     ASSERT_EQ(results.size(), 1u);  // Only root has objects
     EXPECT_EQ(results[0].clusters.size(), 2u);
@@ -181,11 +185,11 @@ TEST(VariantDetectorIntegrationTest, MixedTypesNested) {
     ASSERT_EQ(rc, 0) << error;
     ASSERT_EQ(parse_result.records.size(), 2u);
 
-    Collector collector;
+    Collector collector(g_intern);
     rc = collector.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 
-    VariantDetector detector;
+    VariantDetector detector(g_intern);
     auto results = detector.detect_all(collector.root());
 
     // Find root.events[] results

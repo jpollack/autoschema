@@ -8,16 +8,17 @@ namespace autoschema {
 
 std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
                                             const std::vector<ObjectObservation>& objects,
+                                            const StringInternTable& intern,
                                             const DiscriminatorConfig& dc) {
     if (cluster.object_indices.size() < 2) {
         return {cluster};
     }
 
-    for (const auto& field : cluster.field_union) {
+    for (uint32_t field_id : cluster.field_union) {
         // Count how many cluster objects have this field as a string
         std::set<std::string> unique_values;
         for (size_t idx : cluster.object_indices) {
-            auto it = objects[idx].field_values.find(field);
+            auto it = objects[idx].field_values.find(field_id);
             if (it == objects[idx].field_values.end()) continue;
             if (!it->second.is_string()) continue;
             unique_values.insert(it->second.get<std::string>());
@@ -32,7 +33,7 @@ std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
         // Partition this cluster's indices by the field value
         std::unordered_map<std::string, std::vector<size_t>> partitions;
         for (size_t idx : cluster.object_indices) {
-            auto it = objects[idx].field_values.find(field);
+            auto it = objects[idx].field_values.find(field_id);
             if (it == objects[idx].field_values.end() || !it->second.is_string()) {
                 partitions[""].push_back(idx);
             } else {

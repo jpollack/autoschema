@@ -3,6 +3,8 @@
 #include "analysis/refiner.h"
 #include "analysis/variant_detector.h"
 #include "analysis/collector.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using namespace autoschema;
@@ -33,23 +35,25 @@ TEST(ContextSplittingTest, DivergentValueDistributions_ShouldSplit) {
         records.push_back({{"id", i}, {"orders", orders}, {"returns", returns}});
     }
 
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(records), 0);
 
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     const auto& reg = refiner.registry();
 
     // Count types whose field_union is exactly {name, qty}
-    // (the item types — not the root type which has {id, orders, returns})
+    // (the item types -- not the root type which has {id, orders, returns})
     size_t item_types = 0;
     for (size_t i = 0; i < reg.size(); ++i) {
         const auto& rt = reg.at(i);
-        if (rt.field_union.count("name") && rt.field_union.count("qty") &&
+        if (test::has_field(rt.field_union, "name", intern) &&
+            test::has_field(rt.field_union, "qty", intern) &&
             rt.field_union.size() == 2) {
             item_types++;
         }
@@ -73,13 +77,14 @@ TEST(ContextSplittingTest, IdenticalDistributions_ShouldNotSplit) {
         records.push_back({{"id", i}, {"orders", orders}, {"returns", returns}});
     }
 
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(records), 0);
 
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     const auto& reg = refiner.registry();
@@ -87,7 +92,8 @@ TEST(ContextSplittingTest, IdenticalDistributions_ShouldNotSplit) {
     size_t item_types = 0;
     for (size_t i = 0; i < reg.size(); ++i) {
         const auto& rt = reg.at(i);
-        if (rt.field_union.count("name") && rt.field_union.count("qty") &&
+        if (test::has_field(rt.field_union, "name", intern) &&
+            test::has_field(rt.field_union, "qty", intern) &&
             rt.field_union.size() == 2) {
             item_types++;
         }
@@ -115,13 +121,14 @@ TEST(ContextSplittingTest, WithDiscriminator_ShouldNotSplit) {
         records.push_back({{"account_a", entries_a}, {"account_b", entries_b}});
     }
 
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(records), 0);
 
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     const auto& reg = refiner.registry();

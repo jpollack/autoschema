@@ -2,6 +2,7 @@
 #pragma once
 
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
 #include "parser/parse_result.h"
 #include <nlohmann/json.hpp>
 
@@ -9,7 +10,7 @@ namespace autoschema {
 
 class Serializer {
 public:
-    Serializer() = default;
+    explicit Serializer(const StringInternTable& intern);
 
     // Serialize analysis results to the output JSON format.
     // registry: the TypeRegistry after Pass 4 (with FieldDescriptors)
@@ -22,6 +23,7 @@ public:
 private:
     nlohmann::json serialize_field(const FieldDescriptor& fd) const;
     static nlohmann::json serialize_type_ref(const TypeRef& ref);
+    const StringInternTable& intern_;
 };
 
 } // namespace autoschema

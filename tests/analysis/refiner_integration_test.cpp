@@ -3,12 +3,16 @@
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
 #include "analysis/refiner.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::Collector;
 using autoschema::VariantDetector;
 using autoschema::Refiner;
 using json = nlohmann::json;
+
+static autoschema::StringInternTable g_intern;
 
 TEST(RefinerIntegrationTest, DesignDocUserOrgExample) {
     // The 4-record user/org example from design doc Section 5.6
@@ -20,16 +24,16 @@ TEST(RefinerIntegrationTest, DesignDocUserOrgExample) {
     };
 
     // Pass 1: Collect
-    Collector collector;
+    Collector collector(g_intern);
     int rc = collector.collect(records);
     ASSERT_EQ(rc, 0);
 
     // Pass 2: Variant Detection
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
     // Pass 3: Refine
-    Refiner refiner;
+    Refiner refiner(g_intern);
     rc = refiner.refine(node_variants, collector.root());
     ASSERT_EQ(rc, 0);
 
@@ -57,25 +61,27 @@ TEST(RefinerIntegrationTest, DesignDocUserOrgExample) {
     ASSERT_NE(org_idx, SIZE_MAX);
 
     // User type: 2 objects, fields include type, id, name, email, age, phone
-    EXPECT_EQ(registry.at(user_idx).count, 2u);
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("type"));
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("id"));
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("name"));
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("email"));
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("age"));
-    EXPECT_TRUE(registry.at(user_idx).field_union.count("phone"));
-    EXPECT_EQ(registry.at(user_idx).discriminator->field, "type");
-    EXPECT_EQ(registry.at(user_idx).discriminator->value, "user");
+    const auto& user_rt = registry.at(user_idx);
+    EXPECT_EQ(user_rt.count, 2u);
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "type", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "name", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "email", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "age", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(user_rt.field_union, "phone", g_intern));
+    EXPECT_EQ(user_rt.discriminator->field, "type");
+    EXPECT_EQ(user_rt.discriminator->value, "user");
 
     // Org type: 2 objects, fields include type, id, name, tax_id, employee_count
-    EXPECT_EQ(registry.at(org_idx).count, 2u);
-    EXPECT_TRUE(registry.at(org_idx).field_union.count("type"));
-    EXPECT_TRUE(registry.at(org_idx).field_union.count("id"));
-    EXPECT_TRUE(registry.at(org_idx).field_union.count("name"));
-    EXPECT_TRUE(registry.at(org_idx).field_union.count("tax_id"));
-    EXPECT_TRUE(registry.at(org_idx).field_union.count("employee_count"));
-    EXPECT_EQ(registry.at(org_idx).discriminator->field, "type");
-    EXPECT_EQ(registry.at(org_idx).discriminator->value, "org");
+    const auto& org_rt = registry.at(org_idx);
+    EXPECT_EQ(org_rt.count, 2u);
+    EXPECT_TRUE(autoschema::test::has_field(org_rt.field_union, "type", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(org_rt.field_union, "id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(org_rt.field_union, "name", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(org_rt.field_union, "tax_id", g_intern));
+    EXPECT_TRUE(autoschema::test::has_field(org_rt.field_union, "employee_count", g_intern));
+    EXPECT_EQ(org_rt.discriminator->field, "type");
+    EXPECT_EQ(org_rt.discriminator->value, "org");
 }
 
 TEST(RefinerIntegrationTest, NestedObjectsWithArrays) {
@@ -98,13 +104,13 @@ TEST(RefinerIntegrationTest, NestedObjectsWithArrays) {
         })")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int rc = refiner.refine(node_variants, collector.root());
     ASSERT_EQ(rc, 0);
 
@@ -140,13 +146,13 @@ TEST(RefinerIntegrationTest, SameAddressTypeMergedAcrossContexts) {
         })")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int rc = refiner.refine(node_variants, collector.root());
     ASSERT_EQ(rc, 0);
 
@@ -156,14 +162,15 @@ TEST(RefinerIntegrationTest, SameAddressTypeMergedAcrossContexts) {
     // Find the address type — it should have 2 contexts
     bool found_address_type = false;
     for (size_t i = 0; i < refiner.registry().size(); ++i) {
-        if (refiner.registry().at(i).contexts.size() == 2) {
+        const auto& rt = refiner.registry().at(i);
+        if (rt.contexts.size() == 2) {
             found_address_type = true;
             // Should have 4 objects total (2 shipping + 2 billing)
-            EXPECT_EQ(refiner.registry().at(i).count, 4u);
+            EXPECT_EQ(rt.count, 4u);
             // Should have street, city, zip
-            EXPECT_TRUE(refiner.registry().at(i).field_union.count("street"));
-            EXPECT_TRUE(refiner.registry().at(i).field_union.count("city"));
-            EXPECT_TRUE(refiner.registry().at(i).field_union.count("zip"));
+            EXPECT_TRUE(autoschema::test::has_field(rt.field_union, "street", g_intern));
+            EXPECT_TRUE(autoschema::test::has_field(rt.field_union, "city", g_intern));
+            EXPECT_TRUE(autoschema::test::has_field(rt.field_union, "zip", g_intern));
         }
     }
     EXPECT_TRUE(found_address_type);
@@ -188,13 +195,13 @@ TEST(RefinerIntegrationTest, ArrayElementTypeRefsPopulated) {
         })")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int rc = refiner.refine(node_variants, collector.root());
     ASSERT_EQ(rc, 0);
 
@@ -214,13 +221,13 @@ TEST(RefinerIntegrationTest, ArrayElementTypeRefsPopulated) {
     ASSERT_NE(item_idx, SIZE_MAX);
 
     // Root type: array_element_type_refs["orders"] = {order_idx}
-    auto root_ref = refiner.registry().at(root_idx).array_element_type_refs.find("orders");
+    auto root_ref = refiner.registry().at(root_idx).array_element_type_refs.find(g_intern.find("orders"));
     ASSERT_NE(root_ref, refiner.registry().at(root_idx).array_element_type_refs.end());
     ASSERT_EQ(root_ref->second.size(), 1u);
     EXPECT_EQ(root_ref->second[0], order_idx);
 
     // Order type: array_element_type_refs["items"] = {item_idx}
-    auto order_ref = refiner.registry().at(order_idx).array_element_type_refs.find("items");
+    auto order_ref = refiner.registry().at(order_idx).array_element_type_refs.find(g_intern.find("items"));
     ASSERT_NE(order_ref, refiner.registry().at(order_idx).array_element_type_refs.end());
     ASSERT_EQ(order_ref->second.size(), 1u);
     EXPECT_EQ(order_ref->second[0], item_idx);

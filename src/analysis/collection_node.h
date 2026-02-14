@@ -3,9 +3,10 @@
 
 #include "analysis/context_path.h"
 #include "analysis/scalar_accumulator.h"
+#include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 #include <map>
-#include <set>
+#include <unordered_map>
 #include <string>
 #include <vector>
 #include <memory>
@@ -13,10 +14,10 @@
 
 namespace autoschema {
 
-// An observation of a single object: its field names and raw field values.
+// An observation of a single object: its field IDs and raw field values.
 struct ObjectObservation {
-    std::set<std::string> field_names;
-    std::map<std::string, nlohmann::json> field_values;
+    std::vector<uint32_t> field_ids;  // sorted interned field name IDs
+    std::unordered_map<uint32_t, nlohmann::json> field_values;  // keyed by interned field ID
     std::string source_context;  // parent context path (for context splitting)
 };
 
@@ -26,7 +27,8 @@ public:
     explicit CollectionNode(ContextPath context);
 
     // Record that this location was visited with an object value.
-    void observe_object(const nlohmann::json& obj, const std::string& source_context = "");
+    void observe_object(const nlohmann::json& obj, StringInternTable& intern,
+                        const std::string& source_context = "");
 
     // Record that this location was visited with a scalar value.
     void observe_scalar(const nlohmann::json& value);

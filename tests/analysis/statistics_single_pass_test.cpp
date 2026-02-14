@@ -3,6 +3,8 @@
 #include "analysis/statistics.h"
 #include "analysis/type_registry.h"
 #include "analysis/collection_node.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::StatisticsComputer;
@@ -13,12 +15,10 @@ using autoschema::ContextPath;
 using autoschema::FieldDescriptor;
 using json = nlohmann::json;
 
-static ObjectObservation make_obs(std::set<std::string> fields,
-                                   std::map<std::string, json> values) {
-    ObjectObservation obs;
-    obs.field_names = std::move(fields);
-    obs.field_values = std::move(values);
-    return obs;
+static autoschema::StringInternTable g_intern;
+
+static ObjectObservation make_obs(const json& obj) {
+    return autoschema::test::make_obs(obj, g_intern);
 }
 
 // Populate object_ptrs from a stable owned vector.
@@ -38,57 +38,48 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // Type 0: referenced child type (for object ref and array element ref)
     RegisteredType child;
-    child.field_union = {"sku"};
+    child.field_union = autoschema::test::intern_fields({"sku"}, g_intern);
     child.count = 3;
     reg.add_type(std::move(child));
 
     // Type 1: complex parent type with every field type
     RegisteredType rt;
-    rt.field_union = {"name", "score", "active", "tags", "address", "maybe_null", "mixed"};
-    rt.field_type_refs["address"] = 0;  // object ref to type 0 (child)
-    rt.array_element_type_refs["tags"] = {};  // no element type refs (string array)
+    rt.field_union = autoschema::test::intern_fields({"name", "score", "active", "tags", "address", "maybe_null", "mixed"}, g_intern);
+    rt.field_type_refs[g_intern.intern("address")] = 0;  // object ref to type 0 (child)
+    rt.array_element_type_refs[g_intern.intern("tags")] = {};  // no element type refs (string array)
 
     std::vector<ObjectObservation> owned;
 
     // Object 1: all fields present
-    owned.push_back(make_obs(
-        {"name", "score", "active", "tags", "address", "maybe_null", "mixed"},
-        {
-            {"name", "Alice"},
-            {"score", 95.5},
-            {"active", true},
-            {"tags", json::array({"a", "b"})},
-            {"address", json::object({{"sku", "X"}})},
-            {"maybe_null", nullptr},
-            {"mixed", "text"}
-        }
-    ));
+    owned.push_back(make_obs({
+        {"name", "Alice"},
+        {"score", 95.5},
+        {"active", true},
+        {"tags", json::array({"a", "b"})},
+        {"address", json::object({{"sku", "X"}})},
+        {"maybe_null", nullptr},
+        {"mixed", "text"}
+    }));
 
     // Object 2: some fields absent, different values
-    owned.push_back(make_obs(
-        {"name", "score", "active", "tags", "mixed"},
-        {
-            {"name", "Bob"},
-            {"score", 88.0},
-            {"active", false},
-            {"tags", json::array({"c", "d", "e"})},
-            {"mixed", 42}
-        }
-    ));
+    owned.push_back(make_obs({
+        {"name", "Bob"},
+        {"score", 88.0},
+        {"active", false},
+        {"tags", json::array({"c", "d", "e"})},
+        {"mixed", 42}
+    }));
 
     // Object 3: another variation
-    owned.push_back(make_obs(
-        {"name", "score", "active", "tags", "address", "maybe_null", "mixed"},
-        {
-            {"name", "Carol"},
-            {"score", 100.0},
-            {"active", true},
-            {"tags", json::array({"f"})},
-            {"address", json::object({{"sku", "Y"}})},
-            {"maybe_null", "not null"},
-            {"mixed", "more text"}
-        }
-    ));
+    owned.push_back(make_obs({
+        {"name", "Carol"},
+        {"score", 100.0},
+        {"active", true},
+        {"tags", json::array({"f"})},
+        {"address", json::object({{"sku", "Y"}})},
+        {"maybe_null", "not null"},
+        {"mixed", "more text"}
+    }));
 
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -101,7 +92,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // name: string, all present
     {
-        const auto& fd = type.field_descriptors.at("name");
+        const auto& fd = type.field_descriptors.at(g_intern.find("name"));
         EXPECT_DOUBLE_EQ(fd.presence, 1.0);
         EXPECT_EQ(fd.count, 3u);
         EXPECT_TRUE(fd.is_uniform_type);
@@ -114,7 +105,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // score: float (not all integers), all present
     {
-        const auto& fd = type.field_descriptors.at("score");
+        const auto& fd = type.field_descriptors.at(g_intern.find("score"));
         EXPECT_DOUBLE_EQ(fd.presence, 1.0);
         EXPECT_EQ(fd.count, 3u);
         EXPECT_TRUE(fd.has_number_stats);
@@ -126,7 +117,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // active: boolean, all present
     {
-        const auto& fd = type.field_descriptors.at("active");
+        const auto& fd = type.field_descriptors.at(g_intern.find("active"));
         EXPECT_DOUBLE_EQ(fd.presence, 1.0);
         EXPECT_TRUE(fd.has_boolean_stats);
         EXPECT_NEAR(fd.true_rate, 2.0 / 3.0, 0.001);
@@ -134,7 +125,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // tags: array of strings, all present
     {
-        const auto& fd = type.field_descriptors.at("tags");
+        const auto& fd = type.field_descriptors.at(g_intern.find("tags"));
         EXPECT_DOUBLE_EQ(fd.presence, 1.0);
         EXPECT_TRUE(fd.has_array_stats);
         EXPECT_EQ(fd.length_min, 1u);
@@ -146,7 +137,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // address: object ref, present in 2/3
     {
-        const auto& fd = type.field_descriptors.at("address");
+        const auto& fd = type.field_descriptors.at(g_intern.find("address"));
         EXPECT_NEAR(fd.presence, 2.0 / 3.0, 0.001);
         EXPECT_TRUE(fd.is_uniform_type);
         EXPECT_FALSE(fd.uniform_type.is_primitive);
@@ -155,7 +146,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // maybe_null: mixed string+null (1 null, 1 string in 2 present out of 3 total)
     {
-        const auto& fd = type.field_descriptors.at("maybe_null");
+        const auto& fd = type.field_descriptors.at(g_intern.find("maybe_null"));
         EXPECT_NEAR(fd.presence, 2.0 / 3.0, 0.001);
         EXPECT_FALSE(fd.is_uniform_type);
         ASSERT_EQ(fd.mixed_types.size(), 2u);
@@ -163,7 +154,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
 
     // mixed: string in obj1+obj3, number in obj2
     {
-        const auto& fd = type.field_descriptors.at("mixed");
+        const auto& fd = type.field_descriptors.at(g_intern.find("mixed"));
         EXPECT_DOUBLE_EQ(fd.presence, 1.0);
         EXPECT_FALSE(fd.is_uniform_type);
         EXPECT_TRUE(fd.has_string_stats);

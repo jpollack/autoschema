@@ -7,8 +7,9 @@ using json = nlohmann::json;
 
 namespace autoschema {
 
-JsonSchemaSerializer::JsonSchemaSerializer(const JsonSchemaConfig& config)
-    : config_(config) {}
+JsonSchemaSerializer::JsonSchemaSerializer(const StringInternTable& intern,
+                                           const JsonSchemaConfig& config)
+    : intern_(intern), config_(config) {}
 
 std::string JsonSchemaSerializer::format_string(InputFormat format) {
     switch (format) {
@@ -206,7 +207,8 @@ json JsonSchemaSerializer::type_to_schema(const RegisteredType& rt,
     json properties = json::object();
     json required_arr = json::array();
 
-    for (const auto& [field_name, fd] : rt.field_descriptors) {
+    for (const auto& [field_id, fd] : rt.field_descriptors) {
+        const std::string& field_name = intern_.resolve(field_id);
         properties[field_name] = field_to_schema(fd, type_names);
 
         if (fd.presence >= config_.required_threshold) {

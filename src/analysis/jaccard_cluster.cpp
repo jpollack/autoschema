@@ -1,24 +1,37 @@
 // src/analysis/jaccard_cluster.cpp
 #include "analysis/jaccard_cluster.h"
+#include <algorithm>
 #include <map>
 #include <queue>
+#include <set>
 
 namespace autoschema {
 
 void IndexCluster::compute_field_union(const std::vector<ObjectObservation>& objects) {
-    field_union.clear();
+    std::set<uint32_t> ids;
     for (size_t idx : object_indices) {
-        field_union.insert(objects[idx].field_names.begin(),
-                           objects[idx].field_names.end());
+        ids.insert(objects[idx].field_ids.begin(),
+                   objects[idx].field_ids.end());
     }
+    field_union.assign(ids.begin(), ids.end());
 }
 
-double jaccard_similarity(const std::set<std::string>& a, const std::set<std::string>& b) {
+double jaccard_similarity(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
     if (a.empty() && b.empty()) return 1.0;
 
+    // Merge-style scan on sorted integer vectors
     size_t intersection_size = 0;
-    for (const auto& s : a) {
-        if (b.count(s)) ++intersection_size;
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i] == b[j]) {
+            ++intersection_size;
+            ++i;
+            ++j;
+        } else if (a[i] < b[j]) {
+            ++i;
+        } else {
+            ++j;
+        }
     }
 
     size_t union_size = a.size() + b.size() - intersection_size;
@@ -33,13 +46,13 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
 
     // Step 1: Group objects with identical field sets (deduplication optimization).
     struct FieldSetGroup {
-        std::set<std::string> field_set;
+        std::vector<uint32_t> field_set;  // sorted
         std::vector<size_t> object_indices;
     };
 
-    std::map<std::set<std::string>, std::vector<size_t>> field_set_map;
+    std::map<std::vector<uint32_t>, std::vector<size_t>> field_set_map;
     for (size_t i = 0; i < objects.size(); ++i) {
-        field_set_map[objects[i].field_names].push_back(i);
+        field_set_map[objects[i].field_ids].push_back(i);
     }
 
     // Build groups
@@ -62,7 +75,7 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
     }
 
     // Each cluster's current field-set union.
-    std::vector<std::set<std::string>> cluster_field_unions(n);
+    std::vector<std::vector<uint32_t>> cluster_field_unions(n);
     for (size_t i = 0; i < n; ++i) {
         cluster_field_unions[i] = groups[i].field_set;
     }
@@ -97,8 +110,7 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
         // Skip if either cluster was already merged away.
         if (!active[ci] || !active[cj]) continue;
 
-        // Stale check: the similarity in the heap may be outdated because
-        // ci's field union grew from a prior merge. Recompute and verify.
+        // Stale check: recompute and verify.
         double current_sim = jaccard_similarity(cluster_field_unions[ci], cluster_field_unions[cj]);
         if (current_sim < threshold) continue;
 
@@ -106,9 +118,12 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
         for (size_t gi : cluster_members[cj]) {
             cluster_members[ci].push_back(gi);
         }
-        cluster_field_unions[ci].insert(
-            cluster_field_unions[cj].begin(),
-            cluster_field_unions[cj].end());
+        // Union of sorted vectors
+        std::vector<uint32_t> merged;
+        std::set_union(cluster_field_unions[ci].begin(), cluster_field_unions[ci].end(),
+                       cluster_field_unions[cj].begin(), cluster_field_unions[cj].end(),
+                       std::back_inserter(merged));
+        cluster_field_unions[ci] = std::move(merged);
         active[cj] = false;
 
         // Push updated similarities between merged ci and all other active clusters.

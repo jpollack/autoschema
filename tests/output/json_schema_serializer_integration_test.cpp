@@ -10,10 +10,13 @@
 #include "analysis/variant_detector.h"
 #include "analysis/refiner.h"
 #include "analysis/statistics.h"
+#include "analysis/string_intern.h"
 #include "output/json_schema_serializer.h"
 
 using json = nlohmann::json;
 using namespace autoschema;
+
+static StringInternTable g_intern;
 
 #ifndef TEST_DATA_DIR
 #define TEST_DATA_DIR "test_data"
@@ -36,14 +39,14 @@ json run_pipeline_json_schema(const std::string& input_file,
     int rc = parse_json(content, result, error);
     if (rc != 0) return json();
 
-    Collector collector;
+    Collector collector(g_intern);
     rc = collector.collect(result.records);
     if (rc != 0) return json();
 
-    VariantDetector vd(0.8);
+    VariantDetector vd(g_intern, 0.8);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     rc = refiner.refine(node_variants, collector.root());
     if (rc != 0) return json();
 
@@ -52,7 +55,7 @@ json run_pipeline_json_schema(const std::string& input_file,
     rc = sc.compute(reg);
     if (rc != 0) return json();
 
-    JsonSchemaSerializer js(js_config);
+    JsonSchemaSerializer js(g_intern, js_config);
     return js.serialize(reg, result.records.size(), result.format);
 }
 

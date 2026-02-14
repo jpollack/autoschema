@@ -4,8 +4,10 @@
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
 #include "analysis/refiner.h"
+#include "analysis/string_intern.h"
 #include "parser/json_parser.h"
 #include "parser/input_reader.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <string>
@@ -24,15 +26,16 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     ASSERT_EQ(result.records.size(), 4u);
 
     // Pass 1: Collect
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(result.records), 0);
 
     // Pass 2: Variant detection
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
     // Pass 3: Refinement
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     // Pass 4: Statistics
@@ -60,13 +63,13 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     EXPECT_EQ(user.count, 2u);
 
     // email field should have format "email"
-    ASSERT_TRUE(user.field_descriptors.count("email"));
-    EXPECT_EQ(user.field_descriptors.at("email").format, "email");
-    EXPECT_DOUBLE_EQ(user.field_descriptors.at("email").presence, 1.0);
+    ASSERT_TRUE(user.field_descriptors.count(intern.find("email")));
+    EXPECT_EQ(user.field_descriptors.at(intern.find("email")).format, "email");
+    EXPECT_DOUBLE_EQ(user.field_descriptors.at(intern.find("email")).presence, 1.0);
 
     // age field should be integer with correct stats
-    ASSERT_TRUE(user.field_descriptors.count("age"));
-    const auto& age_fd = user.field_descriptors.at("age");
+    ASSERT_TRUE(user.field_descriptors.count(intern.find("age")));
+    const auto& age_fd = user.field_descriptors.at(intern.find("age"));
     EXPECT_TRUE(age_fd.has_number_stats);
     EXPECT_TRUE(age_fd.is_integer);
     EXPECT_DOUBLE_EQ(age_fd.num_min, 25.0);
@@ -76,20 +79,20 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     EXPECT_EQ(age_fd.uniform_type.primitive_name, "integer");
 
     // phone field: present in 1 of 2 users
-    ASSERT_TRUE(user.field_descriptors.count("phone"));
-    EXPECT_DOUBLE_EQ(user.field_descriptors.at("phone").presence, 0.5);
+    ASSERT_TRUE(user.field_descriptors.count(intern.find("phone")));
+    EXPECT_DOUBLE_EQ(user.field_descriptors.at(intern.find("phone")).presence, 0.5);
 
     // type field: constant "user"
-    ASSERT_TRUE(user.field_descriptors.count("type"));
-    EXPECT_EQ(user.field_descriptors.at("type").unique_values, 1u);
+    ASSERT_TRUE(user.field_descriptors.count(intern.find("type")));
+    EXPECT_EQ(user.field_descriptors.at(intern.find("type")).unique_values, 1u);
 
     // Org type checks
     const auto& org = reg.at(org_idx);
     EXPECT_EQ(org.count, 2u);
 
     // employee_count should be integer
-    ASSERT_TRUE(org.field_descriptors.count("employee_count"));
-    const auto& ec_fd = org.field_descriptors.at("employee_count");
+    ASSERT_TRUE(org.field_descriptors.count(intern.find("employee_count")));
+    const auto& ec_fd = org.field_descriptors.at(intern.find("employee_count"));
     EXPECT_TRUE(ec_fd.has_number_stats);
     EXPECT_TRUE(ec_fd.is_integer);
     EXPECT_DOUBLE_EQ(ec_fd.num_min, 50.0);
@@ -97,9 +100,9 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     EXPECT_DOUBLE_EQ(ec_fd.num_mean, 275.0);
 
     // tax_id should be a string
-    ASSERT_TRUE(org.field_descriptors.count("tax_id"));
-    EXPECT_TRUE(org.field_descriptors.at("tax_id").has_string_stats);
-    EXPECT_EQ(org.field_descriptors.at("tax_id").unique_values, 2u);
+    ASSERT_TRUE(org.field_descriptors.count(intern.find("tax_id")));
+    EXPECT_TRUE(org.field_descriptors.at(intern.find("tax_id")).has_string_stats);
+    EXPECT_EQ(org.field_descriptors.at(intern.find("tax_id")).unique_values, 2u);
 }
 
 TEST(StatisticsIntegrationTest, NestedObjectWithArrays) {
@@ -109,13 +112,14 @@ TEST(StatisticsIntegrationTest, NestedObjectWithArrays) {
         json::parse(R"({"name":"Order2","items":[{"sku":"C","qty":3}],"total":75.25})")
     };
 
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(records), 0);
 
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     TypeRegistry& reg = refiner.registry_mut();
@@ -135,14 +139,14 @@ TEST(StatisticsIntegrationTest, NestedObjectWithArrays) {
     ASSERT_NE(order_idx, SIZE_MAX);
 
     // items field should have array stats
-    const auto& items_fd = reg.at(order_idx).field_descriptors.at("items");
+    const auto& items_fd = reg.at(order_idx).field_descriptors.at(intern.find("items"));
     EXPECT_TRUE(items_fd.has_array_stats);
     EXPECT_EQ(items_fd.length_min, 1u);
     EXPECT_EQ(items_fd.length_max, 2u);
     EXPECT_DOUBLE_EQ(items_fd.length_mean, 1.5);
 
     // total field should be number (float)
-    const auto& total_fd = reg.at(order_idx).field_descriptors.at("total");
+    const auto& total_fd = reg.at(order_idx).field_descriptors.at(intern.find("total"));
     EXPECT_TRUE(total_fd.has_number_stats);
     EXPECT_FALSE(total_fd.is_integer);
     EXPECT_DOUBLE_EQ(total_fd.num_min, 75.25);
@@ -170,13 +174,14 @@ TEST(StatisticsIntegrationTest, AllFieldTypesPresent) {
         })")
     };
 
-    Collector collector;
+    StringInternTable intern;
+    Collector collector(intern);
     ASSERT_EQ(collector.collect(records), 0);
 
-    VariantDetector vd;
+    VariantDetector vd(intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(intern);
     ASSERT_EQ(refiner.refine(node_variants, collector.root()), 0);
 
     TypeRegistry& reg = refiner.registry_mut();
@@ -193,13 +198,13 @@ TEST(StatisticsIntegrationTest, AllFieldTypesPresent) {
     ASSERT_NE(root_idx, SIZE_MAX);
 
     const auto& rt = reg.at(root_idx);
-    EXPECT_TRUE(rt.field_descriptors.at("name").has_string_stats);
-    EXPECT_TRUE(rt.field_descriptors.at("score").has_number_stats);
-    EXPECT_TRUE(rt.field_descriptors.at("active").has_boolean_stats);
-    EXPECT_TRUE(rt.field_descriptors.at("tags").has_array_stats);
+    EXPECT_TRUE(rt.field_descriptors.at(intern.find("name")).has_string_stats);
+    EXPECT_TRUE(rt.field_descriptors.at(intern.find("score")).has_number_stats);
+    EXPECT_TRUE(rt.field_descriptors.at(intern.find("active")).has_boolean_stats);
+    EXPECT_TRUE(rt.field_descriptors.at(intern.find("tags")).has_array_stats);
 
     // note: null in first record, string in second => mixed types
-    const auto& note_fd = rt.field_descriptors.at("note");
+    const auto& note_fd = rt.field_descriptors.at(intern.find("note"));
     EXPECT_FALSE(note_fd.is_uniform_type);
     EXPECT_TRUE(note_fd.has_string_stats);
 }

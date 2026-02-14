@@ -1,16 +1,20 @@
 // src/analysis/collection_node.cpp
 #include "analysis/collection_node.h"
+#include <algorithm>
 
 namespace autoschema {
 
 CollectionNode::CollectionNode(ContextPath context) : context_(std::move(context)) {}
 
-void CollectionNode::observe_object(const nlohmann::json& obj, const std::string& source_context) {
+void CollectionNode::observe_object(const nlohmann::json& obj, StringInternTable& intern,
+                                     const std::string& source_context) {
     ObjectObservation obs;
     for (auto& [key, val] : obj.items()) {
-        obs.field_names.insert(key);
-        obs.field_values[key] = val;
+        uint32_t id = intern.intern(key);
+        obs.field_ids.push_back(id);
+        obs.field_values[id] = val;
     }
+    std::sort(obs.field_ids.begin(), obs.field_ids.end());
     obs.source_context = source_context;
     objects_.push_back(std::move(obs));
 }

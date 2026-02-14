@@ -7,9 +7,10 @@
 
 namespace autoschema {
 
-VariantDetector::VariantDetector(double jaccard_threshold, size_t max_depth,
+VariantDetector::VariantDetector(const StringInternTable& intern,
+                                 double jaccard_threshold, size_t max_depth,
                                  const DiscriminatorConfig& dc)
-    : threshold_(jaccard_threshold), max_depth_(max_depth), disc_config_(dc) {}
+    : intern_(intern), threshold_(jaccard_threshold), max_depth_(max_depth), disc_config_(dc) {}
 
 std::vector<IndexCluster> VariantDetector::detect_variants(
     const std::vector<ObjectObservation>& objects) const {
@@ -17,15 +18,16 @@ std::vector<IndexCluster> VariantDetector::detect_variants(
     if (objects.empty()) return {};
 
     // Step 1: Try discriminator detection (the clean case)
-    auto disc_field = find_discriminator(objects, disc_config_);
-    if (disc_field.has_value()) {
-        auto partitions = partition_by_field(objects, *disc_field);
+    auto disc_field_id = find_discriminator(objects, intern_, disc_config_);
+    if (disc_field_id.has_value()) {
+        auto partitions = partition_by_field(objects, *disc_field_id);
+        const std::string& disc_field_name = intern_.resolve(*disc_field_id);
         std::vector<IndexCluster> clusters;
         for (auto& [value, group_indices] : partitions) {
             if (value.empty()) continue;  // skip objects missing the discriminator
             IndexCluster ic;
             ic.object_indices = std::move(group_indices);
-            ic.discriminator = Discriminator{*disc_field, value};
+            ic.discriminator = Discriminator{disc_field_name, value};
             ic.compute_field_union(objects);
             clusters.push_back(std::move(ic));
         }
@@ -59,7 +61,7 @@ std::vector<IndexCluster> VariantDetector::detect_variants(
     // Step 3: Value-based refinement within each cluster
     std::vector<IndexCluster> refined;
     for (const auto& cluster : clusters) {
-        auto sub_clusters = refine_by_values(cluster, objects, disc_config_);
+        auto sub_clusters = refine_by_values(cluster, objects, intern_, disc_config_);
         for (auto& sc : sub_clusters) {
             refined.push_back(std::move(sc));
         }

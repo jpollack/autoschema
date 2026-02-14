@@ -17,15 +17,15 @@ namespace autoschema {
 int StatisticsComputer::compute(TypeRegistry& registry) {
     for (size_t i = 0; i < registry.size(); ++i) {
         auto& type = registry.at_mut(i);
-        for (const auto& field_name : type.field_union) {
-            compute_field_stats(type, field_name);
+        for (uint32_t field_id : type.field_union) {
+            compute_field_stats(type, field_id);
         }
     }
     return 0;
 }
 
 void StatisticsComputer::compute_field_stats(RegisteredType& type,
-                                              const std::string& field_name) {
+                                              uint32_t field_id) {
     FieldDescriptor fd;
 
     // --- Single-pass accumulators ---
@@ -62,7 +62,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     // --- Single pass over type.object_ptrs ---
     for (const auto* obs_ptr : type.object_ptrs) {
         const auto& obs = *obs_ptr;
-        auto vit = obs.field_values.find(field_name);
+        auto vit = obs.field_values.find(field_id);
         if (vit == obs.field_values.end()) continue;
         present_count++;
 
@@ -132,7 +132,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.uniform_type.is_primitive = true;
         fd.uniform_type.primitive_name = type_counts[0].first;
         if (type_counts[0].first == "object") {
-            auto ref_it = type.field_type_refs.find(field_name);
+            auto ref_it = type.field_type_refs.find(field_id);
             if (ref_it != type.field_type_refs.end()) {
                 fd.uniform_type.is_primitive = false;
                 fd.uniform_type.type_index = ref_it->second;
@@ -145,7 +145,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         tf.type_ref.is_primitive = true;
         tf.type_ref.primitive_name = type_counts[0].first;
         if (type_counts[0].first == "object") {
-            auto ref_it = type.field_type_refs.find(field_name);
+            auto ref_it = type.field_type_refs.find(field_id);
             if (ref_it != type.field_type_refs.end()) {
                 tf.type_ref.is_primitive = false;
                 tf.type_ref.type_index = ref_it->second;
@@ -257,7 +257,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             }
             const std::string elem_type_name = type_names[type_idx];
             if (elem_type_name == "object") {
-                auto ref_it = type.array_element_type_refs.find(field_name);
+                auto ref_it = type.array_element_type_refs.find(field_id);
                 if (ref_it != type.array_element_type_refs.end() && ref_it->second.size() == 1) {
                     fd.uniform_element_type.is_primitive = false;
                     fd.uniform_element_type.type_index = ref_it->second[0];
@@ -284,7 +284,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
                 if (elem_type_counts[k] == 0) continue;
                 const std::string tname = type_names[k];
                 if (tname == "object") {
-                    auto ref_it = type.array_element_type_refs.find(field_name);
+                    auto ref_it = type.array_element_type_refs.find(field_id);
                     if (ref_it != type.array_element_type_refs.end()) {
                         double per_type_count = static_cast<double>(elem_type_counts[k]) /
                                                 static_cast<double>(ref_it->second.size());
@@ -316,7 +316,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.uniform_type.primitive_name = "integer";
     }
 
-    type.field_descriptors[field_name] = std::move(fd);
+    type.field_descriptors[field_id] = std::move(fd);
 }
 
 } // namespace autoschema

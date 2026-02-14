@@ -2,6 +2,7 @@
 #pragma once
 
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
 #include "parser/parse_result.h"
 #include <nlohmann/json.hpp>
 #include <string>
@@ -16,7 +17,8 @@ struct JsonSchemaConfig {
 
 class JsonSchemaSerializer {
 public:
-    explicit JsonSchemaSerializer(const JsonSchemaConfig& config = {});
+    explicit JsonSchemaSerializer(const StringInternTable& intern,
+                                  const JsonSchemaConfig& config = {});
 
     nlohmann::json serialize(const TypeRegistry& registry,
                              size_t total_records,
@@ -42,6 +44,7 @@ private:
     // Convert InputFormat to string
     static std::string format_string(InputFormat format);
 
+    const StringInternTable& intern_;
     JsonSchemaConfig config_;
 };
 

@@ -3,6 +3,8 @@
 #include "analysis/statistics.h"
 #include "analysis/type_registry.h"
 #include "analysis/collection_node.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::StatisticsComputer;
@@ -13,12 +15,10 @@ using autoschema::ContextPath;
 using autoschema::FieldDescriptor;
 using json = nlohmann::json;
 
-static ObjectObservation make_obs(std::set<std::string> fields,
-                                   std::map<std::string, json> values) {
-    ObjectObservation obs;
-    obs.field_names = std::move(fields);
-    obs.field_values = std::move(values);
-    return obs;
+static autoschema::StringInternTable g_intern;
+
+static ObjectObservation make_obs(const json& obj) {
+    return autoschema::test::make_obs(obj, g_intern);
 }
 
 // Populate object_ptrs from a stable owned vector.
@@ -40,10 +40,10 @@ TEST(StatisticsComputerTest, EmptyRegistry) {
 TEST(StatisticsComputerTest, PresenceRate_AllPresent) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"name", "age"};
+    rt.field_union = autoschema::test::intern_fields({"name", "age"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"name", "age"}, {{"name", "Alice"}, {"age", 30}}),
-        make_obs({"name", "age"}, {{"name", "Bob"}, {"age", 25}})
+        make_obs({{"name", "Alice"}, {"age", 30}}),
+        make_obs({{"name", "Bob"}, {"age", 25}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -52,11 +52,11 @@ TEST(StatisticsComputerTest, PresenceRate_AllPresent) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd_name = reg.at(0).field_descriptors.at("name");
+    const auto& fd_name = reg.at(0).field_descriptors.at(g_intern.find("name"));
     EXPECT_DOUBLE_EQ(fd_name.presence, 1.0);
     EXPECT_EQ(fd_name.count, 2u);
 
-    const auto& fd_age = reg.at(0).field_descriptors.at("age");
+    const auto& fd_age = reg.at(0).field_descriptors.at(g_intern.find("age"));
     EXPECT_DOUBLE_EQ(fd_age.presence, 1.0);
     EXPECT_EQ(fd_age.count, 2u);
 }
@@ -64,12 +64,12 @@ TEST(StatisticsComputerTest, PresenceRate_AllPresent) {
 TEST(StatisticsComputerTest, PresenceRate_OptionalField) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"name", "phone"};
+    rt.field_union = autoschema::test::intern_fields({"name", "phone"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"name", "phone"}, {{"name", "Alice"}, {"phone", "+1-555"}}),
-        make_obs({"name"}, {{"name", "Bob"}}),
-        make_obs({"name"}, {{"name", "Carol"}}),
-        make_obs({"name", "phone"}, {{"name", "Dave"}, {"phone", "+1-666"}})
+        make_obs({{"name", "Alice"}, {"phone", "+1-555"}}),
+        make_obs({{"name", "Bob"}}),
+        make_obs({{"name", "Carol"}}),
+        make_obs({{"name", "Dave"}, {"phone", "+1-666"}})
     };
     set_ptrs(rt, owned);
     rt.count = 4;
@@ -78,17 +78,17 @@ TEST(StatisticsComputerTest, PresenceRate_OptionalField) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at("name").presence, 1.0);
-    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at("phone").presence, 0.5);
+    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("name")).presence, 1.0);
+    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("phone")).presence, 0.5);
 }
 
 TEST(StatisticsComputerTest, NullValuesNotCounted) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"name"};
+    rt.field_union = autoschema::test::intern_fields({"name"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"name"}, {{"name", "Alice"}}),
-        make_obs({"name"}, {{"name", nullptr}})
+        make_obs({{"name", "Alice"}}),
+        make_obs({{"name", nullptr}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -98,8 +98,8 @@ TEST(StatisticsComputerTest, NullValuesNotCounted) {
     EXPECT_EQ(sc.compute(reg), 0);
 
     // Presence is 1.0 (field present in both), but count is 1 (only non-null)
-    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at("name").presence, 1.0);
-    EXPECT_EQ(reg.at(0).field_descriptors.at("name").count, 1u);
+    EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("name")).presence, 1.0);
+    EXPECT_EQ(reg.at(0).field_descriptors.at(g_intern.find("name")).count, 1u);
 }
 
 // --- Task 7: String statistics tests ---
@@ -107,11 +107,11 @@ TEST(StatisticsComputerTest, NullValuesNotCounted) {
 TEST(StatisticsComputerTest, StringStats_Basic) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"name"};
+    rt.field_union = autoschema::test::intern_fields({"name"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"name"}, {{"name", "Alice"}}),
-        make_obs({"name"}, {{"name", "Bob"}}),
-        make_obs({"name"}, {{"name", "Carol"}})
+        make_obs({{"name", "Alice"}}),
+        make_obs({{"name", "Bob"}}),
+        make_obs({{"name", "Carol"}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -120,7 +120,7 @@ TEST(StatisticsComputerTest, StringStats_Basic) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("name");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("name"));
     EXPECT_TRUE(fd.has_string_stats);
     EXPECT_EQ(fd.unique_values, 3u);
     EXPECT_EQ(fd.min_length, 3u);  // "Bob"
@@ -132,10 +132,10 @@ TEST(StatisticsComputerTest, StringStats_Basic) {
 TEST(StatisticsComputerTest, StringStats_FormatDetection) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"email"};
+    rt.field_union = autoschema::test::intern_fields({"email"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"email"}, {{"email", "alice@example.com"}}),
-        make_obs({"email"}, {{"email", "bob@example.com"}})
+        make_obs({{"email", "alice@example.com"}}),
+        make_obs({{"email", "bob@example.com"}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -144,22 +144,22 @@ TEST(StatisticsComputerTest, StringStats_FormatDetection) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("email");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("email"));
     EXPECT_EQ(fd.format, "email");
 }
 
 TEST(StatisticsComputerTest, StringStats_Categorical) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"status"};
+    rt.field_union = autoschema::test::intern_fields({"status"}, g_intern);
     // 100 objects: 60 active, 30 inactive, 10 pending
     std::vector<ObjectObservation> owned;
     for (int i = 0; i < 60; ++i)
-        owned.push_back(make_obs({"status"}, {{"status", "active"}}));
+        owned.push_back(make_obs({{"status", "active"}}));
     for (int i = 0; i < 30; ++i)
-        owned.push_back(make_obs({"status"}, {{"status", "inactive"}}));
+        owned.push_back(make_obs({{"status", "inactive"}}));
     for (int i = 0; i < 10; ++i)
-        owned.push_back(make_obs({"status"}, {{"status", "pending"}}));
+        owned.push_back(make_obs({{"status", "pending"}}));
     set_ptrs(rt, owned);
     rt.count = 100;
     reg.add_type(std::move(rt));
@@ -167,7 +167,7 @@ TEST(StatisticsComputerTest, StringStats_Categorical) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("status");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("status"));
     EXPECT_EQ(fd.unique_values, 3u);
     // Categorical: 3 unique values in 100 records, ratio = 0.03 < 0.05
     EXPECT_FALSE(fd.value_distribution.empty());
@@ -179,11 +179,11 @@ TEST(StatisticsComputerTest, StringStats_Categorical) {
 TEST(StatisticsComputerTest, StringStats_SampleValues) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"id"};
+    rt.field_union = autoschema::test::intern_fields({"id"}, g_intern);
     std::vector<ObjectObservation> owned;
     for (int i = 0; i < 20; ++i) {
         std::string id = "id_" + std::to_string(i);
-        owned.push_back(make_obs({"id"}, {{"id", id}}));
+        owned.push_back(make_obs({{"id", id}}));
     }
     set_ptrs(rt, owned);
     rt.count = 20;
@@ -193,7 +193,7 @@ TEST(StatisticsComputerTest, StringStats_SampleValues) {
     sc.set_sample_count(5);
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("id");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("id"));
     EXPECT_EQ(fd.sample_values.size(), 5u);
     // Freeform: 20 unique values, no value_distribution
     EXPECT_TRUE(fd.value_distribution.empty());
@@ -202,11 +202,11 @@ TEST(StatisticsComputerTest, StringStats_SampleValues) {
 TEST(StatisticsComputerTest, StringStats_Constant) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"type"};
+    rt.field_union = autoschema::test::intern_fields({"type"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"type"}, {{"type", "user"}}),
-        make_obs({"type"}, {{"type", "user"}}),
-        make_obs({"type"}, {{"type", "user"}})
+        make_obs({{"type", "user"}}),
+        make_obs({{"type", "user"}}),
+        make_obs({{"type", "user"}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -215,7 +215,7 @@ TEST(StatisticsComputerTest, StringStats_Constant) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("type");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("type"));
     EXPECT_EQ(fd.unique_values, 1u);
     EXPECT_FALSE(fd.value_distribution.empty());
     EXPECT_DOUBLE_EQ(fd.value_distribution.at("user"), 1.0);
@@ -226,11 +226,11 @@ TEST(StatisticsComputerTest, StringStats_Constant) {
 TEST(StatisticsComputerTest, NumberStats_Integer) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"age"};
+    rt.field_union = autoschema::test::intern_fields({"age"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"age"}, {{"age", 30}}),
-        make_obs({"age"}, {{"age", 25}}),
-        make_obs({"age"}, {{"age", 35}})
+        make_obs({{"age", 30}}),
+        make_obs({{"age", 25}}),
+        make_obs({{"age", 35}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -239,7 +239,7 @@ TEST(StatisticsComputerTest, NumberStats_Integer) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("age");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("age"));
     EXPECT_TRUE(fd.has_number_stats);
     EXPECT_DOUBLE_EQ(fd.num_min, 25.0);
     EXPECT_DOUBLE_EQ(fd.num_max, 35.0);
@@ -254,11 +254,11 @@ TEST(StatisticsComputerTest, NumberStats_Integer) {
 TEST(StatisticsComputerTest, NumberStats_Float) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"score"};
+    rt.field_union = autoschema::test::intern_fields({"score"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"score"}, {{"score", 1.5}}),
-        make_obs({"score"}, {{"score", 2.5}}),
-        make_obs({"score"}, {{"score", 3.0}})
+        make_obs({{"score", 1.5}}),
+        make_obs({{"score", 2.5}}),
+        make_obs({{"score", 3.0}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -267,7 +267,7 @@ TEST(StatisticsComputerTest, NumberStats_Float) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("score");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("score"));
     EXPECT_TRUE(fd.has_number_stats);
     EXPECT_DOUBLE_EQ(fd.num_min, 1.5);
     EXPECT_DOUBLE_EQ(fd.num_max, 3.0);
@@ -278,12 +278,12 @@ TEST(StatisticsComputerTest, NumberStats_Float) {
 TEST(StatisticsComputerTest, BooleanStats) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"active"};
+    rt.field_union = autoschema::test::intern_fields({"active"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"active"}, {{"active", true}}),
-        make_obs({"active"}, {{"active", true}}),
-        make_obs({"active"}, {{"active", false}}),
-        make_obs({"active"}, {{"active", true}})
+        make_obs({{"active", true}}),
+        make_obs({{"active", true}}),
+        make_obs({{"active", false}}),
+        make_obs({{"active", true}})
     };
     set_ptrs(rt, owned);
     rt.count = 4;
@@ -292,7 +292,7 @@ TEST(StatisticsComputerTest, BooleanStats) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("active");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("active"));
     EXPECT_TRUE(fd.has_boolean_stats);
     EXPECT_DOUBLE_EQ(fd.true_rate, 0.75);
     EXPECT_TRUE(fd.is_uniform_type);
@@ -302,11 +302,11 @@ TEST(StatisticsComputerTest, BooleanStats) {
 TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"nickname"};
+    rt.field_union = autoschema::test::intern_fields({"nickname"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"nickname"}, {{"nickname", "Al"}}),
-        make_obs({"nickname"}, {{"nickname", nullptr}}),
-        make_obs({"nickname"}, {{"nickname", "Bob"}})
+        make_obs({{"nickname", "Al"}}),
+        make_obs({{"nickname", nullptr}}),
+        make_obs({{"nickname", "Bob"}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -315,7 +315,7 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("nickname");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("nickname"));
     EXPECT_FALSE(fd.is_uniform_type);
     ASSERT_EQ(fd.mixed_types.size(), 2u);
     // First should be string, second null (by construction in the code)
@@ -331,10 +331,10 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
 TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"value"};
+    rt.field_union = autoschema::test::intern_fields({"value"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"value"}, {{"value", "text"}}),
-        make_obs({"value"}, {{"value", 42}})
+        make_obs({{"value", "text"}}),
+        make_obs({{"value", 42}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -343,7 +343,7 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("value");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("value"));
     EXPECT_FALSE(fd.is_uniform_type);
     ASSERT_EQ(fd.mixed_types.size(), 2u);
     EXPECT_EQ(fd.mixed_types[0].type_ref.primitive_name, "string");
@@ -360,23 +360,23 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
 
     // Type 0: parent with an "address" field pointing to type 1
     RegisteredType parent;
-    parent.field_union = {"name", "address"};
+    parent.field_union = autoschema::test::intern_fields({"name", "address"}, g_intern);
     std::vector<ObjectObservation> parent_owned = {
-        make_obs({"name", "address"}, {
+        make_obs({
             {"name", "Alice"},
             {"address", json::object({{"street", "123 Main"}, {"city", "NY"}})}
         })
     };
     set_ptrs(parent, parent_owned);
     parent.count = 1;
-    parent.field_type_refs["address"] = 1;
+    parent.field_type_refs[g_intern.intern("address")] = 1;
     reg.add_type(std::move(parent));
 
     // Type 1: address
     RegisteredType addr;
-    addr.field_union = {"street", "city"};
+    addr.field_union = autoschema::test::intern_fields({"street", "city"}, g_intern);
     std::vector<ObjectObservation> addr_owned = {
-        make_obs({"street", "city"}, {{"street", "123 Main"}, {"city", "NY"}})
+        make_obs({{"street", "123 Main"}, {"city", "NY"}})
     };
     set_ptrs(addr, addr_owned);
     addr.count = 1;
@@ -385,7 +385,7 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("address");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("address"));
     EXPECT_TRUE(fd.is_uniform_type);
     EXPECT_FALSE(fd.uniform_type.is_primitive);
     EXPECT_EQ(fd.uniform_type.type_index, 1u);
@@ -396,11 +396,11 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
 TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"tags"};
+    rt.field_union = autoschema::test::intern_fields({"tags"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"tags"}, {{"tags", json::array({"a", "b"})}}),
-        make_obs({"tags"}, {{"tags", json::array({"c", "d", "e"})}}),
-        make_obs({"tags"}, {{"tags", json::array({"f"})}})
+        make_obs({{"tags", json::array({"a", "b"})}}),
+        make_obs({{"tags", json::array({"c", "d", "e"})}}),
+        make_obs({{"tags", json::array({"f"})}})
     };
     set_ptrs(rt, owned);
     rt.count = 3;
@@ -409,7 +409,7 @@ TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("tags");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("tags"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_EQ(fd.length_min, 1u);
     EXPECT_EQ(fd.length_max, 3u);
@@ -421,9 +421,9 @@ TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
 TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"data"};
+    rt.field_union = autoschema::test::intern_fields({"data"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"data"}, {{"data", json::array({1, "two", true})}})
+        make_obs({{"data", json::array({1, "two", true})}})
     };
     set_ptrs(rt, owned);
     rt.count = 1;
@@ -432,7 +432,7 @@ TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("data");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("data"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_FALSE(fd.has_uniform_element_type);
     EXPECT_EQ(fd.mixed_element_types.size(), 3u);  // number, string, boolean
@@ -441,10 +441,10 @@ TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
 TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"items"};
+    rt.field_union = autoschema::test::intern_fields({"items"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"items"}, {{"items", json::array()}}),
-        make_obs({"items"}, {{"items", json::array()}})
+        make_obs({{"items", json::array()}}),
+        make_obs({{"items", json::array()}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -453,7 +453,7 @@ TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("items");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("items"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_EQ(fd.length_min, 0u);
     EXPECT_EQ(fd.length_max, 0u);
@@ -463,10 +463,10 @@ TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
 TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"scores"};
+    rt.field_union = autoschema::test::intern_fields({"scores"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"scores"}, {{"scores", json::array({95, 87, 92})}}),
-        make_obs({"scores"}, {{"scores", json::array({78, 88})}})
+        make_obs({{"scores", json::array({95, 87, 92})}}),
+        make_obs({{"scores", json::array({78, 88})}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -475,7 +475,7 @@ TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("scores");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("scores"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_TRUE(fd.has_uniform_element_type);
     EXPECT_EQ(fd.uniform_element_type.primitive_name, "number");
@@ -489,10 +489,10 @@ TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
 TEST(StatisticsComputerTest, JSONInStringDetection) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"payload"};
+    rt.field_union = autoschema::test::intern_fields({"payload"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"payload"}, {{"payload", R"({"key":"value"})"}}),
-        make_obs({"payload"}, {{"payload", R"({"other":123})"}}),
+        make_obs({{"payload", R"({"key":"value"})"}}),
+        make_obs({{"payload", R"({"other":123})"}}),
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -501,17 +501,17 @@ TEST(StatisticsComputerTest, JSONInStringDetection) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("payload");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("payload"));
     EXPECT_EQ(fd.format, "json");
 }
 
 TEST(StatisticsComputerTest, AllNullField) {
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"deleted_at"};
+    rt.field_union = autoschema::test::intern_fields({"deleted_at"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"deleted_at"}, {{"deleted_at", nullptr}}),
-        make_obs({"deleted_at"}, {{"deleted_at", nullptr}})
+        make_obs({{"deleted_at", nullptr}}),
+        make_obs({{"deleted_at", nullptr}})
     };
     set_ptrs(rt, owned);
     rt.count = 2;
@@ -520,7 +520,7 @@ TEST(StatisticsComputerTest, AllNullField) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("deleted_at");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("deleted_at"));
     EXPECT_EQ(fd.count, 0u);  // non-null count
     EXPECT_DOUBLE_EQ(fd.presence, 1.0);
     EXPECT_FALSE(fd.has_string_stats);
@@ -536,15 +536,15 @@ TEST(StatisticsComputerTest, MultipleTypes) {
     TypeRegistry reg;
 
     RegisteredType rt1;
-    rt1.field_union = {"name"};
-    std::vector<ObjectObservation> owned1 = {make_obs({"name"}, {{"name", "Alice"}})};
+    rt1.field_union = autoschema::test::intern_fields({"name"}, g_intern);
+    std::vector<ObjectObservation> owned1 = {make_obs({{"name", "Alice"}})};
     set_ptrs(rt1, owned1);
     rt1.count = 1;
     reg.add_type(std::move(rt1));
 
     RegisteredType rt2;
-    rt2.field_union = {"score"};
-    std::vector<ObjectObservation> owned2 = {make_obs({"score"}, {{"score", 100}})};
+    rt2.field_union = autoschema::test::intern_fields({"score"}, g_intern);
+    std::vector<ObjectObservation> owned2 = {make_obs({{"score", 100}})};
     set_ptrs(rt2, owned2);
     rt2.count = 1;
     reg.add_type(std::move(rt2));
@@ -552,8 +552,8 @@ TEST(StatisticsComputerTest, MultipleTypes) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    EXPECT_TRUE(reg.at(0).field_descriptors.at("name").has_string_stats);
-    EXPECT_TRUE(reg.at(1).field_descriptors.at("score").has_number_stats);
+    EXPECT_TRUE(reg.at(0).field_descriptors.at(g_intern.find("name")).has_string_stats);
+    EXPECT_TRUE(reg.at(1).field_descriptors.at(g_intern.find("score")).has_number_stats);
 }
 
 TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
@@ -561,10 +561,10 @@ TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
     autoschema::RegisteredType rt;
     rt.index = 0;
     rt.count = 2;
-    rt.field_union = {"tags"};
+    rt.field_union = autoschema::test::intern_fields({"tags"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
-        make_obs({"tags"}, {{"tags", nlohmann::json::array()}}),
+        make_obs({{"tags", nlohmann::json::array()}}),
+        make_obs({{"tags", nlohmann::json::array()}}),
     };
     set_ptrs(rt, owned);
 
@@ -575,7 +575,7 @@ TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
     int rc = sc.compute(reg);
     ASSERT_EQ(rc, 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("tags");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("tags"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_EQ(fd.length_min, 0u);
     EXPECT_EQ(fd.length_max, 0u);
@@ -590,11 +590,11 @@ TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
     autoschema::RegisteredType rt;
     rt.index = 0;
     rt.count = 3;
-    rt.field_union = {"id", "deleted_at"};
+    rt.field_union = autoschema::test::intern_fields({"id", "deleted_at"}, g_intern);
     std::vector<ObjectObservation> owned = {
-        make_obs({"id", "deleted_at"}, {{"id", "a"}, {"deleted_at", nullptr}}),
-        make_obs({"id", "deleted_at"}, {{"id", "b"}, {"deleted_at", nullptr}}),
-        make_obs({"id", "deleted_at"}, {{"id", "c"}, {"deleted_at", nullptr}}),
+        make_obs({{"id", "a"}, {"deleted_at", nullptr}}),
+        make_obs({{"id", "b"}, {"deleted_at", nullptr}}),
+        make_obs({{"id", "c"}, {"deleted_at", nullptr}}),
     };
     set_ptrs(rt, owned);
 
@@ -605,7 +605,7 @@ TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
     int rc = sc.compute(reg);
     ASSERT_EQ(rc, 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("deleted_at");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("deleted_at"));
     EXPECT_TRUE(fd.is_uniform_type);
     EXPECT_TRUE(fd.uniform_type.is_primitive);
     EXPECT_EQ(fd.uniform_type.primitive_name, "null");
@@ -620,8 +620,8 @@ TEST(StatisticsComputerTest, EmptyObjectsProduceTypeWithZeroFields) {
     rt.count = 2;
     rt.field_union = {};  // no fields
     std::vector<ObjectObservation> owned = {
-        make_obs({}, {}),
-        make_obs({}, {}),
+        make_obs(json::object()),
+        make_obs(json::object()),
     };
     set_ptrs(rt, owned);
 
@@ -641,11 +641,11 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     // Build a type with a string field that has 6 unique values out of 200 observations
     RegisteredType type;
     type.index = 0;
-    type.field_union = {"status"};
+    type.field_union = autoschema::test::intern_fields({"status"}, g_intern);
     std::vector<ObjectObservation> owned;
     for (int i = 0; i < 200; ++i) {
         std::string val = "val" + std::to_string(i % 6);
-        owned.push_back(make_obs({"status"}, {{"status", val}}));
+        owned.push_back(make_obs({{"status", val}}));
     }
     set_ptrs(type, owned);
     type.count = 200;
@@ -656,7 +656,7 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     // With default threshold (50): 6 unique, ratio 0.03 -> categorical -> value_distribution present
     StatisticsComputer sc_default;
     sc_default.compute(reg);
-    EXPECT_FALSE(reg.at(0).field_descriptors.at("status").value_distribution.empty());
+    EXPECT_FALSE(reg.at(0).field_descriptors.at(g_intern.find("status")).value_distribution.empty());
 
     // Reset by recomputing with threshold=5: 6 unique > 5 -> freeform -> no value_distribution
     TypeRegistry reg2;
@@ -667,7 +667,7 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
     StatisticsComputer sc_custom;
     sc_custom.set_cardinality_threshold(5);
     sc_custom.compute(reg2);
-    EXPECT_TRUE(reg2.at(0).field_descriptors.at("status").value_distribution.empty());
+    EXPECT_TRUE(reg2.at(0).field_descriptors.at(g_intern.find("status")).value_distribution.empty());
 }
 
 TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
@@ -681,19 +681,12 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
     RegisteredType root_type;
     root_type.contexts.push_back(ContextPath());
     root_type.count = 2;
-    root_type.field_union = {"items"};
-    root_type.array_element_type_refs["items"] = {1};
+    root_type.field_union = autoschema::test::intern_fields({"items"}, g_intern);
+    root_type.array_element_type_refs[g_intern.intern("items")] = {1};
 
     std::vector<ObjectObservation> root_owned;
-    ObjectObservation obs1;
-    obs1.field_names = {"items"};
-    obs1.field_values["items"] = json::parse(R"([{"sku":"A"},{"sku":"B"}])");
-    root_owned.push_back(obs1);
-
-    ObjectObservation obs2;
-    obs2.field_names = {"items"};
-    obs2.field_values["items"] = json::parse(R"([{"sku":"C"}])");
-    root_owned.push_back(obs2);
+    root_owned.push_back(make_obs({{"items", json::parse(R"([{"sku":"A"},{"sku":"B"}])")}}));
+    root_owned.push_back(make_obs({{"items", json::parse(R"([{"sku":"C"}])")}}));
 
     set_ptrs(root_type, root_owned);
     registry.add_type(std::move(root_type));
@@ -702,13 +695,13 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
     RegisteredType item_type;
     item_type.contexts.push_back(ContextPath().child_field("items").child_element());
     item_type.count = 3;
-    item_type.field_union = {"sku"};
+    item_type.field_union = autoschema::test::intern_fields({"sku"}, g_intern);
     registry.add_type(std::move(item_type));
 
     StatisticsComputer stats;
     stats.compute(registry);
 
-    const auto& fd = registry.at(0).field_descriptors.at("items");
+    const auto& fd = registry.at(0).field_descriptors.at(g_intern.find("items"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_TRUE(fd.has_uniform_element_type);
     EXPECT_FALSE(fd.uniform_element_type.is_primitive);
@@ -726,15 +719,12 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     RegisteredType root_type;
     root_type.contexts.push_back(ContextPath());
     root_type.count = 1;
-    root_type.field_union = {"data"};
-    root_type.array_element_type_refs["data"] = {1, 2};
+    root_type.field_union = autoschema::test::intern_fields({"data"}, g_intern);
+    root_type.array_element_type_refs[g_intern.intern("data")] = {1, 2};
 
     std::vector<ObjectObservation> root_owned;
-    ObjectObservation obs;
-    obs.field_names = {"data"};
     // 2 objects + 1 string = 3 total elements
-    obs.field_values["data"] = json::parse(R"([{"k":"v"}, {"k":"v2"}, "plain"])");
-    root_owned.push_back(obs);
+    root_owned.push_back(make_obs({{"data", json::parse(R"([{"k":"v"}, {"k":"v2"}, "plain"])")}}));
 
     set_ptrs(root_type, root_owned);
     registry.add_type(std::move(root_type));
@@ -742,18 +732,18 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     // Types 1 and 2: polymorphic object types (just need to exist)
     RegisteredType type_a;
     type_a.count = 1;
-    type_a.field_union = {"k"};
+    type_a.field_union = autoschema::test::intern_fields({"k"}, g_intern);
     registry.add_type(std::move(type_a));
 
     RegisteredType type_b;
     type_b.count = 1;
-    type_b.field_union = {"k"};
+    type_b.field_union = autoschema::test::intern_fields({"k"}, g_intern);
     registry.add_type(std::move(type_b));
 
     StatisticsComputer stats;
     stats.compute(registry);
 
-    const auto& fd = registry.at(0).field_descriptors.at("data");
+    const auto& fd = registry.at(0).field_descriptors.at(g_intern.find("data"));
     EXPECT_TRUE(fd.has_array_stats);
     EXPECT_FALSE(fd.has_uniform_element_type);
     // 3 entries: type_a, type_b, string
@@ -784,11 +774,11 @@ TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     // unique values to the format detector.
     TypeRegistry reg;
     RegisteredType rt;
-    rt.field_union = {"id"};
+    rt.field_union = autoschema::test::intern_fields({"id"}, g_intern);
     std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
     std::vector<ObjectObservation> owned;
     for (int i = 0; i < 100; ++i) {
-        owned.push_back(make_obs({"id"}, {{"id", uuid}}));
+        owned.push_back(make_obs({{"id", uuid}}));
     }
     set_ptrs(rt, owned);
     rt.count = 100;
@@ -797,7 +787,7 @@ TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     StatisticsComputer sc;
     EXPECT_EQ(sc.compute(reg), 0);
 
-    const auto& fd = reg.at(0).field_descriptors.at("id");
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("id"));
     EXPECT_EQ(fd.format, "uuid") << "Should detect UUID format even with 100 identical values";
     EXPECT_EQ(fd.unique_values, 1u);
     EXPECT_EQ(fd.count, 100u);

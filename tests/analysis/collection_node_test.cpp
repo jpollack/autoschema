@@ -1,7 +1,9 @@
 // tests/analysis/collection_node_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/collection_node.h"
+#include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
+#include <algorithm>
 
 using autoschema::CollectionNode;
 using autoschema::ContextPath;
@@ -23,14 +25,15 @@ TEST(CollectionNodeTest, DefaultState) {
 TEST(CollectionNodeTest, ObserveObject) {
     ContextPath root;
     CollectionNode node(root);
+    autoschema::StringInternTable intern;
     json obj = {{"name", "Alice"}, {"age", 30}};
-    node.observe_object(obj);
+    node.observe_object(obj, intern);
     ASSERT_EQ(node.objects().size(), 1u);
-    EXPECT_EQ(node.objects()[0].field_names.size(), 2u);
-    EXPECT_TRUE(node.objects()[0].field_names.count("name"));
-    EXPECT_TRUE(node.objects()[0].field_names.count("age"));
-    EXPECT_EQ(node.objects()[0].field_values.at("name"), "Alice");
-    EXPECT_EQ(node.objects()[0].field_values.at("age"), 30);
+    EXPECT_EQ(node.objects()[0].field_ids.size(), 2u);
+    EXPECT_NE(std::find(node.objects()[0].field_ids.begin(), node.objects()[0].field_ids.end(), intern.find("name")), node.objects()[0].field_ids.end());
+    EXPECT_NE(std::find(node.objects()[0].field_ids.begin(), node.objects()[0].field_ids.end(), intern.find("age")), node.objects()[0].field_ids.end());
+    EXPECT_EQ(node.objects()[0].field_values.at(intern.find("name")), "Alice");
+    EXPECT_EQ(node.objects()[0].field_values.at(intern.find("age")), 30);
 }
 
 TEST(CollectionNodeTest, ObserveScalar) {

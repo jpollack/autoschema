@@ -2,6 +2,7 @@
 #pragma once
 
 #include "analysis/jaccard_cluster.h"
+#include "analysis/string_intern.h"
 #include "config.h"
 #include <vector>
 
@@ -12,6 +13,7 @@ namespace autoschema {
 // Returns a vector of refined clusters (may be 1 if no refinement needed).
 std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
                                             const std::vector<ObjectObservation>& objects,
+                                            const StringInternTable& intern,
                                             const DiscriminatorConfig& dc = {});
 
 } // namespace autoschema

@@ -42,6 +42,8 @@ target_link_libraries(autoschema_tests PRIVATE
     GTest::gtest_main
 )
 
+target_include_directories(autoschema_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
 target_compile_definitions(autoschema_tests PRIVATE
     TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/test_data"
     AUTOSCHEMA_BIN="$<TARGET_FILE:autoschema>"

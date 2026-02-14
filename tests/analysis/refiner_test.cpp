@@ -3,6 +3,8 @@
 #include "analysis/refiner.h"
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::Refiner;
@@ -16,6 +18,8 @@ using autoschema::ContextPath;
 using autoschema::Discriminator;
 using autoschema::CollectionNode;
 using json = nlohmann::json;
+
+static autoschema::StringInternTable g_intern;
 
 // Build an IndexCluster from a list of ObjectObservation objects.
 // The observations should already exist in a CollectionNode at the matching
@@ -37,14 +41,14 @@ static std::vector<size_t> add_objects_to_node(CollectionNode& node,
     std::vector<size_t> indices;
     size_t start = node.objects().size();
     for (const auto& obj : json_objects) {
-        node.observe_object(obj);
+        node.observe_object(obj, g_intern);
         indices.push_back(start++);
     }
     return indices;
 }
 
 TEST(RefinerTest, EmptyInput) {
-    Refiner refiner;
+    Refiner refiner(g_intern);
     CollectionNode root(ContextPath{});
     int result = refiner.refine({}, root);
     EXPECT_EQ(result, 0);
@@ -64,7 +68,7 @@ TEST(RefinerTest, SingleTypeAtRoot) {
     nv.context = ContextPath{};
     nv.clusters.push_back(make_cluster(root.objects(), indices));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv}, root);
     EXPECT_EQ(result, 0);
     ASSERT_EQ(refiner.registry().size(), 1u);
@@ -99,7 +103,7 @@ TEST(RefinerTest, SameTypeAtTwoPaths_Merged) {
     nv2.context = ContextPath{}.child_field("billing_address");
     nv2.clusters.push_back(make_cluster(billing.objects(), bill_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv1, nv2}, root);
     EXPECT_EQ(result, 0);
     // Should be merged into ONE type with two contexts
@@ -129,7 +133,7 @@ TEST(RefinerTest, DifferentTypesAtDifferentPaths_NotMerged) {
     nv2.context = ContextPath{}.child_field("items").child_element();
     nv2.clusters.push_back(make_cluster(items_elem.objects(), item_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv1, nv2}, root);
     EXPECT_EQ(result, 0);
     // Should remain as TWO separate types
@@ -153,7 +157,7 @@ TEST(RefinerTest, TwoTypesAtSamePath_RemainSeparate) {
     nv.clusters.push_back(make_cluster(root.objects(), {0, 1}, Discriminator{"type", "user"}));
     nv.clusters.push_back(make_cluster(root.objects(), {2, 3}, Discriminator{"type", "org"}));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv}, root);
     EXPECT_EQ(result, 0);
     // Same context, different clusters — remain separate
@@ -183,7 +187,7 @@ TEST(RefinerTest, MergePreservesDiscriminator) {
     nv2.context = ContextPath{}.child_field("related").child_element();
     nv2.clusters.push_back(make_cluster(related_elem.objects(), related_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv1, nv2}, root);
     EXPECT_EQ(result, 0);
     ASSERT_EQ(refiner.registry().size(), 1u);
@@ -200,13 +204,13 @@ TEST(RefinerTest, StructuralRelationship_FieldPointsToType) {
         json::parse(R"({"name":"Bob","address":{"street":"456 Oak","city":"LA","zip":"90001"}})")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine(node_variants, collector.root());
     EXPECT_EQ(result, 0);
 
@@ -226,7 +230,7 @@ TEST(RefinerTest, StructuralRelationship_FieldPointsToType) {
     ASSERT_NE(addr_idx, SIZE_MAX);
 
     // The root type should have a field_type_ref mapping "address" -> addr_idx
-    auto it = refiner.registry().at(root_idx).field_type_refs.find("address");
+    auto it = refiner.registry().at(root_idx).field_type_refs.find(g_intern.find("address"));
     ASSERT_NE(it, refiner.registry().at(root_idx).field_type_refs.end());
     EXPECT_EQ(it->second, addr_idx);
 }
@@ -238,13 +242,13 @@ TEST(RefinerTest, StructuralRelationship_ArrayOfObjects) {
         json::parse(R"({"name":"Order2","items":[{"sku":"C","qty":3}]})")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine(node_variants, collector.root());
     EXPECT_EQ(result, 0);
 
@@ -272,13 +276,13 @@ TEST(RefinerTest, SelfReferentialStructure) {
         json::parse(R"({"value":"root","children":[{"value":"child1","children":[{"value":"leaf","children":[]}]}]})")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine(node_variants, collector.root());
     EXPECT_EQ(result, 0);
 
@@ -332,7 +336,7 @@ TEST(RefinerTest, NoMergingNeeded) {
     nv3.context = ContextPath{}.child_field("meta");
     nv3.clusters.push_back(make_cluster(meta.objects(), meta_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv1, nv2, nv3}, root);
     EXPECT_EQ(result, 0);
     EXPECT_EQ(refiner.registry().size(), 3u);
@@ -344,13 +348,13 @@ TEST(RefinerTest, SingleObjectSingleType) {
         json::parse(R"({"x": 1, "y": 2})")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine(node_variants, collector.root());
     EXPECT_EQ(result, 0);
     ASSERT_EQ(refiner.registry().size(), 1u);
@@ -373,7 +377,7 @@ TEST(RefinerTest, TypeIndicesAreSequential) {
     nv.clusters.push_back(make_cluster(root.objects(), {1}));
     nv.clusters.push_back(make_cluster(root.objects(), {2}));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv}, root);
     EXPECT_EQ(result, 0);
     ASSERT_EQ(refiner.registry().size(), 3u);
@@ -392,19 +396,19 @@ TEST(RefinerTest, ConfidencePropagatedFromClustersToTypes) {
 
     IndexCluster ic1;
     ic1.object_indices = {0};
-    ic1.field_union = {"a", "b"};
+    ic1.field_union = autoschema::test::intern_fields({"a", "b"}, g_intern);
     ic1.confidence = 0.85;
 
     IndexCluster ic2;
     ic2.object_indices = {1};
-    ic2.field_union = {"x", "y"};
+    ic2.field_union = autoschema::test::intern_fields({"x", "y"}, g_intern);
     ic2.confidence = 0.7;
 
     NodeVariants nv;
     nv.context = ContextPath{};
     nv.clusters = {ic1, ic2};
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int rc = refiner.refine({nv}, root);
     ASSERT_EQ(rc, 0);
 
@@ -421,13 +425,13 @@ TEST(RefinerTest, StructuralRelationship_ArrayElementTypeRefs) {
         json::parse(R"({"name":"Order2","items":[{"sku":"C","qty":3}]})")
     };
 
-    Collector collector;
+    Collector collector(g_intern);
     collector.collect(records);
 
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine(node_variants, collector.root());
     EXPECT_EQ(result, 0);
 
@@ -447,7 +451,7 @@ TEST(RefinerTest, StructuralRelationship_ArrayElementTypeRefs) {
     ASSERT_NE(item_idx, SIZE_MAX);
 
     // Root type should have array_element_type_refs["items"] = {item_idx}
-    auto ref_it = refiner.registry().at(root_idx).array_element_type_refs.find("items");
+    auto ref_it = refiner.registry().at(root_idx).array_element_type_refs.find(g_intern.find("items"));
     ASSERT_NE(ref_it, refiner.registry().at(root_idx).array_element_type_refs.end());
     ASSERT_EQ(ref_it->second.size(), 1u);
     EXPECT_EQ(ref_it->second[0], item_idx);
@@ -492,7 +496,7 @@ TEST(RefinerTest, TransitiveEquivalence_UnionFind) {
     nv3.context = ContextPath{}.child_field("z");
     nv3.clusters.push_back(make_cluster(z_node.objects(), z_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     refiner.set_equivalence_threshold(0.8);
 
     int result = refiner.refine({nv1, nv2, nv3}, root);
@@ -528,7 +532,7 @@ TEST(RefinerTest, LowJaccardTypesRemainSeparate) {
     nv2.context = ContextPath{}.child_field("y");
     nv2.clusters.push_back(make_cluster(y_node.objects(), y_idx));
 
-    Refiner refiner;
+    Refiner refiner(g_intern);
     int result = refiner.refine({nv1, nv2}, root);
     EXPECT_EQ(result, 0);
     // With Jaccard 0.5 < 0.9, these are separate types
@@ -574,7 +578,7 @@ TEST(RefinerTest, OrderIndependence_ShuffledInput) {
     };
 
     for (size_t p = 0; p < permutations.size(); ++p) {
-        Refiner refiner;
+        Refiner refiner(g_intern);
         refiner.set_equivalence_threshold(0.8);
         int result = refiner.refine(permutations[p], root);
         ASSERT_EQ(result, 0) << "permutation " << p;

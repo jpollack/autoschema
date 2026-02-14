@@ -4,6 +4,7 @@
 #include <sstream>
 #include "parser/json_parser.h"
 #include "analysis/collector.h"
+#include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 
 namespace {
@@ -29,7 +30,8 @@ TEST(CollectorIntegrationTest, DesignDocExample) {
     ASSERT_EQ(parse_result.records.size(), 4u);
 
     // Run collector
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     rc = c.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 
@@ -106,7 +108,8 @@ TEST(CollectorIntegrationTest, SimpleNdjson) {
     ASSERT_EQ(rc, 0) << error;
     ASSERT_EQ(parse_result.records.size(), 5u);
 
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     rc = c.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 
@@ -150,7 +153,8 @@ TEST(CollectorIntegrationTest, NestedOrders) {
     ASSERT_EQ(rc, 0) << error;
     ASSERT_EQ(parse_result.records.size(), 2u);
 
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     rc = c.collect(parse_result.records);
     ASSERT_EQ(rc, 0);
 

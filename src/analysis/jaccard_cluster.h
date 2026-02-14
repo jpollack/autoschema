@@ -4,7 +4,6 @@
 #include "analysis/collection_node.h"
 #include "analysis/type_cluster.h"
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -14,7 +13,7 @@ namespace autoschema {
 // passed to the clustering/detection functions.
 struct IndexCluster {
     std::vector<size_t> object_indices;
-    std::set<std::string> field_union;
+    std::vector<uint32_t> field_union;  // sorted interned IDs
     std::optional<Discriminator> discriminator;
     double confidence = 1.0;
     bool confidence_is_set = false;
@@ -23,8 +22,8 @@ struct IndexCluster {
     void compute_field_union(const std::vector<ObjectObservation>& objects);
 };
 
-// Compute Jaccard similarity between two field sets: |intersection| / |union|.
-double jaccard_similarity(const std::set<std::string>& a, const std::set<std::string>& b);
+// Compute Jaccard similarity between two sorted integer vectors.
+double jaccard_similarity(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b);
 
 // Cluster objects by field-set similarity using agglomerative clustering.
 // Returns IndexClusters with indices into the objects vector.

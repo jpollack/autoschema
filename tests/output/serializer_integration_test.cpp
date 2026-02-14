@@ -5,6 +5,7 @@
 #include "analysis/variant_detector.h"
 #include "analysis/refiner.h"
 #include "analysis/statistics.h"
+#include "analysis/string_intern.h"
 #include "parser/json_parser.h"
 #include "parser/input_reader.h"
 #include <nlohmann/json.hpp>
@@ -14,19 +15,21 @@
 using namespace autoschema;
 using json = nlohmann::json;
 
+static StringInternTable g_intern;
+
 // Helper: run the full pipeline on input and return the serialized output JSON.
 static json run_pipeline(const std::vector<json>& records, InputFormat format) {
     // Pass 1: Collect
-    Collector collector;
+    Collector collector(g_intern);
     int rc = collector.collect(records);
     assert(rc == 0 && "collector.collect() failed");
 
     // Pass 2: Variant detection
-    VariantDetector vd;
+    VariantDetector vd(g_intern);
     auto node_variants = vd.detect_all(collector.root());
 
     // Pass 3: Refinement
-    Refiner refiner;
+    Refiner refiner(g_intern);
     rc = refiner.refine(node_variants, collector.root());
     assert(rc == 0 && "refiner.refine() failed");
 
@@ -37,7 +40,7 @@ static json run_pipeline(const std::vector<json>& records, InputFormat format) {
     assert(rc == 0 && "sc.compute() failed");
 
     // Serialize
-    Serializer serializer;
+    Serializer serializer(g_intern);
     return serializer.serialize(reg, records.size(), format);
 }
 

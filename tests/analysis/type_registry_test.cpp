@@ -1,12 +1,16 @@
 // tests/analysis/type_registry_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
+#include "test_helpers.h"
 
 using autoschema::TypeRegistry;
 using autoschema::RegisteredType;
 using autoschema::ContextPath;
 using autoschema::ObjectObservation;
 using autoschema::Discriminator;
+
+static autoschema::StringInternTable g_intern;
 
 TEST(TypeRegistryTest, EmptyRegistry) {
     TypeRegistry reg;
@@ -20,7 +24,7 @@ TEST(TypeRegistryTest, AddTypeAssignsIndex) {
     rt.index = 0;
     rt.contexts.push_back(ContextPath{});
     rt.count = 5;
-    rt.field_union = {"name", "email"};
+    rt.field_union = autoschema::test::intern_fields({"name", "email"}, g_intern);
     size_t idx = reg.add_type(std::move(rt));
     EXPECT_EQ(idx, 0u);
     EXPECT_EQ(reg.size(), 1u);
@@ -33,12 +37,12 @@ TEST(TypeRegistryTest, MultipleTypesGetSequentialIndices) {
     RegisteredType rt1;
     rt1.index = 0;
     rt1.count = 10;
-    rt1.field_union = {"name", "email"};
+    rt1.field_union = autoschema::test::intern_fields({"name", "email"}, g_intern);
 
     RegisteredType rt2;
     rt2.index = 0;
     rt2.count = 20;
-    rt2.field_union = {"tax_id", "revenue"};
+    rt2.field_union = autoschema::test::intern_fields({"tax_id", "revenue"}, g_intern);
 
     size_t idx1 = reg.add_type(std::move(rt1));
     size_t idx2 = reg.add_type(std::move(rt2));
@@ -64,11 +68,11 @@ TEST(TypeRegistryTest, FieldTypeRefs) {
     RegisteredType rt;
     rt.index = 0;
     rt.count = 5;
-    rt.field_type_refs["address"] = 1;
-    rt.field_type_refs["billing"] = 2;
+    rt.field_type_refs[g_intern.intern("address")] = 1;
+    rt.field_type_refs[g_intern.intern("billing")] = 2;
     reg.add_type(std::move(rt));
-    EXPECT_EQ(reg.at(0).field_type_refs.at("address"), 1u);
-    EXPECT_EQ(reg.at(0).field_type_refs.at("billing"), 2u);
+    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("address")), 1u);
+    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("billing")), 2u);
 }
 
 TEST(TypeRegistryTest, TypeWithDiscriminator) {
@@ -110,27 +114,24 @@ TEST(TypeRegistryTest, ClearObjectsEmptiesAllObjectVectors) {
 
     // Stable storage for ObjectObservation objects
     std::vector<ObjectObservation> owned1(2);
-    owned1[0].field_names = {"name", "email"};
-    owned1[0].field_values["name"] = "Alice";
-    owned1[0].field_values["email"] = "alice@example.com";
+    owned1[0] = autoschema::test::make_obs(nlohmann::json::parse(R"({"name":"Alice","email":"alice@example.com"})"), g_intern);
     owned1[1] = owned1[0];
 
     std::vector<ObjectObservation> owned2(1);
-    owned2[0].field_names = {"id"};
-    owned2[0].field_values["id"] = "123";
+    owned2[0] = autoschema::test::make_obs(nlohmann::json::parse(R"({"id":"123"})"), g_intern);
 
     // Add two types with object pointers
     RegisteredType rt1;
     rt1.index = 0;
     rt1.count = 2;
-    rt1.field_union = {"name", "email"};
+    rt1.field_union = autoschema::test::intern_fields({"name", "email"}, g_intern);
     rt1.object_ptrs = {&owned1[0], &owned1[1]};
     reg.add_type(std::move(rt1));
 
     RegisteredType rt2;
     rt2.index = 0;
     rt2.count = 1;
-    rt2.field_union = {"id"};
+    rt2.field_union = autoschema::test::intern_fields({"id"}, g_intern);
     rt2.object_ptrs = {&owned2[0]};
     reg.add_type(std::move(rt2));
 

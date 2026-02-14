@@ -6,6 +6,7 @@
 #include "version.h"
 #include "parser/input_reader.h"
 #include "parser/json_parser.h"
+#include "analysis/string_intern.h"
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
 #include "analysis/refiner.h"
@@ -122,9 +123,12 @@ int main(int argc, char* argv[]) {
     content.clear();
     content.shrink_to_fit();
 
+    // String interning table shared across all passes
+    autoschema::StringInternTable intern_table;
+
     // Pass 1: Collect
     progress.start_phase("collect");
-    autoschema::Collector collector;
+    autoschema::Collector collector(intern_table);
     collector.set_max_depth(config.max_depth);
     rc = collector.collect(result.records);
     if (rc != 0) {
@@ -141,13 +145,13 @@ int main(int argc, char* argv[]) {
 
     // Pass 2: Variant detection
     progress.start_phase("cluster");
-    autoschema::VariantDetector vd(config.jaccard_threshold, config.max_depth, config.discriminator);
+    autoschema::VariantDetector vd(intern_table, config.jaccard_threshold, config.max_depth, config.discriminator);
     auto node_variants = vd.detect_all(collector.root());
     progress.end_phase();
 
     // Pass 3: Refinement
     progress.start_phase("refine");
-    autoschema::Refiner refiner;
+    autoschema::Refiner refiner(intern_table);
     refiner.set_max_depth(config.max_depth);
     refiner.set_equivalence_threshold(config.equivalence_threshold);
     rc = refiner.refine(node_variants, collector.root());
@@ -185,10 +189,10 @@ int main(int argc, char* argv[]) {
     progress.start_phase("serialize");
     nlohmann::json output;
     if (config.output_format == "json-schema") {
-        autoschema::JsonSchemaSerializer js(js_config);
+        autoschema::JsonSchemaSerializer js(intern_table, js_config);
         output = js.serialize(reg, total_records, input_format);
     } else {
-        autoschema::Serializer serializer;
+        autoschema::Serializer serializer(intern_table);
         output = serializer.serialize(reg, total_records, input_format);
     }
     progress.end_phase();

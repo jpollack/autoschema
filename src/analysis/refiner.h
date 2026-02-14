@@ -4,6 +4,7 @@
 #include "analysis/variant_detector.h"
 #include "analysis/type_registry.h"
 #include "analysis/collection_node.h"
+#include "analysis/string_intern.h"
 #include <unordered_map>
 #include <vector>
 
@@ -14,12 +15,9 @@ namespace autoschema {
 // records structural relationships, and populates the type registry.
 class Refiner {
 public:
-    Refiner() = default;
+    explicit Refiner(const StringInternTable& intern);
 
     // Run Pass 3 on the output of Pass 2.
-    // node_variants: output of VariantDetector::detect_all()
-    // root: the collection tree from Pass 1 (for structural relationship detection)
-    // Returns 0 on success.
     int refine(const std::vector<NodeVariants>& node_variants,
                const CollectionNode& root);
 
@@ -38,6 +36,7 @@ private:
                                 size_t depth = 0);
     void split_by_context();
 
+    const StringInternTable& intern_;
     TypeRegistry registry_;
     size_t max_depth_ = 64;
     double equivalence_threshold_ = 0.9;

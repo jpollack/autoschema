@@ -2,6 +2,7 @@
 #pragma once
 
 #include "analysis/collection_node.h"
+#include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 #include <vector>
 
@@ -10,7 +11,7 @@ namespace autoschema {
 // Pass 1 driver: walks parsed records recursively, building a tree of CollectionNodes.
 class Collector {
 public:
-    Collector();
+    explicit Collector(StringInternTable& intern_table);
 
     // Collect observations from all records. Returns 0 on success.
     int collect(const std::vector<nlohmann::json>& records);
@@ -27,6 +28,7 @@ private:
               const std::string& parent_context = "");
     void compute_absent_counts(CollectionNode& node);
     CollectionNode root_;
+    StringInternTable& intern_table_;
     size_t max_depth_ = 64;
 };
 

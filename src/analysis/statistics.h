@@ -25,7 +25,7 @@ public:
     double categorical_ratio() const { return categorical_ratio_; }
 
 private:
-    void compute_field_stats(RegisteredType& type, const std::string& field_name);
+    void compute_field_stats(RegisteredType& type, uint32_t field_id);
 
     size_t sample_count_ = 10;
     size_t cardinality_threshold_ = 50;

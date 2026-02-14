@@ -4,7 +4,8 @@
 
 namespace autoschema {
 
-Collector::Collector() : root_(ContextPath()) {}
+Collector::Collector(StringInternTable& intern_table)
+    : root_(ContextPath()), intern_table_(intern_table) {}
 
 int Collector::collect(const std::vector<nlohmann::json>& records) {
     for (const auto& record : records) {
@@ -26,7 +27,7 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
     }
 
     if (value.is_object()) {
-        node.observe_object(value, parent_context);
+        node.observe_object(value, intern_table_, parent_context);
         const std::string& this_context = node.context().str();
         for (auto& [key, val] : value.items()) {
             auto& child = node.get_field_child(key);

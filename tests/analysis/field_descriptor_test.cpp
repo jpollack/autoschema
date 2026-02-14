@@ -1,11 +1,15 @@
 // tests/analysis/field_descriptor_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/type_registry.h"
+#include "analysis/string_intern.h"
 
 using autoschema::RegisteredType;
 using autoschema::FieldDescriptor;
 using autoschema::TypeRef;
 using autoschema::TypeFrequency;
+using autoschema::StringInternTable;
+
+static StringInternTable g_intern;
 
 TEST(FieldDescriptorTest, DefaultValues) {
     FieldDescriptor fd;
@@ -40,10 +44,11 @@ TEST(FieldDescriptorTest, TypeRefIndex) {
 
 TEST(FieldDescriptorTest, RegisteredTypeHasFieldDescriptors) {
     RegisteredType rt;
-    rt.field_descriptors["name"] = FieldDescriptor{};
-    rt.field_descriptors["name"].presence = 1.0;
-    rt.field_descriptors["name"].count = 5;
+    uint32_t name_id = g_intern.intern("name");
+    rt.field_descriptors[name_id] = FieldDescriptor{};
+    rt.field_descriptors[name_id].presence = 1.0;
+    rt.field_descriptors[name_id].count = 5;
     EXPECT_EQ(rt.field_descriptors.size(), 1u);
-    EXPECT_DOUBLE_EQ(rt.field_descriptors.at("name").presence, 1.0);
-    EXPECT_EQ(rt.field_descriptors.at("name").count, 5u);
+    EXPECT_DOUBLE_EQ(rt.field_descriptors.at(name_id).presence, 1.0);
+    EXPECT_EQ(rt.field_descriptors.at(name_id).count, 5u);
 }

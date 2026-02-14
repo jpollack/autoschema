@@ -5,6 +5,8 @@ using json = nlohmann::json;
 
 namespace autoschema {
 
+Serializer::Serializer(const StringInternTable& intern) : intern_(intern) {}
+
 json Serializer::serialize(const TypeRegistry& registry,
                            size_t total_records,
                            InputFormat format) const {
@@ -46,9 +48,10 @@ json Serializer::serialize(const TypeRegistry& registry,
             type_obj["discriminator"] = nullptr;
         }
 
-        // Fields
+        // Resolve field IDs to strings for output
         json fields_obj = json::object();
-        for (const auto& [field_name, fd] : rt.field_descriptors) {
+        for (const auto& [field_id, fd] : rt.field_descriptors) {
+            const std::string& field_name = intern_.resolve(field_id);
             fields_obj[field_name] = serialize_field(fd);
         }
         type_obj["fields"] = fields_obj;

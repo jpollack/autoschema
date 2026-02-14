@@ -1,13 +1,15 @@
 // tests/analysis/collector_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/collector.h"
+#include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 
 using autoschema::Collector;
 using json = nlohmann::json;
 
 TEST(CollectorTest, EmptyRecords) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     int rc = c.collect({});
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(c.root().visit_count(), 0u);
@@ -15,7 +17,8 @@ TEST(CollectorTest, EmptyRecords) {
 }
 
 TEST(CollectorTest, SingleFlatObject) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"age", 30}}
     };
@@ -44,7 +47,8 @@ TEST(CollectorTest, SingleFlatObject) {
 }
 
 TEST(CollectorTest, UniformFlatObjects) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"age", 30}},
         {{"name", "Bob"}, {"age", 25}},
@@ -69,7 +73,8 @@ TEST(CollectorTest, UniformFlatObjects) {
 }
 
 TEST(CollectorTest, OptionalFields) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"age", 30}},
         {{"name", "Bob"}},
@@ -86,7 +91,8 @@ TEST(CollectorTest, OptionalFields) {
 }
 
 TEST(CollectorTest, NullValues) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"email", nullptr}},
         {{"name", "Bob"}, {"email", "bob@example.com"}}
@@ -102,7 +108,8 @@ TEST(CollectorTest, NullValues) {
 
 TEST(CollectorTest, ScalarRecords) {
     // Records that aren't objects — they're scalars at root
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {json(42), json("hello"), json(true)};
     int rc = c.collect(records);
     EXPECT_EQ(rc, 0);
@@ -115,7 +122,8 @@ TEST(CollectorTest, ScalarRecords) {
 
 TEST(CollectorTest, MixedTypesAtSameLocation) {
     // A field that has different types across records
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"value", "text"}},
         {{"value", 42}},
@@ -131,7 +139,8 @@ TEST(CollectorTest, MixedTypesAtSameLocation) {
 }
 
 TEST(CollectorTest, NestedObjects) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"address", {{"city", "NYC"}, {"zip", "10001"}}}},
         {{"name", "Bob"}, {"address", {{"city", "LA"}, {"zip", "90001"}}}}
@@ -156,7 +165,8 @@ TEST(CollectorTest, NestedObjects) {
 }
 
 TEST(CollectorTest, ArrayOfObjects) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"orders", json::array({{{"id", 1}, {"total", 100}}, {{"id", 2}, {"total", 200}}})}},
         {{"orders", json::array({{{"id", 3}, {"total", 300}}})}}
@@ -181,7 +191,8 @@ TEST(CollectorTest, ArrayOfObjects) {
 }
 
 TEST(CollectorTest, DeeplyNested) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"a", json::array({
             {{"b", {{"c", json::array({
@@ -214,7 +225,8 @@ TEST(CollectorTest, DeeplyNested) {
 }
 
 TEST(CollectorTest, ArrayOfScalars) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"tags", json::array({"a", "b", "c"})}},
         {{"tags", json::array({"d", "e"})}}
@@ -230,7 +242,8 @@ TEST(CollectorTest, ArrayOfScalars) {
 }
 
 TEST(CollectorTest, EmptyArray) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"items", json::array()}}
     };
@@ -245,7 +258,8 @@ TEST(CollectorTest, EmptyArray) {
 
 TEST(CollectorTest, ArrayAtRoot) {
     // A single record that IS an array (parsed from [1, 2, 3])
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {json::array({1, 2, 3})};
     int rc = c.collect(records);
     EXPECT_EQ(rc, 0);
@@ -265,7 +279,8 @@ TEST(CollectorTest, DepthLimitPreventsInfiniteRecursion) {
     }
     (*current)["leaf"] = "value";
 
-    autoschema::Collector collector;
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
     collector.set_max_depth(10);
     int rc = collector.collect({deep});
     ASSERT_EQ(rc, 0);
@@ -283,7 +298,8 @@ TEST(CollectorTest, DepthLimitPreventsInfiniteRecursion) {
 }
 
 TEST(CollectorTest, AbsentFieldTracking) {
-    Collector c;
+    autoschema::StringInternTable intern;
+    Collector c(intern);
     std::vector<json> records = {
         {{"name", "Alice"}, {"age", 30}},
         {{"name", "Bob"}, {"email", "bob@example.com"}}
@@ -316,7 +332,8 @@ TEST(CollectorTest, AbsentCountAsDifference) {
         {{"a", 3}}
     };
 
-    Collector collector;
+    autoschema::StringInternTable intern;
+    Collector collector(intern);
     int rc = collector.collect(records);
     ASSERT_EQ(rc, 0);
 

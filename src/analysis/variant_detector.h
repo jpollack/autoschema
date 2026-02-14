@@ -3,6 +3,7 @@
 
 #include "analysis/collection_node.h"
 #include "analysis/jaccard_cluster.h"
+#include "analysis/string_intern.h"
 #include "analysis/context_path.h"
 #include "config.h"
 #include <vector>
@@ -18,8 +19,8 @@ struct NodeVariants {
 // Pass 2 driver: runs variant detection at every collection node with objects.
 class VariantDetector {
 public:
-    // Configure the Jaccard clustering threshold (default 0.8) and max recursion depth.
-    explicit VariantDetector(double jaccard_threshold = 0.8, size_t max_depth = 64,
+    explicit VariantDetector(const StringInternTable& intern,
+                             double jaccard_threshold = 0.8, size_t max_depth = 64,
                              const DiscriminatorConfig& dc = {});
 
     // Detect variants for a set of objects at a single collection node.
@@ -33,6 +34,7 @@ private:
     void detect_recursive(const CollectionNode& node,
                           std::vector<NodeVariants>& results,
                           size_t depth) const;
+    const StringInternTable& intern_;
     double threshold_;
     size_t max_depth_;
     DiscriminatorConfig disc_config_;

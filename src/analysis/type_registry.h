@@ -6,8 +6,7 @@
 #include "analysis/collection_node.h"
 #include "analysis/field_descriptor.h"
 #include <cassert>
-#include <map>
-#include <set>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -18,25 +17,22 @@ struct RegisteredType {
     size_t index = 0;                               // position in the types array
     std::vector<ContextPath> contexts;              // where in the tree this type was found
     size_t count = 0;                               // how many objects of this type
-    std::set<std::string> field_union;              // union of all field names
+    std::vector<uint32_t> field_union;              // sorted interned IDs
     std::optional<Discriminator> discriminator;     // discriminator if detected
     std::vector<const ObjectObservation*> object_ptrs;  // pointers into collector's data (for stats in Pass 4)
 
-    // Field-to-child-type mappings: for each field, the index of the type
-    // that its values belong to (only for object-valued fields).
-    std::map<std::string, size_t> field_type_refs;
+    // Field-to-child-type mappings keyed by interned field ID.
+    std::unordered_map<uint32_t, size_t> field_type_refs;
 
-    // Array-element-to-child-type mappings: for each array field whose elements
-    // are registered types, the indices of those types. Uses vector<size_t>
-    // because arrays may contain multiple registered types (polymorphic).
-    std::map<std::string, std::vector<size_t>> array_element_type_refs;
+    // Array-element-to-child-type mappings keyed by interned field ID.
+    std::unordered_map<uint32_t, std::vector<size_t>> array_element_type_refs;
 
     // Clustering confidence: 1.0 = high (clean discriminator or clear clusters),
     // lower values indicate ambiguous variant boundaries.
     double confidence = 1.0;
 
-    // Per-field statistics computed by Pass 4.
-    std::map<std::string, FieldDescriptor> field_descriptors;
+    // Per-field statistics computed by Pass 4, keyed by interned field ID.
+    std::unordered_map<uint32_t, FieldDescriptor> field_descriptors;
 };
 
 // Flat array of finalized types. The Milestone 5 output.
