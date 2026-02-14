@@ -4,7 +4,7 @@ Read docs/status.md. It contains a Phase field with one of: PLAN_NEEDED, PLAN_RE
 
 Execute the matching section below, then stop.
 
-IMPORTANT: Each phase below specifies required skills. You MUST invoke these skills using the Skill tool BEFORE doing any other work for that phase. The skills contain detailed workflows that govern how you operate. Follow them, subject to the autonomy rules below.
+IMPORTANT: Each phase specifies skills. Invoke required skills using the Skill tool BEFORE doing any other work. Skills marked "as needed" should ONLY be loaded when their specific trigger occurs — do NOT preemptively load them. Loading unnecessary skills wastes context.
 
 ---
 
@@ -69,9 +69,8 @@ You are creating the detailed implementation plan for the milestone shown in "Cu
 
 **Required skill:** Invoke `superpowers:executing-plans` before doing anything else.
 
-**Additional skills to invoke as needed:**
-- `superpowers:test-driven-development` — invoke when writing tests and implementations within tasks.
-- `superpowers:systematic-debugging` — invoke if you encounter a bug, test failure, or unexpected behavior.
+**Skills to invoke ONLY when triggered — do NOT load preemptively:**
+- `superpowers:systematic-debugging` — invoke ONLY when you encounter a bug, test failure, or unexpected behavior that isn't immediately obvious.
 
 You are implementing from the current milestone plan.
 
@@ -82,17 +81,17 @@ You are implementing from the current milestone plan.
 5. Execute tasks sequentially:
    - Write the test/code exactly as the plan specifies.
    - Run the build and tests after each task.
-   - If a test fails, invoke `superpowers:systematic-debugging` and fix before moving on.
+   - If a test fails and the cause isn't immediately obvious, invoke `superpowers:systematic-debugging`.
    - If the plan is wrong (API doesn't exist, wrong assumption), fix it inline and note the deviation.
    - Commit at every commit point the plan specifies.
-   - After each batch of 3 tasks: dispatch `superpowers:code-reviewer` subagent, act on its feedback, continue.
-6. Do NOT invoke `superpowers:finishing-a-development-branch` when done. Just update status.
-7. After completing all tasks OR if you are running low on context:
+6. Periodic code review: After completing each logical batch of tasks (use the executing-plans skill's batch boundaries, or every 3-5 tasks — whichever comes first), dispatch `superpowers:code-reviewer` subagent via the Task tool. Give it the milestone plan path and the list of files changed. Read its feedback, fix Critical and Important issues, note Minor issues, then continue.
+7. Do NOT invoke `superpowers:finishing-a-development-branch` when done. Just update status.
+8. After completing all tasks OR if you are running low on context:
    - If ALL tasks are done: update docs/status.md Phase to REVIEW.
    - If tasks remain: keep Phase as IMPLEMENT, update Progress to note exactly which tasks are done (e.g., "Tasks 1-6 complete. Next: Task 7.").
    - Note any deviations from the plan under Progress.
-8. Commit the status update.
-9. Stop.
+9. Commit the status update.
+10. Stop.
 
 ---
 
@@ -100,25 +99,24 @@ You are implementing from the current milestone plan.
 
 **Required skill:** Invoke `superpowers:verification-before-completion` before doing anything else.
 
-**Additional skill:** Invoke `superpowers:requesting-code-review` to review the milestone's implementation.
-
 You are reviewing the completed milestone. Your job is to verify correctness and quality. If there are problems, you hand off to FIX — you do NOT fix things yourself in REVIEW.
 
 1. Invoke the `superpowers:verification-before-completion` skill. Follow its instructions — run verification commands and confirm output before making any success claims.
-2. Build the project and run all tests. Record the actual output.
-3. Run the benchmark suite (if available) or time `./build/autoschema ~/providers.json > /dev/null` and record per-phase times from stderr.
-4. Read the milestone plan's completion checklist (at the bottom of the plan). Verify each item with evidence.
-5. Invoke `superpowers:requesting-code-review` to review the code written during this milestone.
-6. Compile all findings into a review summary with three categories:
+2. **Immediately dispatch the code-reviewer subagent in the background** (via the Task tool with `run_in_background: true` and subagent_type `superpowers:code-reviewer`). Give it: the milestone plan path, a summary of what changed, and the list of modified files (from `git diff` against the milestone's starting commit). Tell it to review against the plan and project conventions in CLAUDE.md. Do NOT wait for it yet — continue with verification steps below while it runs.
+3. Build the project and run all tests. Record the actual output.
+4. Run the benchmark suite (if available) or time `./build/autoschema ~/providers.json > /dev/null` and record per-phase times from stderr.
+5. Read the milestone plan's completion checklist (at the bottom of the plan). Verify each item with evidence from steps 3-4.
+6. **Read the code-reviewer subagent's results** (it should be done by now — if not, wait for it).
+7. Combine verification findings (steps 3-5) and code review findings (step 6) into a single review summary with three categories:
    - **Critical:** Test failures, incorrect output, crashes, regressions. Must fix.
    - **Important:** Code quality issues, missing edge cases, plan deviations not noted. Should fix.
    - **Minor:** Style nits, naming suggestions, documentation gaps. Note but don't fix.
-7. If there are Critical or Important findings:
+8. If there are Critical or Important findings:
    a. Update docs/status.md:
       - Set Phase to FIX.
       - Under Progress, write the review summary with numbered items to fix.
    b. Commit and stop.
-8. If everything is clean (no Critical or Important findings):
+9. If everything is clean (no Critical or Important findings):
    a. Update docs/status.md:
       - Move the current milestone to "Completed Milestones" with a one-paragraph summary including: what changed, test count, benchmark results, review outcome, deviations from plan.
       - Determine the next milestone from docs/plans/2026-02-14-performance-optimization-plan.md.
@@ -129,13 +127,15 @@ You are reviewing the completed milestone. Your job is to verify correctness and
    b. Update CLAUDE.md if there are new build commands, conventions, or architecture details that future sessions need.
    c. Update docs/plans/2026-02-14-performance-optimization-plan.md if learnings require changing future milestone scope or interfaces.
    d. Commit all updates.
-9. Stop.
+10. Stop.
 
 ---
 
 ## If Phase = FIX
 
-**Required skills:** Invoke `superpowers:systematic-debugging` if fixing test failures. Invoke `superpowers:test-driven-development` if writing new tests.
+**No skills loaded upfront.** Invoke these ONLY when their specific trigger occurs:
+- `superpowers:systematic-debugging` — ONLY if a test failure is not immediately obvious.
+- `superpowers:test-driven-development` — ONLY if you need to write a substantial new test (not a one-line assertion).
 
 You are fixing issues identified during REVIEW. The issues are listed in docs/status.md under Progress.
 
@@ -144,7 +144,7 @@ You are fixing issues identified during REVIEW. The issues are listed in docs/st
 3. For each Critical item, then each Important item:
    a. Read the relevant code.
    b. Fix the issue. Follow existing project conventions.
-   c. If the fix requires new tests, write them (TDD: test first, then fix, then verify).
+   c. If the fix requires new tests, write them (test first, then fix, then verify).
    d. Build and run all tests after each fix.
    e. Commit each fix individually with a message referencing the review item (e.g., "fix: address review item 2 — missing bounds check in ...").
 4. After all Critical and Important items are resolved OR if you are running low on context:
