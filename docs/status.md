@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,7 +14,7 @@ PO-3: Flat ObjectObservation & Typed Value Extraction
 
 ## Progress
 
-(starting fresh)
+All tasks complete. ExtractedValue type added (src/analysis/extracted_value.h), field_values replaced from unordered_map<uint32_t, json> to sorted vector<pair<uint32_t, ExtractedValue>>, all 5 consumers updated (statistics.cpp, discriminator.cpp, value_refinement.cpp, refiner.cpp, collection_node_test.cpp). nlohmann/json include removed from statistics.cpp. 457 tests passing (7 new ExtractedValue tests). All 32 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): 1.45s total (parse 0.34s, collect 0.31s, cluster 0.47s, refine 0.00s, stats 0.16s, serialize 0.00s) — down from ~6.4s PO-2, 4.4x speedup.
 Plan: docs/plans/milestone-PO-3-flat-object-observation.md
 
 ## Completed Milestones
@@ -123,7 +123,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Agglomerative clustering now uses a max-heap (priority_queue) with stale-entry detection. Union-based linkage means merged clusters' field unions grow monotonically, so stale heap entries always overestimate similarity — the recomputation check is a sufficient correctness guard. The heap can accumulate O(k²) stale entries in pathological cases but this is not a practical concern for realistic schema sizes.
 - `progress.h` uses `<time.h>` instead of `<ctime>` because `clock_gettime` and `CLOCK_PROCESS_CPUTIME_ID` are POSIX extensions not guaranteed to be in `<ctime>`. The timing implementation is Linux-specific.
 - Benchmark script uses `taskset -c 5,11` for CPU isolation (cores 5 and 11 are the unused cores on this i7-10750H). Override with `BENCH_CORES` env var. Always use Release builds for meaningful comparisons.
-- `ObjectObservation::field_ids` is a sorted `vector<uint32_t>` of interned field name IDs (PO-2). `field_values` is `unordered_map<uint32_t, json>`. All downstream containers (IndexCluster::field_union, RegisteredType maps) use uint32_t keys. Serializers resolve IDs via `StringInternTable::resolve()`.
+- `ObjectObservation::field_ids` is a sorted `vector<uint32_t>` of interned field name IDs (PO-2). `field_values` is a sorted `vector<pair<uint32_t, ExtractedValue>>` (PO-3, was `unordered_map<uint32_t, json>`). Lookup via `ev_find()` binary search. All downstream containers (IndexCluster::field_union, RegisteredType maps) use uint32_t keys. Serializers resolve IDs via `StringInternTable::resolve()`.
 - `CollectionNode::field_children_` remains `map<string, CollectionNode>` — not on the hot path, converting would add complexity for minimal benefit.
 - `type_equivalence.h` has stale `<set>` and `<string>` includes (left over from pre-interning era). Harmless but could be cleaned up.
 - Test files use global `static StringInternTable g_intern` shared across test cases. Works correctly because test helpers (`intern_fields`, `has_field`) abstract over ID values, but a per-fixture table via TEST_F would be more robust for future tests.

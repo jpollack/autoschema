@@ -49,7 +49,7 @@ inline bool ev_is_object(const ExtractedValue& v) {
     return std::holds_alternative<ObjectTag>(v);
 }
 
-// --- Accessors (undefined behaviour if wrong type) ---
+// --- Accessors (throws std::bad_variant_access if wrong type) ---
 
 inline bool ev_get_boolean(const ExtractedValue& v) {
     return std::get<bool>(v);
