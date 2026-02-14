@@ -32,6 +32,7 @@ add_executable(autoschema_tests
     analysis/context_splitting_test.cpp
     analysis/string_intern_test.cpp
     analysis/extracted_value_test.cpp
+    analysis/dynamic_bitset_test.cpp
     output/serializer_test.cpp
     output/serializer_integration_test.cpp
     output/json_schema_serializer_test.cpp
