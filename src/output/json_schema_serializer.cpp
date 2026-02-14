@@ -1,5 +1,6 @@
 // src/output/json_schema_serializer.cpp
 #include "output/json_schema_serializer.h"
+#include <cctype>
 #include <map>
 #include <set>
 
@@ -302,7 +303,14 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
     // Build $defs
     json defs = json::object();
     for (size_t i = 0; i < registry.size(); ++i) {
-        defs[type_names[i]] = type_to_schema(registry.at(i), type_names);
+        json type_schema = type_to_schema(registry.at(i), type_names);
+        // Add title: capitalize first letter of the type name
+        std::string title = type_names[i];
+        if (!title.empty()) {
+            title[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(title[0])));
+        }
+        type_schema["title"] = title;
+        defs[type_names[i]] = std::move(type_schema);
     }
     if (!defs.empty()) {
         output["$defs"] = defs;

@@ -697,6 +697,66 @@ TEST(JsonSchemaSerializerTest, ArrayWithObjectElementRef) {
     EXPECT_EQ(prop["items"]["$ref"], "#/$defs/items");
 }
 
+TEST(JsonSchemaSerializerTest, TitleFromDiscriminatorValue) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 5);
+    rt.discriminator = Discriminator{"type", "user_profile"};
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("name")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // Title should be capitalized: "User_profile"
+    EXPECT_EQ(output["$defs"]["user_profile"]["title"], "User_profile");
+}
+
+TEST(JsonSchemaSerializerTest, TitleFromContextPath) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root.address", {"city"}, 3);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 3;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("city")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 3, InputFormat::ndjson);
+
+    EXPECT_EQ(output["$defs"]["address"]["title"], "Address");
+}
+
+TEST(JsonSchemaSerializerTest, TitleAlwaysPresentEvenWithoutExtensions) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 1);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 1;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("name")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaConfig config;
+    config.extensions = false;
+    JsonSchemaSerializer js(g_intern, config);
+    json output = js.serialize(reg, 1, InputFormat::ndjson);
+
+    // title is a standard property, should always be present
+    EXPECT_TRUE(output["$defs"]["root"].contains("title"));
+    EXPECT_EQ(output["$defs"]["root"]["title"], "Root");
+}
+
 TEST(JsonSchemaSerializerTest, ArrayWithMixedElementRefs) {
     TypeRegistry reg;
 
