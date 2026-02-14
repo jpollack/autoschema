@@ -23,10 +23,6 @@ void CollectionNode::observe_null() {
     ++null_count_;
 }
 
-void CollectionNode::observe_absent() {
-    ++absent_count_;
-}
-
 void CollectionNode::increment_visit() {
     ++visit_count_;
 }

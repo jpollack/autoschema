@@ -34,9 +34,6 @@ public:
     // Record that this location was visited with a null value.
     void observe_null();
 
-    // Record that this location was absent from the parent object.
-    void observe_absent();
-
     // Record that this location was visited (called for any visit, including null/absent).
     void increment_visit();
 

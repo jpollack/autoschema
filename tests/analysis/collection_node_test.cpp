@@ -50,11 +50,11 @@ TEST(CollectionNodeTest, ObserveNull) {
     EXPECT_EQ(node.null_count(), 2u);
 }
 
-TEST(CollectionNodeTest, ObserveAbsent) {
+TEST(CollectionNodeTest, SetAbsentCount) {
     ContextPath root;
     CollectionNode node(root);
-    node.observe_absent();
-    EXPECT_EQ(node.absent_count(), 1u);
+    node.set_absent_count(3);
+    EXPECT_EQ(node.absent_count(), 3u);
 }
 
 TEST(CollectionNodeTest, IncrementVisit) {
