@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,15 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-2: String Interning
+PO-3: Flat ObjectObservation & Typed Value Extraction
 
 ## Progress
 
-All 3 tasks complete. 450 tests passing. Benchmark: ~5s total (down from ~24s PO-1 baseline, 4-5x speedup, exceeds ~13s target).
+(starting fresh)
 
 ## Completed Milestones
 
-PO-2: String Interning — Added `StringInternTable` class (`src/analysis/string_intern.h`) with `intern()`, `find()`, `resolve()`, `size()` methods. Converted entire pipeline to use `uint32_t` interned IDs for field names: `ObjectObservation::field_names` (set<string>) → `field_ids` (sorted vector<uint32_t>), `field_values` keyed by uint32_t. `IndexCluster::field_union`, `RegisteredType::field_union`, `field_descriptors`, `field_type_refs`, `array_element_type_refs` all switched to uint32_t keys. `jaccard_similarity` now merge-scans sorted integer vectors O(|a|+|b|). Collector, VariantDetector, Refiner, both Serializers take `StringInternTable&`; serializers resolve IDs back to strings for output. `CollectionNode::field_children_` stays as `map<string, CollectionNode>` (not on hot path). `test_helpers.h` added with `make_obs`, `make_obs_fields`, `intern_fields`, `has_field` utilities. 46 files changed (22 source + 1 test helper + 23 test files). 450 tests passing (13 new from string interning additions), all 12 E2E golden files byte-for-byte identical. Benchmark: ~5s total (down from ~24s PO-1 baseline, 4-5x speedup). Branch: `milestone-PO-2-string-interning`.
+PO-2: String Interning — Added `StringInternTable` class (`src/analysis/string_intern.h`) with `intern()`, `find()`, `resolve()`, `size()` methods. Converted entire pipeline to use `uint32_t` interned IDs for field names: `ObjectObservation::field_names` (set<string>) → `field_ids` (sorted vector<uint32_t>), `field_values` keyed by uint32_t. `IndexCluster::field_union`, `RegisteredType::field_union`, `field_descriptors`, `field_type_refs`, `array_element_type_refs` all switched to uint32_t keys. `jaccard_similarity` now merge-scans sorted integer vectors O(|a|+|b|). Collector, VariantDetector, Refiner, both Serializers take `StringInternTable&`; serializers resolve IDs back to strings for output. `CollectionNode::field_children_` stays as `map<string, CollectionNode>` (not on hot path). `test_helpers.h` added with `make_obs`, `make_obs_fields`, `intern_fields`, `has_field` utilities. 46 files changed (22 source + 1 test helper + 23 test files). 450 tests passing (13 new), all 20 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): ~6.4s total (down from ~24s PO-1 baseline, 3.8x speedup, exceeds ~13s target). Code review: APPROVE, 0 critical, 0 important, 4 minor (stale includes in type_equivalence.h, global intern table in test files, unused intern params in discriminator/value_refinement — all cosmetic). Branch: `milestone-PO-2-string-interning`.
 
 PO-1: Profiling Infrastructure & Quick Wins — Added `--timing` CLI flag with per-phase CPU + wall time JSON output via `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)`. Zero-copy NDJSON line splitting (replaced `istringstream` with `string::find()`-based scanning + iterator `json::parse`). Container optimizations in statistics.cpp: `string_counts` → `unordered_map`, `unique_nums` → `unordered_set`, `elem_type_counts` → `std::array<size_t, 6>`. Removed redundant `field_names.count()` before `field_values.find()` in statistics inner loop. Absent counts computed post-collection as `parent_objects - visit_count` instead of per-object tracking. Discriminator/partition functions switched to `unordered_map` with deterministic sort for output stability. Dead code removed: `observe_absent()` method. Benchmark script (`benchmarks/run_benchmarks.sh`) with CPU isolation (`taskset -c 5,11`), per-phase markdown table, and `--compare` baseline support. 442 tests passing (5 new), all E2E golden files identical. Benchmark (debug, CPU-isolated): providers.json 53.3s (parse 19.2s, collect 14.8s, cluster 10.7s, stats 2.5s). Code review: APPROVE, 0 critical, 0 important, 5 minor (cosmetic). Branch: `master`.
 
@@ -124,3 +124,6 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - Benchmark script uses `taskset -c 5,11` for CPU isolation (cores 5 and 11 are the unused cores on this i7-10750H). Override with `BENCH_CORES` env var. Always use Release builds for meaningful comparisons.
 - `ObjectObservation::field_ids` is a sorted `vector<uint32_t>` of interned field name IDs (PO-2). `field_values` is `unordered_map<uint32_t, json>`. All downstream containers (IndexCluster::field_union, RegisteredType maps) use uint32_t keys. Serializers resolve IDs via `StringInternTable::resolve()`.
 - `CollectionNode::field_children_` remains `map<string, CollectionNode>` — not on the hot path, converting would add complexity for minimal benefit.
+- `type_equivalence.h` has stale `<set>` and `<string>` includes (left over from pre-interning era). Harmless but could be cleaned up.
+- Test files use global `static StringInternTable g_intern` shared across test cases. Works correctly because test helpers (`intern_fields`, `has_field`) abstract over ID values, but a per-fixture table via TEST_F would be more robust for future tests.
+- `find_discriminator` and `refine_by_values` accept `const StringInternTable&` parameters they don't currently use — added for API consistency with the rest of the pipeline. Harmless (const ref, zero cost).
