@@ -859,3 +859,99 @@ TEST(JsonSchemaSerializerTest, ArrayWithMixedElementRefs) {
     EXPECT_EQ(prop["items"]["anyOf"][0]["$ref"], "#/$defs/data");
     EXPECT_EQ(prop["items"]["anyOf"][1]["type"], "string");
 }
+
+TEST(JsonSchemaSerializerTest, OpenAPIDiscriminatorMapping) {
+    TypeRegistry reg;
+
+    // Type 0: user
+    RegisteredType rt0 = make_simple_type("root", {"type", "name"}, 3);
+    rt0.discriminator = Discriminator{"type", "user"};
+    FieldDescriptor fd0;
+    fd0.presence = 1.0;
+    fd0.count = 3;
+    fd0.is_uniform_type = true;
+    fd0.uniform_type.is_primitive = true;
+    fd0.uniform_type.primitive_name = "string";
+    rt0.field_descriptors[g_intern.intern("type")] = fd0;
+    rt0.field_descriptors[g_intern.intern("name")] = fd0;
+    reg.add_type(std::move(rt0));
+
+    // Type 1: org
+    RegisteredType rt1 = make_simple_type("root", {"type", "id"}, 2);
+    rt1.discriminator = Discriminator{"type", "org"};
+    FieldDescriptor fd1;
+    fd1.presence = 1.0;
+    fd1.count = 2;
+    fd1.is_uniform_type = true;
+    fd1.uniform_type.is_primitive = true;
+    fd1.uniform_type.primitive_name = "string";
+    rt1.field_descriptors[g_intern.intern("type")] = fd1;
+    rt1.field_descriptors[g_intern.intern("id")] = fd1;
+    reg.add_type(std::move(rt1));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // Standard OpenAPI discriminator
+    ASSERT_TRUE(output.contains("discriminator"));
+    EXPECT_EQ(output["discriminator"]["propertyName"], "type");
+    ASSERT_TRUE(output["discriminator"].contains("mapping"));
+    EXPECT_EQ(output["discriminator"]["mapping"]["user"], "#/$defs/user");
+    EXPECT_EQ(output["discriminator"]["mapping"]["org"], "#/$defs/org");
+
+    // x-autoschema-discriminator still present (backward compat)
+    EXPECT_TRUE(output.contains("x-autoschema-discriminator"));
+}
+
+TEST(JsonSchemaSerializerTest, NoDiscriminatorWhenSingleRootType) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"name"}, 1);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 1;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("name")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 1, InputFormat::ndjson);
+
+    EXPECT_FALSE(output.contains("discriminator"));
+}
+
+TEST(JsonSchemaSerializerTest, NoDiscriminatorWhenDifferentFields) {
+    // If root types don't share the same discriminator field, no discriminator object
+    TypeRegistry reg;
+
+    RegisteredType rt0 = make_simple_type("root", {"kind", "name"}, 3);
+    rt0.discriminator = Discriminator{"kind", "user"};
+    FieldDescriptor fd0;
+    fd0.presence = 1.0;
+    fd0.count = 3;
+    fd0.is_uniform_type = true;
+    fd0.uniform_type.is_primitive = true;
+    fd0.uniform_type.primitive_name = "string";
+    rt0.field_descriptors[g_intern.intern("kind")] = fd0;
+    rt0.field_descriptors[g_intern.intern("name")] = fd0;
+    reg.add_type(std::move(rt0));
+
+    RegisteredType rt1 = make_simple_type("root", {"category", "id"}, 2);
+    rt1.discriminator = Discriminator{"category", "org"};
+    FieldDescriptor fd1;
+    fd1.presence = 1.0;
+    fd1.count = 2;
+    fd1.is_uniform_type = true;
+    fd1.uniform_type.is_primitive = true;
+    fd1.uniform_type.primitive_name = "string";
+    rt1.field_descriptors[g_intern.intern("category")] = fd1;
+    rt1.field_descriptors[g_intern.intern("id")] = fd1;
+    reg.add_type(std::move(rt1));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // Different discriminator fields → no discriminator object
+    EXPECT_FALSE(output.contains("discriminator"));
+}

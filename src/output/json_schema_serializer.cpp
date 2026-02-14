@@ -365,23 +365,35 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
         output["oneOf"] = one_of;
 
         // Check if all root types share a discriminator field
-        if (config_.extensions) {
-            std::string disc_field;
-            bool all_have_disc = true;
+        std::string disc_field;
+        bool all_have_disc = true;
+        for (size_t idx : root_type_indices) {
+            const auto& rt = registry.at(idx);
+            if (!rt.discriminator.has_value()) {
+                all_have_disc = false;
+                break;
+            }
+            if (disc_field.empty()) {
+                disc_field = rt.discriminator->field;
+            } else if (rt.discriminator->field != disc_field) {
+                all_have_disc = false;
+                break;
+            }
+        }
+        if (all_have_disc && !disc_field.empty()) {
+            // Standard OpenAPI 3.1 discriminator
+            json mapping = json::object();
             for (size_t idx : root_type_indices) {
                 const auto& rt = registry.at(idx);
-                if (!rt.discriminator.has_value()) {
-                    all_have_disc = false;
-                    break;
-                }
-                if (disc_field.empty()) {
-                    disc_field = rt.discriminator->field;
-                } else if (rt.discriminator->field != disc_field) {
-                    all_have_disc = false;
-                    break;
-                }
+                mapping[rt.discriminator->value] = "#/$defs/" + type_names[idx];
             }
-            if (all_have_disc && !disc_field.empty()) {
+            output["discriminator"] = {
+                {"propertyName", disc_field},
+                {"mapping", mapping}
+            };
+
+            // Legacy extension (only when extensions enabled)
+            if (config_.extensions) {
                 output["x-autoschema-discriminator"] = {{"propertyName", disc_field}};
             }
         }
