@@ -98,7 +98,7 @@ json Serializer::serialize(const TypeRegistry& registry,
                 ? static_cast<double>(registry.at(idx).count) /
                   static_cast<double>(total_root_objects)
                 : 0.0;
-            types_arr.push_back({{"type", idx}, {"frequency", freq}});
+            types_arr.push_back({{"type", idx}, {"frequency", freq}, {"count", registry.at(idx).count}});
         }
         root_obj["types"] = types_arr;
     }

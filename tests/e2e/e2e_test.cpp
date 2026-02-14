@@ -456,6 +456,27 @@ TEST(EndToEndTest, MaxStringLength_TruncatesOutput) {
     }
 }
 
+TEST(EndToEndTest, RootTypeAbsoluteCounts) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson", output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    // design_doc_example has 2 root types (org and user), each with count 2
+    ASSERT_TRUE(actual["root"].contains("types"));
+    for (const auto& rt : actual["root"]["types"]) {
+        ASSERT_TRUE(rt.contains("count")) << "Root type reference should have 'count'";
+        EXPECT_GT(rt["count"].get<size_t>(), 0u);
+    }
+    // Total counts should sum to total_records
+    size_t sum = 0;
+    for (const auto& rt : actual["root"]["types"]) {
+        sum += rt["count"].get<size_t>();
+    }
+    EXPECT_EQ(sum, actual["meta"]["total_records"].get<size_t>());
+}
+
 TEST(EndToEndTest, MaxStringLength_ZeroMeansUnlimited) {
     std::string output;
     int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/long_strings.ndjson", output);
