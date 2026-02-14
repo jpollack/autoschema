@@ -860,6 +860,61 @@ TEST(JsonSchemaSerializerTest, ArrayWithMixedElementRefs) {
     EXPECT_EQ(prop["items"]["anyOf"][1]["type"], "string");
 }
 
+TEST(JsonSchemaSerializerTest, EnumValuesSorted) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"color"}, 30);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 30;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.cardinality = Cardinality::categorical;
+    // Insert in non-alphabetical order
+    fd.value_distribution["red"] = 0.5;
+    fd.value_distribution["blue"] = 0.3;
+    fd.value_distribution["green"] = 0.2;
+    rt.field_descriptors[g_intern.intern("color")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 30, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["color"];
+    ASSERT_TRUE(prop.contains("enum"));
+    EXPECT_EQ(prop["enum"].size(), 3u);
+    // std::map sorts keys, so enum should be alphabetical
+    EXPECT_EQ(prop["enum"][0], "blue");
+    EXPECT_EQ(prop["enum"][1], "green");
+    EXPECT_EQ(prop["enum"][2], "red");
+}
+
+TEST(JsonSchemaSerializerTest, ConstantStringGetsConst) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"version"}, 10);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 10;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    fd.has_string_stats = true;
+    fd.cardinality = Cardinality::constant;
+    fd.value_distribution["v2"] = 1.0;
+    rt.field_descriptors[g_intern.intern("version")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 10, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["version"];
+    EXPECT_EQ(prop["const"], "v2");
+    EXPECT_FALSE(prop.contains("enum"));
+}
+
 TEST(JsonSchemaSerializerTest, OpenAPIDiscriminatorMapping) {
     TypeRegistry reg;
 

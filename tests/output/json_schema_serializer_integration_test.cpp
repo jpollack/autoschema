@@ -134,6 +134,17 @@ TEST(JsonSchemaIntegrationTest, EmptyInput) {
     EXPECT_EQ(output["x-autoschema-meta"]["total_records"], 0);
 }
 
+TEST(JsonSchemaIntegrationTest, CategoricalEnumInJsonSchema) {
+    // design_doc_example has discriminator field "type" with values "user" and "org"
+    // The "type" field in each variant should have const (since it's constant per variant)
+    json output = run_pipeline_json_schema(std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson");
+
+    // "type" field in user variant should be const "user"
+    EXPECT_EQ(output["$defs"]["user"]["properties"]["type"]["const"], "user");
+    // "type" field in org variant should be const "org"
+    EXPECT_EQ(output["$defs"]["org"]["properties"]["type"]["const"], "org");
+}
+
 TEST(JsonSchemaIntegrationTest, NoExtensions) {
     JsonSchemaConfig config;
     config.extensions = false;
