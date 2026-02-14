@@ -312,7 +312,14 @@ int simdjson_parse_and_collect(std::string& content,
         return 0;
     }
 
-    // simdjson failed — fall back to nlohmann lenient parsing
+    // simdjson failed — fall back to nlohmann lenient parsing.
+    // Only safe if simdjson failed before collecting any records (e.g., syntax error
+    // on first record due to comments or trailing commas). If partial data was
+    // collected, the fallback would double-count, so we report the simdjson error.
+    if (collector.root().visit_count() > 0) {
+        out_error = simdjson_error;
+        return 1;
+    }
     rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error);
     return rc;
 }

@@ -166,6 +166,24 @@ TEST(SimdjsonParserTest, BomStripping) {
     EXPECT_TRUE(has_bom_warning);
 }
 
+TEST(SimdjsonParserTest, LenientFallback_Comments) {
+    std::string content =
+        "{\n"
+        "  // This is a comment\n"
+        "  \"name\": \"Alice\",\n"
+        "  \"age\": 30\n"
+        "}";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+}
+
 TEST(SimdjsonParserTest, LenientFallback_TrailingCommas) {
     std::string content = "{\"a\": 1, \"b\": 2,}";
 
