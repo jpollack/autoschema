@@ -134,6 +134,37 @@ TEST(JsonSchemaIntegrationTest, EmptyInput) {
     EXPECT_EQ(output["x-autoschema-meta"]["total_records"], 0);
 }
 
+TEST(JsonSchemaIntegrationTest, FR2ComposabilityFeatures) {
+    json output = run_pipeline_json_schema(std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson");
+
+    // 1. Title on each $defs entry
+    ASSERT_TRUE(output["$defs"]["user"].contains("title"));
+    ASSERT_TRUE(output["$defs"]["org"].contains("title"));
+    EXPECT_EQ(output["$defs"]["user"]["title"], "User");
+    EXPECT_EQ(output["$defs"]["org"]["title"], "Org");
+
+    // 2. Description on each type
+    ASSERT_TRUE(output["$defs"]["user"].contains("description"));
+    ASSERT_TRUE(output["$defs"]["org"].contains("description"));
+    auto user_desc = output["$defs"]["user"]["description"].get<std::string>();
+    EXPECT_NE(user_desc.find("type=user"), std::string::npos);
+    auto org_desc = output["$defs"]["org"]["description"].get<std::string>();
+    EXPECT_NE(org_desc.find("type=org"), std::string::npos);
+
+    // 3. OpenAPI discriminator with mapping
+    ASSERT_TRUE(output.contains("discriminator"));
+    EXPECT_EQ(output["discriminator"]["propertyName"], "type");
+    EXPECT_EQ(output["discriminator"]["mapping"]["user"], "#/$defs/user");
+    EXPECT_EQ(output["discriminator"]["mapping"]["org"], "#/$defs/org");
+
+    // 4. x-autoschema-discriminator backward compat
+    EXPECT_TRUE(output.contains("x-autoschema-discriminator"));
+
+    // 5. Const values for discriminator fields
+    EXPECT_EQ(output["$defs"]["user"]["properties"]["type"]["const"], "user");
+    EXPECT_EQ(output["$defs"]["org"]["properties"]["type"]["const"], "org");
+}
+
 TEST(JsonSchemaIntegrationTest, CategoricalEnumInJsonSchema) {
     // design_doc_example has discriminator field "type" with values "user" and "org"
     // The "type" field in each variant should have const (since it's constant per variant)
