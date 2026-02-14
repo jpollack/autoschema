@@ -33,7 +33,14 @@ FetchContent_Declare(
     GIT_TAG v2.4.1
 )
 
-FetchContent_MakeAvailable(json googletest cli11)
+FetchContent_Declare(
+    simdjson
+    GIT_REPOSITORY https://github.com/simdjson/simdjson.git
+    GIT_TAG v3.12.2
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(json googletest cli11 simdjson)
 
 # Parser library (shared between executable and tests)
 add_library(autoschema_lib STATIC
@@ -60,6 +67,7 @@ add_library(autoschema_lib STATIC
 )
 target_include_directories(autoschema_lib PUBLIC src)
 target_link_libraries(autoschema_lib PUBLIC nlohmann_json::nlohmann_json)
+target_link_libraries(autoschema_lib PUBLIC simdjson)
 
 # Main executable
 add_executable(autoschema src/main.cpp)
