@@ -43,6 +43,13 @@ std::vector<IndexCluster> VariantDetector::detect_variants(
             }
             clusters[largest].compute_field_union(objects);
         }
+        // Sort by discriminator value for deterministic output
+        std::sort(clusters.begin(), clusters.end(),
+                  [](const IndexCluster& a, const IndexCluster& b) {
+                      if (a.discriminator.has_value() && b.discriminator.has_value())
+                          return a.discriminator->value < b.discriminator->value;
+                      return false;
+                  });
         return clusters;
     }
 

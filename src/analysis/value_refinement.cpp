@@ -1,8 +1,8 @@
 // src/analysis/value_refinement.cpp
 #include "analysis/value_refinement.h"
 #include "analysis/discriminator.h"
+#include <algorithm>
 #include <set>
-#include <map>
 
 namespace autoschema {
 
@@ -30,7 +30,7 @@ std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
         if (ratio > 0.5) continue;
 
         // Partition this cluster's indices by the field value
-        std::map<std::string, std::vector<size_t>> partitions;
+        std::unordered_map<std::string, std::vector<size_t>> partitions;
         for (size_t idx : cluster.object_indices) {
             auto it = objects[idx].field_values.find(field);
             if (it == objects[idx].field_values.end() || !it->second.is_string()) {
@@ -62,6 +62,13 @@ std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
                 ic.confidence_is_set = true;
                 result.push_back(std::move(ic));
             }
+            // Sort clusters by first object index for deterministic output
+            std::sort(result.begin(), result.end(),
+                      [](const IndexCluster& a, const IndexCluster& b) {
+                          if (a.object_indices.empty()) return false;
+                          if (b.object_indices.empty()) return true;
+                          return a.object_indices[0] < b.object_indices[0];
+                      });
             // Add missing indices to largest cluster
             if (!missing_indices.empty() && !result.empty()) {
                 size_t largest = 0;

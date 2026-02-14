@@ -58,7 +58,7 @@ TEST(MeasureDistinctnessTest, PerfectlyDistinct) {
         make_obs({"type", "name", "email", "age"}, {}),
         make_obs({"type", "name", "tax_id", "employee_count"}, {})
     };
-    std::map<std::string, std::vector<size_t>> parts = {
+    std::unordered_map<std::string, std::vector<size_t>> parts = {
         {"user", {0}}, {"org", {1}}
     };
     double d = measure_partition_distinctness(parts, objects);
@@ -71,7 +71,7 @@ TEST(MeasureDistinctnessTest, IdenticalFieldSets) {
         make_obs({"name", "age", "email"}, {}),
         make_obs({"name", "age", "email"}, {})
     };
-    std::map<std::string, std::vector<size_t>> parts = {
+    std::unordered_map<std::string, std::vector<size_t>> parts = {
         {"a", {0}}, {"b", {1}}
     };
     double d = measure_partition_distinctness(parts, objects);
@@ -82,7 +82,7 @@ TEST(MeasureDistinctnessTest, SinglePartition) {
     std::vector<ObjectObservation> objects = {
         make_obs({"name", "age"}, {})
     };
-    std::map<std::string, std::vector<size_t>> parts = {
+    std::unordered_map<std::string, std::vector<size_t>> parts = {
         {"a", {0}}
     };
     double d = measure_partition_distinctness(parts, objects);

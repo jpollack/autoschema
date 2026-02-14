@@ -4,7 +4,7 @@
 #include "analysis/collection_node.h"
 #include "analysis/type_cluster.h"
 #include "config.h"
-#include <map>
+#include <unordered_map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,7 +24,7 @@ std::optional<std::string> find_discriminator(
 // Partition objects by the value of a given field.
 // Objects missing the field or with non-string values are placed in a group keyed "".
 // Returns indices into the objects vector.
-std::map<std::string, std::vector<size_t>> partition_by_field(
+std::unordered_map<std::string, std::vector<size_t>> partition_by_field(
     const std::vector<ObjectObservation>& objects,
     const std::string& field_name);
 
@@ -32,7 +32,7 @@ std::map<std::string, std::vector<size_t>> partition_by_field(
 // Returns a score in [0.0, 1.0] where 1.0 means perfectly distinct.
 // Uses the average pairwise "symmetric difference ratio" across partition field-set unions.
 double measure_partition_distinctness(
-    const std::map<std::string, std::vector<size_t>>& partitions,
+    const std::unordered_map<std::string, std::vector<size_t>>& partitions,
     const std::vector<ObjectObservation>& objects);
 
 } // namespace autoschema

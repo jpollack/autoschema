@@ -5,11 +5,11 @@
 
 namespace autoschema {
 
-std::map<std::string, std::vector<size_t>> partition_by_field(
+std::unordered_map<std::string, std::vector<size_t>> partition_by_field(
     const std::vector<ObjectObservation>& objects,
     const std::string& field_name) {
 
-    std::map<std::string, std::vector<size_t>> result;
+    std::unordered_map<std::string, std::vector<size_t>> result;
     for (size_t i = 0; i < objects.size(); ++i) {
         auto it = objects[i].field_values.find(field_name);
         if (it == objects[i].field_values.end() || !it->second.is_string()) {
@@ -22,7 +22,7 @@ std::map<std::string, std::vector<size_t>> partition_by_field(
 }
 
 double measure_partition_distinctness(
-    const std::map<std::string, std::vector<size_t>>& partitions,
+    const std::unordered_map<std::string, std::vector<size_t>>& partitions,
     const std::vector<ObjectObservation>& objects) {
 
     if (partitions.size() < 2) return 0.0;
