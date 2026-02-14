@@ -17,6 +17,15 @@ if [ "${1:-}" = "--compare" ] && [ -n "${2:-}" ]; then
     COMPARE_FILE="$2"
 fi
 
+# CPU isolation: pin to unused cores for stable measurements.
+# Override with BENCH_CORES env var (e.g. BENCH_CORES="4,5").
+BENCH_CORES="${BENCH_CORES:-5,11}"
+TASKSET="taskset -c $BENCH_CORES"
+if ! command -v taskset &>/dev/null; then
+    echo "Warning: taskset not found — results may be noisy without CPU isolation" >&2
+    TASKSET=""
+fi
+
 # Benchmark files — skip if not present
 BENCH_FILES=(
     "$HOME/providers.json"
@@ -40,8 +49,8 @@ for file in "${BENCH_FILES[@]}"; do
     name="$(basename "$file")"
     size_mb="$(du -m "$file" | cut -f1)"
 
-    # Run with --timing, capture stderr
-    timing_output=$("$BINARY" "$file" --timing 2>&1 >/dev/null || true)
+    # Run with --timing, pinned to isolated cores for stable measurements
+    timing_output=$($TASKSET "$BINARY" "$file" --timing 2>&1 >/dev/null || true)
 
     # Extract JSON timing line (last line starting with {)
     json_line=$(echo "$timing_output" | grep '^{' | tail -1)

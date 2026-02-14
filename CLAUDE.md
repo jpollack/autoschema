@@ -41,6 +41,17 @@ docs/plans/    — Milestone plans and master project plan
 docs/status.md — Current development status and phase
 ```
 
+## Benchmarking
+
+Accurate timing requires CPU isolation. Pin the process to unused cores with `taskset`:
+
+```bash
+taskset -c 5,11 ./build/autoschema ~/providers.json --timing 2>&1 >/dev/null
+benchmarks/run_benchmarks.sh              # uses taskset automatically
+```
+
+The benchmark script pins to cores 5,11 by default (the isolated cores on this i7-10750H; override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
+
 ## Key Documents
 
 - `docs/plans/2026-02-11-master-project-plan.md` — Full project plan with 9 milestones

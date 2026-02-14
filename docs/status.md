@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,15 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-1: Profiling Infrastructure & Quick Wins (complete, awaiting review)
+PO-2: String Interning
 
 ## Progress
 
-All 12 tasks complete. 442 tests passing. Benchmark: providers.json 57.6s, alpaca_data.json 20.8s (debug build).
+(starting fresh)
 
 ## Completed Milestones
 
-PO-1: Profiling Infrastructure & Quick Wins — Added `--timing` CLI flag with per-phase CPU + wall time JSON output via `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)`. Zero-copy NDJSON line splitting (replaced `istringstream` with `string::find()`-based scanning + iterator `json::parse`). Container optimizations in statistics.cpp: `string_counts` → `unordered_map`, `unique_nums` → `unordered_set`, `elem_type_counts` → `std::array<size_t, 6>`. Removed redundant `field_names.count()` before `field_values.find()` in statistics inner loop. Absent counts computed post-collection as `parent_objects - visit_count` instead of per-object tracking. Discriminator/partition functions switched to `unordered_map` with deterministic sort for output stability. Benchmark script (`benchmarks/run_benchmarks.sh`) with per-phase markdown table and `--compare` baseline support. 442 tests passing (5 new), all E2E golden files identical. Benchmark (debug build): providers.json 57.6s, alpaca_data.json 20.8s. Branch: `milestone-PO-1-profiling-quick-wins`.
+PO-1: Profiling Infrastructure & Quick Wins — Added `--timing` CLI flag with per-phase CPU + wall time JSON output via `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)`. Zero-copy NDJSON line splitting (replaced `istringstream` with `string::find()`-based scanning + iterator `json::parse`). Container optimizations in statistics.cpp: `string_counts` → `unordered_map`, `unique_nums` → `unordered_set`, `elem_type_counts` → `std::array<size_t, 6>`. Removed redundant `field_names.count()` before `field_values.find()` in statistics inner loop. Absent counts computed post-collection as `parent_objects - visit_count` instead of per-object tracking. Discriminator/partition functions switched to `unordered_map` with deterministic sort for output stability. Dead code removed: `observe_absent()` method. Benchmark script (`benchmarks/run_benchmarks.sh`) with CPU isolation (`taskset -c 5,11`), per-phase markdown table, and `--compare` baseline support. 442 tests passing (5 new), all E2E golden files identical. Benchmark (debug, CPU-isolated): providers.json 53.3s (parse 19.2s, collect 14.8s, cluster 10.7s, stats 2.5s). Code review: APPROVE, 0 critical, 0 important, 5 minor (cosmetic). Branch: `master`.
 
 RP-5: Index-Based Refinement — Replaced `RegisteredType::objects` (vector<ObjectObservation>) with `object_ptrs` (vector<const ObjectObservation*>) pointing into collector-owned data. Refiner stores pointers instead of copying, split_by_context() operates on pointer vectors, statistics loop dereferences pointers. Collector lifetime extended through Pass 4 (stats), then destroyed alongside clear_objects(). 437 tests pass, all 12 E2E golden files byte-for-byte identical. Benchmark: total ~24s (was ~55s before RP-5, ~116s before RP plan). Code review: APPROVE, 0 critical, 0 important, 3 minor (cosmetic). Single commit for all tasks (plan deviation: avoids broken intermediate compilation states). statistics_integration_test.cpp needed no changes (plan predicted correctly). Branch: `milestone-RP-1-instant-feedback-clean-exit` (continued).
 
@@ -118,3 +118,6 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `read_file()` uses `std::ios::ate` to get file size at open, then `seekg(0)` + `file.read()` for single-allocation read. The `<sstream>` include is still needed because `read_stdin()` still uses `ostringstream`.
 - `parse_ndjson()` in `json_parser.cpp` uses `string::find('\n')` zero-copy line scanning with iterator-based `json::parse` (PO-1). No `istringstream` copy.
 - Agglomerative clustering now uses a max-heap (priority_queue) with stale-entry detection. Union-based linkage means merged clusters' field unions grow monotonically, so stale heap entries always overestimate similarity — the recomputation check is a sufficient correctness guard. The heap can accumulate O(k²) stale entries in pathological cases but this is not a practical concern for realistic schema sizes.
+- `progress.h` uses `<time.h>` instead of `<ctime>` because `clock_gettime` and `CLOCK_PROCESS_CPUTIME_ID` are POSIX extensions not guaranteed to be in `<ctime>`. The timing implementation is Linux-specific.
+- Benchmark script uses `taskset -c 5,11` for CPU isolation (cores 5 and 11 are the unused cores on this i7-10750H). Override with `BENCH_CORES` env var. Always use Release builds for meaningful comparisons.
+- `ObjectObservation::field_names` remains `std::set<std::string>` — a future PO milestone converting to interned IDs will eliminate this. Until then, `field_names.count()` calls in discriminator remain O(log F).
