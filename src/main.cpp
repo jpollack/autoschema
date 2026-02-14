@@ -5,7 +5,7 @@
 #include "progress.h"
 #include "version.h"
 #include "parser/input_reader.h"
-#include "parser/json_parser.h"
+#include "parser/simdjson_parser.h"
 #include "analysis/string_intern.h"
 #include "analysis/collector.h"
 #include "analysis/variant_detector.h"
@@ -105,43 +105,32 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // Parse
-    progress.start_phase("parse");
-    autoschema::ParseResult result;
-    rc = autoschema::parse_json(content, result, error);
+    // String interning table shared across all passes
+    autoschema::StringInternTable intern_table;
+
+    // Fused parse + collect (Pass 1)
+    progress.start_phase("analyze");
+    autoschema::Collector collector(intern_table);
+    collector.set_max_depth(config.max_depth);
+
+    autoschema::SimdjsonParseResult parse_result;
+    rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error);
     if (rc != 0) {
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         return 1;
     }
-    progress.end_phase(std::to_string(result.records.size()) + " records");
+    progress.end_phase(std::to_string(parse_result.record_count) + " records");
 
-    for (const auto& w : result.warnings) {
+    for (const auto& w : parse_result.warnings) {
         std::fprintf(stderr, "Warning: %s\n", w.c_str());
     }
 
-    // Free raw content string — no longer needed after parsing
+    const size_t total_records = parse_result.record_count;
+    const auto input_format = parse_result.format;
+
+    // Free raw content string — no longer needed after fused parse+collect
     content.clear();
     content.shrink_to_fit();
-
-    // String interning table shared across all passes
-    autoschema::StringInternTable intern_table;
-
-    // Pass 1: Collect
-    progress.start_phase("collect");
-    autoschema::Collector collector(intern_table);
-    collector.set_max_depth(config.max_depth);
-    rc = collector.collect(result.records);
-    if (rc != 0) {
-        std::fprintf(stderr, "Error: data collection failed\n");
-        return 1;
-    }
-    progress.end_phase();
-
-    // Save metadata needed by serializer, then free parsed records
-    const size_t total_records = result.records.size();
-    const auto input_format = result.format;
-    result.records.clear();
-    result.records.shrink_to_fit();
 
     // Pass 2: Variant detection
     progress.start_phase("cluster");
