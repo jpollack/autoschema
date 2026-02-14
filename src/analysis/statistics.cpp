@@ -70,6 +70,11 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     bool all_int = true;
     std::unordered_set<double> unique_nums;
 
+    // Welford's online algorithm accumulators
+    double welford_mean = 0.0;
+    double welford_m2 = 0.0;
+    size_t welford_n = 0;
+
     // Boolean accumulator
     size_t true_count = 0;
 
@@ -104,6 +109,11 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             if (v > nmax) nmax = v;
             nsum += v;
             unique_nums.insert(v);
+            welford_n++;
+            double delta = v - welford_mean;
+            welford_mean += delta / static_cast<double>(welford_n);
+            double delta2 = v - welford_mean;
+            welford_m2 += delta * delta2;
             if (!std::isfinite(v) || std::floor(v) != v) all_int = false;
         } else if (ev_is_boolean(val)) {
             boolean_count++;
@@ -237,6 +247,9 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.num_mean = nsum / static_cast<double>(number_count);
         fd.is_integer = all_int;
         fd.num_unique_values = unique_nums.size();
+        fd.stddev = (welford_n > 1)
+            ? std::sqrt(welford_m2 / static_cast<double>(welford_n))
+            : 0.0;
     }
 
     // Boolean stats (post-loop)

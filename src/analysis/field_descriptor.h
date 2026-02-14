@@ -48,6 +48,7 @@ struct FieldDescriptor {
     double num_mean = 0.0;
     bool is_integer = false;
     size_t num_unique_values = 0;
+    double stddev = 0.0;             // population standard deviation (Welford's)
 
     // Boolean stats (populated when has_boolean_stats)
     double true_rate = -1.0;     // -1.0 if not applicable

@@ -768,6 +768,73 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     }
 }
 
+// --- FR-1 Task 1: Standard deviation tests ---
+
+TEST(StatisticsComputerTest, Stddev_BasicComputation) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"val", 1}}),
+        make_obs({{"val", 2}}),
+        make_obs({{"val", 3}}),
+        make_obs({{"val", 4}}),
+        make_obs({{"val", 5}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 5;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_TRUE(fd.has_number_stats);
+    // Population stddev of {1,2,3,4,5} = sqrt(2) ≈ 1.41421356
+    EXPECT_NEAR(fd.stddev, std::sqrt(2.0), 1e-9);
+}
+
+TEST(StatisticsComputerTest, Stddev_WelfordStability) {
+    // Large offset dataset — naive (sum-of-squares) algorithm fails here
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"val", 1000001}}),
+        make_obs({{"val", 1000002}}),
+        make_obs({{"val", 1000003}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    // Population stddev of {1000001,1000002,1000003} = sqrt(2/3) ≈ 0.81650
+    double expected = std::sqrt(2.0 / 3.0);
+    EXPECT_NEAR(fd.stddev, expected, 1e-6);
+}
+
+TEST(StatisticsComputerTest, Stddev_SingleValue) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"val", 42}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 1;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_DOUBLE_EQ(fd.stddev, 0.0);
+}
+
 TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     // Verify that format detection works correctly when the same UUID
     // appears many times — the counting map optimization passes only

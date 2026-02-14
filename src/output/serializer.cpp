@@ -160,6 +160,7 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
             field["max"] = fd.num_max;
         }
         field["mean"] = fd.num_mean;
+        field["stddev"] = fd.stddev;
         field["is_integer"] = fd.is_integer;
         field["unique_values"] = fd.num_unique_values;
     }
