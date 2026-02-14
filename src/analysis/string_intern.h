@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -12,12 +13,14 @@ namespace autoschema {
 class StringInternTable {
 public:
     // Intern a string, returning its ID. If already interned, returns existing ID.
-    uint32_t intern(const std::string& s) {
-        auto it = forward_.find(s);
+    // Accepts std::string, std::string_view, and const char* via implicit conversion.
+    uint32_t intern(std::string_view s) {
+        std::string key(s);
+        auto it = forward_.find(key);
         if (it != forward_.end()) return it->second;
         uint32_t id = static_cast<uint32_t>(reverse_.size());
-        forward_[s] = id;
-        reverse_.push_back(s);
+        forward_[std::move(key)] = id;
+        reverse_.emplace_back(s);
         return id;
     }
 

@@ -60,6 +60,24 @@ TEST(StringInternTableTest, InternStringVariable) {
     EXPECT_EQ(table.resolve(id), "hello");
 }
 
+TEST(StringInternTableTest, InternStringView) {
+    StringInternTable table;
+    uint32_t id1 = table.intern(std::string("hello"));
+    std::string_view sv = "hello";
+    uint32_t id2 = table.intern(sv);
+    EXPECT_EQ(id1, id2);
+    EXPECT_EQ(table.size(), 1u);
+}
+
+TEST(StringInternTableTest, InternNewStringView) {
+    StringInternTable table;
+    std::string_view sv = "world";
+    uint32_t id = table.intern(sv);
+    EXPECT_EQ(id, 0u);
+    EXPECT_EQ(table.resolve(id), "world");
+    EXPECT_EQ(table.size(), 1u);
+}
+
 TEST(StringInternTableTest, ManyStrings) {
     StringInternTable table;
     for (int i = 0; i < 1000; ++i) {
