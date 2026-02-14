@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+IMPLEMENT
 
 ## Master Plan
 
@@ -15,6 +15,8 @@ PO-4: simdjson + Fused Parse-Collect
 ## Progress
 
 (starting fresh)
+
+Plan: `docs/plans/milestone-PO-4-simdjson-fused-parse-collect.md`
 
 ## Completed Milestones
 
