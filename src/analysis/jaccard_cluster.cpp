@@ -1,5 +1,6 @@
 // src/analysis/jaccard_cluster.cpp
 #include "analysis/jaccard_cluster.h"
+#include "analysis/dynamic_bitset.h"
 #include <algorithm>
 #include <map>
 #include <queue>
@@ -41,21 +42,21 @@ double jaccard_similarity(const std::vector<uint32_t>& a, const std::vector<uint
 }
 
 std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& objects,
-                                           double threshold) {
+                                           double threshold,
+                                           size_t num_fields) {
     if (objects.empty()) return {};
 
     // Step 1: Group objects with identical field sets (deduplication optimization).
-    struct FieldSetGroup {
-        std::vector<uint32_t> field_set;  // sorted
-        std::vector<size_t> object_indices;
-    };
-
     std::map<std::vector<uint32_t>, std::vector<size_t>> field_set_map;
     for (size_t i = 0; i < objects.size(); ++i) {
         field_set_map[objects[i].field_ids].push_back(i);
     }
 
-    // Build groups
+    struct FieldSetGroup {
+        std::vector<uint32_t> field_set;  // sorted
+        std::vector<size_t> object_indices;
+    };
+
     std::vector<FieldSetGroup> groups;
     groups.reserve(field_set_map.size());
     for (auto& [field_set, indices] : field_set_map) {
@@ -65,78 +66,114 @@ std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& 
     // Step 2: Heap-based agglomerative clustering on the distinct groups.
     const size_t n = groups.size();
 
-    // Track which clusters are still active (not merged into another).
     std::vector<bool> active(n, true);
 
-    // Each cluster's current member group indices.
     std::vector<std::vector<size_t>> cluster_members(n);
     for (size_t i = 0; i < n; ++i) {
         cluster_members[i] = {i};
     }
 
-    // Each cluster's current field-set union.
+    // Field-set unions (sorted vectors) — maintained for output.
     std::vector<std::vector<uint32_t>> cluster_field_unions(n);
     for (size_t i = 0; i < n; ++i) {
         cluster_field_unions[i] = groups[i].field_set;
     }
 
-    // Max-heap of (similarity, i, j) where i < j.
+    // Build bitsets for fast Jaccard computation.
+    const bool use_bitset = (num_fields > 0);
+    std::vector<DynamicBitset> bitsets;
+    std::vector<size_t> popcounts;
+    if (use_bitset) {
+        bitsets.reserve(n);
+        popcounts.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            DynamicBitset bs(num_fields);
+            for (uint32_t id : cluster_field_unions[i]) {
+                bs.set(id);
+            }
+            popcounts[i] = bs.popcount();
+            bitsets.push_back(std::move(bs));
+        }
+    }
+
+    // Jaccard helper — dispatches to bitset or merge-scan.
+    auto compute_jaccard = [&](size_t i, size_t j) -> double {
+        if (use_bitset) {
+            return DynamicBitset::jaccard(bitsets[i], bitsets[j]);
+        }
+        return jaccard_similarity(cluster_field_unions[i], cluster_field_unions[j]);
+    };
+
+    // Early filter: Jaccard(a,b) <= min(|a|,|b|)/max(|a|,|b|), so skip if that < threshold.
+    auto passes_size_filter = [&](size_t i, size_t j) -> bool {
+        if (!use_bitset) return true;  // no filter without bitsets
+        size_t pi = popcounts[i], pj = popcounts[j];
+        if (pi > pj) std::swap(pi, pj);
+        if (pj == 0) return true;  // both empty
+        return static_cast<double>(pi) / static_cast<double>(pj) >= threshold;
+    };
+
     struct HeapEntry {
         double similarity;
         size_t i;
         size_t j;
         bool operator<(const HeapEntry& other) const {
-            return similarity < other.similarity; // max-heap by similarity
+            return similarity < other.similarity;
         }
     };
 
     std::priority_queue<HeapEntry> heap;
 
-    // Pre-compute all above-threshold pairwise similarities.
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = i + 1; j < n; ++j) {
-            double sim = jaccard_similarity(cluster_field_unions[i], cluster_field_unions[j]);
+            if (!passes_size_filter(i, j)) continue;
+            double sim = compute_jaccard(i, j);
             if (sim >= threshold) {
                 heap.push({sim, i, j});
             }
         }
     }
 
-    // Merge loop: pop best pair, skip stale entries, merge, push updates.
     while (!heap.empty()) {
         auto [sim, ci, cj] = heap.top();
         heap.pop();
 
-        // Skip if either cluster was already merged away.
         if (!active[ci] || !active[cj]) continue;
 
-        // Stale check: recompute and verify.
-        double current_sim = jaccard_similarity(cluster_field_unions[ci], cluster_field_unions[cj]);
+        double current_sim = compute_jaccard(ci, cj);
         if (current_sim < threshold) continue;
 
         // Merge cj into ci.
         for (size_t gi : cluster_members[cj]) {
             cluster_members[ci].push_back(gi);
         }
-        // Union of sorted vectors
+
+        // Union of sorted vectors (for output).
         std::vector<uint32_t> merged;
         std::set_union(cluster_field_unions[ci].begin(), cluster_field_unions[ci].end(),
                        cluster_field_unions[cj].begin(), cluster_field_unions[cj].end(),
                        std::back_inserter(merged));
         cluster_field_unions[ci] = std::move(merged);
+
+        // Merge bitsets.
+        if (use_bitset) {
+            bitsets[ci] |= bitsets[cj];
+            popcounts[ci] = bitsets[ci].popcount();
+        }
+
         active[cj] = false;
 
-        // Push updated similarities between merged ci and all other active clusters.
         for (size_t k = 0; k < n; ++k) {
             if (k == ci || !active[k]) continue;
-            double new_sim = jaccard_similarity(cluster_field_unions[ci], cluster_field_unions[k]);
+            if (!passes_size_filter(ci, k)) continue;
+            double new_sim = compute_jaccard(ci, k);
             if (new_sim >= threshold) {
                 heap.push({new_sim, std::min(ci, k), std::max(ci, k)});
             }
         }
     }
 
-    // Step 3: Build IndexCluster results from active clusters.
+    // Step 3: Build IndexCluster results.
     std::vector<IndexCluster> result;
     for (size_t ci = 0; ci < n; ++ci) {
         if (!active[ci]) continue;

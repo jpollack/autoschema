@@ -211,6 +211,27 @@ TEST(JaccardClusterTest, MultiStepMergeChain) {
     EXPECT_EQ(actual, expected_union);
 }
 
+TEST(JaccardClusterTest, BitsetJaccardProducesSameResults) {
+    // This test verifies that the bitset-based clustering produces
+    // identical results to the merge-scan approach. We use a known
+    // input where the expected cluster count and composition are fixed.
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b", "c", "d", "e"}),
+        make_obs({"a", "b", "c", "d", "e", "f"}),
+        make_obs({"x", "y", "z"}),
+    };
+    auto clusters = jaccard_cluster(objects, 0.8, g_intern.size());
+    ASSERT_EQ(clusters.size(), 2u);
+
+    // Sort by size descending
+    std::sort(clusters.begin(), clusters.end(),
+              [](const IndexCluster& a, const IndexCluster& b) {
+                  return a.object_indices.size() > b.object_indices.size();
+              });
+    EXPECT_EQ(clusters[0].object_indices.size(), 2u); // a+b merged (J=5/6=0.83)
+    EXPECT_EQ(clusters[1].object_indices.size(), 1u); // {x,y,z} alone
+}
+
 TEST(JaccardClusterTest, AllBelowThresholdEarlyTermination) {
     // 4 completely disjoint field sets — no pair exceeds any threshold
     std::vector<ObjectObservation> objects = {

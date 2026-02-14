@@ -28,7 +28,10 @@ double jaccard_similarity(const std::vector<uint32_t>& a, const std::vector<uint
 // Cluster objects by field-set similarity using agglomerative clustering.
 // Returns IndexClusters with indices into the objects vector.
 // threshold: minimum Jaccard similarity for merging (default 0.8).
+// num_fields: total number of interned field IDs (for bitset sizing).
+//   If 0, falls back to merge-scan Jaccard (backwards compatible).
 std::vector<IndexCluster> jaccard_cluster(const std::vector<ObjectObservation>& objects,
-                                           double threshold = 0.8);
+                                           double threshold = 0.8,
+                                           size_t num_fields = 0);
 
 } // namespace autoschema
