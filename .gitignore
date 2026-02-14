@@ -7,3 +7,4 @@ src/version.h
 build_review/
 *.prompt
 DONE
+benchmarks/latest.json
