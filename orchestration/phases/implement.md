@@ -35,6 +35,9 @@ fresh context — not after every individual task.
 - **Domain shift**: If the next task involves a substantially different area
   of the codebase (different files, different subsystem) and would benefit
   from loading fresh context, stop and let the next invocation pick it up.
+- **Too large for one invocation**: If the remaining work is too large to
+  finish, stop at a clean commit boundary. Keep phase as `implement` and
+  note progress in the history entry.
 - **Plan is wrong**: If a task doesn't work as written (wrong API, wrong
   assumption), fix inline if the fix is small and obvious. Note the deviation
   in the history entry.
