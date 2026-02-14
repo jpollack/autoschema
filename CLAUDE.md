@@ -57,6 +57,17 @@ The benchmark script pins to cores 5,11 by default (the isolated cores on this i
 
 When executing implementation plans (superpowers:executing-plans), execute ALL tasks in a single session without pausing between tasks. Do not batch or stop for feedback mid-plan. Report once at the end when everything is done.
 
+## CLI Flags
+
+- `-o, --output FILE` — Write schema output to file instead of stdout
+- `--timing` — Print per-phase timing to stderr
+- `--compact` — Minified JSON output
+- `--output-format {autoschema,json-schema}` — Output format selection
+- `--max-string-length N` — Truncate string values during collection
+- `--max-string-values N` — Limit stored unique string values per field
+- `--min-distinctness N` — Discriminator minimum distinctness threshold
+- `--max-cardinality N` — Discriminator maximum cardinality threshold
+
 ## Key Documents
 
 - `docs/plans/2026-02-11-autoschema-design.md` — Design specification
