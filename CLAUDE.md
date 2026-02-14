@@ -27,6 +27,7 @@ Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, 
 ## Dependencies (via CMake FetchContent)
 
 - nlohmann/json v3.11.3
+- simdjson v3.12.2
 - GoogleTest v1.14.0
 - CLI11 v2.4.1
 

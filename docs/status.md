@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,30 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-4: simdjson + Fused Parse-Collect
+PO-5: Bit-Vector Jaccard & Clustering Fix
 
 ## Progress
 
-All 11 tasks complete. 481 tests passing (20 new: 15 simdjson parser + 3 equivalence + 5 typed scalar). All 32 E2E tests pass.
-
-Plan: `docs/plans/milestone-PO-4-simdjson-fused-parse-collect.md`
-
-### Implementation Summary
-
-Added simdjson v3.12.2 as a dependency and implemented a fused parse+collect pipeline that walks records directly from simdjson DOM into the Collector, eliminating the intermediate `vector<nlohmann::json>` record storage. The simdjson path handles NDJSON (via `parse_many`), JSON arrays, and single objects, with automatic lenient fallback to the nlohmann parser for JSONC (comments, trailing commas). Typed scalar observe methods (`observe_string`, `observe_number`, `observe_boolean`, `observe_null`) bypass nlohmann::json temporary creation in the simdjson walk path. Equivalence tests verify identical collection trees between nlohmann and simdjson paths using name-resolved field comparison (handles different intern table ID assignments).
-
-### Benchmark (Release, CPU-isolated, providers.json 21MB/43K records)
-
-- **Before (PO-3 baseline):** ~1.66-1.91s total (parse ~0.43-0.54s + collect ~0.38-0.44s)
-- **After (PO-4 simdjson):** ~0.95-1.08s total (analyze ~0.37-0.45s fused)
-- **Improvement:** ~45-50% overall, ~2x for parse+collect phase
-
-### Plan Deviations
-
-1. Equivalence test needed name-resolved comparison (plan compared raw field IDs which differ between intern tables due to nlohmann alphabetical vs simdjson insertion order)
-2. `StringInternTable::intern` unified to single `string_view` overload (plan specified adding separate overload, but that caused ambiguity for `const char*` arguments)
+(starting fresh)
 
 ## Completed Milestones
+
+PO-4: simdjson + Fused Parse-Collect — Added simdjson v3.12.2 as a dependency and implemented a fused parse+collect pipeline that walks records directly from simdjson DOM into the Collector, eliminating the intermediate `vector<nlohmann::json>` record storage. The simdjson path handles NDJSON (via `parse_many`), JSON arrays, and single objects, with automatic lenient fallback to the nlohmann parser for JSONC (comments, trailing commas). Typed scalar observe methods (`observe_string`, `observe_number`, `observe_boolean`, `observe_null`) bypass nlohmann::json temporary creation in the simdjson walk path. Equivalence tests verify identical collection trees between nlohmann and simdjson paths using name-resolved field comparison. 481 tests passing (24 new: 15 simdjson parser + 3 equivalence + 5 typed scalar + 1 comments fallback). All 32 E2E golden-file tests pass byte-for-byte. Benchmark (Release, CPU-isolated): ~0.98-1.16s total (analyze ~0.38-0.48s fused), down from ~1.85s PO-3 baseline (40-45% improvement). Code review: APPROVE, 0 critical, 0 important, 6 minor (padding pattern repeated 3x, observe_null naming overlap, LenientFallback_Comments test omits warning verification, documentation test count accuracy — all cosmetic). Plan deviations: (1) equivalence test uses name-resolved comparison instead of raw field IDs (nlohmann alphabetical vs simdjson insertion order), (2) StringInternTable::intern unified to single string_view overload (avoids const char* ambiguity). Plan: `docs/plans/milestone-PO-4-simdjson-fused-parse-collect.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
 PO-3: Flat ObjectObservation & Typed Value Extraction — Added `ExtractedValue` variant type (`src/analysis/extracted_value.h`) with `monostate|bool|double|string|ArrayInfo|ObjectTag` alternatives and `ev_is_*`/`ev_get_*` accessor functions. Replaced `ObjectObservation::field_values` from `unordered_map<uint32_t, nlohmann::json>` to sorted `vector<pair<uint32_t, ExtractedValue>>` with `ev_find()` binary search lookup. Typed value extraction during collection eliminates 1.3M JSON deep copies. All 5 consumers updated (statistics.cpp, discriminator.cpp, value_refinement.cpp, refiner.cpp, collection_node_test.cpp) to use `ev_*` functions. Array stats use pre-computed `ArrayInfo.type_counts` directly. `nlohmann/json` include removed from statistics.cpp. `test_helpers.h::make_obs` updated to match production extraction logic. 457 tests passing (7 new ExtractedValue tests). All 32 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): ~1.85s total (down from ~6.4s PO-2, 3.5x speedup). Code review: APPROVE, 0 critical, 0 important, 4 minor (comment accuracy, partial test assertion, stale include in string_format_detector, redundant string wrapping — all cosmetic). Plan: `docs/plans/milestone-PO-3-flat-object-observation.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
@@ -146,3 +131,8 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `type_equivalence.h` has stale `<set>` and `<string>` includes (left over from pre-interning era). Harmless but could be cleaned up.
 - Test files use global `static StringInternTable g_intern` shared across test cases. Works correctly because test helpers (`intern_fields`, `has_field`) abstract over ID values, but a per-fixture table via TEST_F would be more robust for future tests.
 - `find_discriminator` and `refine_by_values` accept `const StringInternTable&` parameters they don't currently use — added for API consistency with the rest of the pipeline. Harmless (const ref, zero cost).
+- simdjson requires `SIMDJSON_PADDING` bytes of accessible memory after input content. The padding pattern (`content.reserve(content.size() + simdjson::SIMDJSON_PADDING)`) is repeated in all 3 parse functions (NDJSON, array, single). Could be extracted to a helper but each function is self-contained.
+- `ScalarAccumulator::observe_null()` and `CollectionNode::observe_null()` track semantically different things (scalar null observations vs node-level null visits). The naming is slightly confusing but functionally correct.
+- simdjson DOM elements are read-only views into the parser's internal tape. The parser must stay alive while elements are accessed. In the fused approach, each record is fully processed within the loop iteration, so lifetimes are naturally scoped.
+- `observe_object_simdjson` iterates the simdjson object twice — once for field extraction, once for recursive walk into child nodes. Consistent with the nlohmann path in collector.cpp. A single-pass approach would require restructuring the CollectionNode API.
+- simdjson v3.12.2 added via FetchContent with `GIT_SHALLOW TRUE` for faster clones. Linked as PUBLIC to autoschema_lib (simdjson types appear in headers). Dependencies: nlohmann/json v3.11.3 (serialization + lenient fallback), simdjson v3.12.2 (input parsing), GoogleTest v1.14.0, CLI11 v2.4.1.
