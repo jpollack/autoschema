@@ -900,6 +900,86 @@ TEST(StatisticsComputerTest, Stddev_SingleValue) {
     EXPECT_DOUBLE_EQ(fd.stddev, 0.0);
 }
 
+// --- FR-1 Task 4: Numeric cardinality classification tests ---
+
+TEST(StatisticsComputerTest, NumCardinality_Constant) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"val", 42}}),
+        make_obs({{"val", 42}}),
+        make_obs({{"val", 42}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_EQ(fd.num_cardinality, "constant");
+}
+
+TEST(StatisticsComputerTest, NumCardinality_Binary) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"flag"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 50; ++i) {
+        owned.push_back(make_obs({{"flag", i % 2}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 50;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("flag"));
+    EXPECT_EQ(fd.num_cardinality, "binary");
+}
+
+TEST(StatisticsComputerTest, NumCardinality_Categorical) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"rating"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    // 5 distinct values across 200 records: ratio = 0.025 < 0.05 threshold
+    for (int i = 0; i < 200; ++i) {
+        owned.push_back(make_obs({{"rating", (i % 5) + 1}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 200;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("rating"));
+    EXPECT_EQ(fd.num_cardinality, "categorical");
+}
+
+TEST(StatisticsComputerTest, NumCardinality_Continuous) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"score"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 100; ++i) {
+        owned.push_back(make_obs({{"score", i * 1.1}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 100;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("score"));
+    EXPECT_EQ(fd.num_cardinality, "continuous");
+}
+
 TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     // Verify that format detection works correctly when the same UUID
     // appears many times — the counting map optimization passes only

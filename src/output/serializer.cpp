@@ -175,6 +175,9 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
         field["stddev"] = fd.stddev;
         field["is_integer"] = fd.is_integer;
         field["unique_values"] = fd.num_unique_values;
+        if (!fd.num_cardinality.empty()) {
+            field["num_cardinality"] = fd.num_cardinality;
+        }
     }
 
     // Boolean stats

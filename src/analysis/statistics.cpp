@@ -254,6 +254,18 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.stddev = (welford_n > 1)
             ? std::sqrt(welford_m2 / static_cast<double>(welford_n))
             : 0.0;
+
+        // Numeric cardinality classification
+        if (unique_nums.size() == 1) {
+            fd.num_cardinality = "constant";
+        } else if (unique_nums.size() == 2) {
+            fd.num_cardinality = "binary";
+        } else if (unique_nums.size() <= cardinality_threshold_ &&
+                   static_cast<double>(unique_nums.size()) / static_cast<double>(number_count) <= categorical_ratio_) {
+            fd.num_cardinality = "categorical";
+        } else {
+            fd.num_cardinality = "continuous";
+        }
     }
 
     // Boolean stats (post-loop)
