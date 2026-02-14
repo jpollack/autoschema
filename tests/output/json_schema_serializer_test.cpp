@@ -757,6 +757,55 @@ TEST(JsonSchemaSerializerTest, TitleAlwaysPresentEvenWithoutExtensions) {
     EXPECT_EQ(output["$defs"]["root"]["title"], "Root");
 }
 
+TEST(JsonSchemaSerializerTest, DescriptionWithDiscriminator) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"age", "name", "type"}, 100);
+    rt.discriminator = Discriminator{"type", "user"};
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 100;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("age")] = fd;
+    rt.field_descriptors[g_intern.intern("name")] = fd;
+    rt.field_descriptors[g_intern.intern("type")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 100, InputFormat::ndjson);
+
+    auto desc = output["$defs"]["user"]["description"].get<std::string>();
+    // Should mention count and discriminator
+    EXPECT_NE(desc.find("100 records"), std::string::npos);
+    EXPECT_NE(desc.find("type=user"), std::string::npos);
+    // Fields should be listed alphabetically
+    EXPECT_NE(desc.find("age, name, type"), std::string::npos);
+}
+
+TEST(JsonSchemaSerializerTest, DescriptionWithoutDiscriminator) {
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"city", "zip"}, 50);
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 50;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "string";
+    rt.field_descriptors[g_intern.intern("city")] = fd;
+    rt.field_descriptors[g_intern.intern("zip")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 50, InputFormat::ndjson);
+
+    auto desc = output["$defs"]["root"]["description"].get<std::string>();
+    EXPECT_NE(desc.find("50 records"), std::string::npos);
+    EXPECT_NE(desc.find("city, zip"), std::string::npos);
+    // Should NOT have discriminator mention
+    EXPECT_EQ(desc.find("type="), std::string::npos);
+}
+
 TEST(JsonSchemaSerializerTest, ArrayWithMixedElementRefs) {
     TypeRegistry reg;
 

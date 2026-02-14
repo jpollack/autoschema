@@ -1,5 +1,6 @@
 // src/output/json_schema_serializer.cpp
 #include "output/json_schema_serializer.h"
+#include <algorithm>
 #include <cctype>
 #include <map>
 #include <set>
@@ -247,6 +248,32 @@ json JsonSchemaSerializer::type_to_schema(const RegisteredType& rt,
     return schema;
 }
 
+std::string JsonSchemaSerializer::generate_description(const RegisteredType& rt) const {
+    std::string desc = std::to_string(rt.count) + " records";
+
+    if (rt.discriminator.has_value() && !rt.discriminator->value.empty()) {
+        desc += " (" + rt.discriminator->field + "=" + rt.discriminator->value + ")";
+    }
+
+    // Collect field names sorted alphabetically
+    std::vector<std::string> field_names;
+    field_names.reserve(rt.field_descriptors.size());
+    for (const auto& [field_id, fd] : rt.field_descriptors) {
+        field_names.push_back(intern_.resolve(field_id));
+    }
+    std::sort(field_names.begin(), field_names.end());
+
+    if (!field_names.empty()) {
+        desc += ", fields: ";
+        for (size_t i = 0; i < field_names.size(); ++i) {
+            if (i > 0) desc += ", ";
+            desc += field_names[i];
+        }
+    }
+
+    return desc;
+}
+
 json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
                                      size_t total_records,
                                      InputFormat format) const {
@@ -310,6 +337,7 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
             title[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(title[0])));
         }
         type_schema["title"] = title;
+        type_schema["description"] = generate_description(registry.at(i));
         defs[type_names[i]] = std::move(type_schema);
     }
     if (!defs.empty()) {

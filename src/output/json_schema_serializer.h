@@ -38,6 +38,9 @@ private:
                                        const FieldDescriptor& fd,
                                        const std::map<size_t, std::string>& type_names) const;
 
+    // Generate a human-readable description for a type
+    std::string generate_description(const RegisteredType& rt) const;
+
     // Map autoschema format strings to JSON Schema format strings
     static std::string map_format(const std::string& format);
 
