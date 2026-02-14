@@ -391,10 +391,8 @@ TEST(E2ETest, DefaultModeProducesProgress) {
         stdout_output, stderr_output);
     ASSERT_EQ(rc, 0);
     // Should have progress lines for each phase
-    EXPECT_NE(stderr_output.find("[parse"), std::string::npos)
-        << "Should see parse phase in stderr";
-    EXPECT_NE(stderr_output.find("[collect"), std::string::npos)
-        << "Should see collect phase in stderr";
+    EXPECT_NE(stderr_output.find("[analyze"), std::string::npos)
+        << "Should see analyze phase in stderr";
     EXPECT_NE(stderr_output.find("[cluster"), std::string::npos)
         << "Should see cluster phase in stderr";
     EXPECT_NE(stderr_output.find("[refine"), std::string::npos)
@@ -404,7 +402,7 @@ TEST(E2ETest, DefaultModeProducesProgress) {
     EXPECT_NE(stderr_output.find("[serialize"), std::string::npos)
         << "Should see serialize phase in stderr";
     EXPECT_NE(stderr_output.find("4 records"), std::string::npos)
-        << "Parse phase should report record count";
+        << "Analyze phase should report record count";
     // stdout should still be valid JSON
     auto parsed = nlohmann::json::parse(stdout_output, nullptr, false);
     EXPECT_FALSE(parsed.is_discarded());
