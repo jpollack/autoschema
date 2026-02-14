@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+COMPLETE
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-6: Parallel Statistics & Output Optimization
+(all milestones complete)
 
 ## Progress
 
-All 8 tasks complete. Tasks 1-4: --max-string-length CLI flag with string truncation in both simdjson and nlohmann paths. Tasks 5-6: parallel per-type statistics via std::async (threshold=3). Task 7: E2E tests. Task 8: verification — 509 tests pass, benchmark ~0.89-0.93s Release (no regression). Code review batch 1 (Tasks 1-4): APPROVE, 0 critical, 0 important, 3 minor (scalar strings not truncated — documented scope boundary, nlohmann test redundantly sets collector, substr vs resize asymmetry justified). Zero plan deviations.
+All 6 PO milestones complete. Final benchmark: ~0.95s Release on providers.json (CPU-isolated), down from ~24.9s at start of PO plan (26x speedup). 509 tests passing.
 
 ## Completed Milestones
+
+PO-6: Parallel Statistics & Output Optimization — Added `--max-string-length N` CLI flag that truncates string values during collection in both simdjson and nlohmann fallback paths (default 0 = unlimited). Implemented parallel per-type statistics via `std::async` with configurable threshold (default 3; sequential fallback for ≤1 types). Thread safety by design: each async task accesses only its own `RegisteredType` via distinct index, no shared mutable state. 509 tests passing (9 new: 4 MaxStringLength + 2 ParallelStatistics + 1 smoke + 2 E2E). All 12 E2E golden-file tests pass. Benchmark (Release, CPU-isolated): ~0.95s total (no regression). Code review: APPROVE, 0 critical, 0 important, 5 minor (scalar strings not truncated by --max-string-length — documented scope boundary, E2E test suite name inconsistency EndToEndTest vs E2ETest, redundant collector.set_max_string_length in test, no CLI flag for parallel_threshold, std::async exception behavior in no-exceptions codebase — all cosmetic or documented trade-offs). Zero plan deviations. Deferred from master plan: columnar field-value storage (6a) and streaming output (6d) — profiling shows they are not cost-effective. Plan: `docs/plans/milestone-PO-6-parallel-stats-output.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
 PO-5: Bit-Vector Jaccard & Clustering Fix — Added header-only `DynamicBitset` class (`src/analysis/dynamic_bitset.h`) with `set`/`test`/`popcount`/`operator|=`/`operator==`/`operator<`/`jaccard()` static method and debug assertions. `jaccard_cluster()` accepts `num_fields` parameter (default 0); when >0 builds bitsets from sorted field-ID vectors, uses popcount-based Jaccard for pairwise comparisons and `operator|=` for merge, with early size filter (`min(|a|,|b|)/max(|a|,|b|) < threshold` skips). Falls back to merge-scan when `num_fields=0` for backwards compatibility. `VariantDetector` passes `intern_.size()` to enable bitset path. Non-hot-path callers (type_equivalence, discriminator, variant_detector confidence) unchanged — still use `jaccard_similarity()` on sorted vectors. 500 tests passing (19 new: 15 DynamicBitset + 4 JaccardCluster bitset regression). All 32 E2E golden-file tests pass byte-for-byte. Benchmark (Release, CPU-isolated): ~2.58s total, identical to pre-PO-5 baseline (no regression — providers.json has only 4 distinct field sets, so hash-group deduplication already reduces comparisons to trivial; the bitset optimization targets datasets with many distinct field sets). Code review: APPROVE, 0 critical, 0 important requiring fixes (1 documented trade-off: redundant cluster_field_unions sorted-vector maintenance in bitset path — correct, plan-specified), 6 minor (operator!= defaultable in C++20, num_bits_ accessor-only usage, ZeroBits test doesn't exercise jaccard, size filter only in bitset path, __builtin_popcountll GCC/Clang-specific, stale heap entries — all cosmetic or carried forward). Zero plan deviations. One review-driven addition: debug assertions on DynamicBitset bounds/size checks. Plan: `docs/plans/milestone-PO-5-bitvector-jaccard.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
@@ -142,3 +144,8 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - `jaccard_cluster()` maintains `cluster_field_unions` sorted vectors alongside bitsets in the bitset path — the sorted vectors are only needed for the final output's `field_union` field but are merged on every merge step. A future optimization could defer field-union construction to after clustering (walk set bits from final bitset). Has zero measurable impact on providers.json (only 4 distinct field sets).
 - The size filter optimization (`min(|a|,|b|)/max(|a|,|b|) < threshold` skips Jaccard computation) is only applied in the bitset path because the merge-scan path doesn't maintain popcounts. Both paths produce identical results — verified by `BitsetPathMatchesMergeScanPath` test.
 - Benchmark numbers vary across sessions due to system load and thermal conditions. The PO-4 recorded ~0.98-1.16s; PO-5 measures ~2.58s for both baseline and current. Always compare baseline vs current in the same session for meaningful comparisons.
+- `--max-string-length` truncates string ExtractedValues at the collection boundary (both simdjson and nlohmann paths). Scalar strings observed by `ScalarAccumulator` (non-field values) are not truncated — this is a documented scope boundary. Statistics (min_length, max_length, format, cardinality) are computed on truncated values.
+- `StatisticsComputer::compute` dispatches one `std::async` task per type when `registry.size() >= parallel_threshold_` (default 3). Each task is independent: reads const `object_ptrs` and writes to its own `field_descriptors`. No synchronization needed. Sequential fallback for ≤1 types avoids thread creation overhead.
+- `std::async(std::launch::async, ...)` in a no-exceptions codebase: the lambda itself won't throw (no exceptions convention), but `std::future::get()` would rethrow any stored exception. Since compute_field_stats uses only return codes and no throwing operations, this is safe in practice. A future hardening step could use `std::promise` with error codes instead.
+- E2E test suite naming inconsistency: golden-file tests use `E2ETest` fixture while newer tests use `TEST(EndToEndTest, ...)`. Both work fine but could be unified for consistency.
+- Performance optimization plan complete: 6 milestones reduced providers.json from ~24.9s to ~0.95s (26x speedup). Key contributors: simdjson fused parse+collect (~40-45%), string interning (~35%), flat ObjectObservation (~45%), bit-vector Jaccard (pathological fix), parallel stats + output optimization (final polish).
