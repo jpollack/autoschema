@@ -1,7 +1,6 @@
 #include "parser/json_parser.h"
 #include "parser/input_reader.h"
 #include "parser/format_detector.h"
-#include <sstream>
 
 namespace autoschema {
 
@@ -103,20 +102,37 @@ std::string remove_trailing_commas(const std::string& input) {
 
 static int parse_ndjson(const std::string& content, std::vector<nlohmann::json>& records,
                         std::string& error) {
-    std::istringstream stream(content);
-    std::string line;
+    size_t pos = 0;
     int line_num = 0;
 
-    while (std::getline(stream, line)) {
+    while (pos < content.size()) {
         ++line_num;
-        // Trim whitespace
-        size_t start = line.find_first_not_of(" \t\r");
-        if (start == std::string::npos) continue;
-        size_t end = line.find_last_not_of(" \t\r");
-        std::string trimmed = line.substr(start, end - start + 1);
-        if (trimmed.empty()) continue;
+        size_t end = content.find('\n', pos);
+        if (end == std::string::npos) end = content.size();
 
-        auto parsed = nlohmann::json::parse(trimmed, nullptr, false);
+        // Find start of non-whitespace content
+        size_t start = pos;
+        while (start < end && (content[start] == ' ' || content[start] == '\t' ||
+                               content[start] == '\r')) {
+            ++start;
+        }
+
+        // Find end of non-whitespace content
+        size_t trimmed_end = end;
+        while (trimmed_end > start && (content[trimmed_end - 1] == ' ' ||
+                                        content[trimmed_end - 1] == '\t' ||
+                                        content[trimmed_end - 1] == '\r')) {
+            --trimmed_end;
+        }
+
+        pos = end + 1;
+
+        if (start >= trimmed_end) continue;  // blank line
+
+        auto parsed = nlohmann::json::parse(
+            content.begin() + static_cast<std::ptrdiff_t>(start),
+            content.begin() + static_cast<std::ptrdiff_t>(trimmed_end),
+            nullptr, false);
         if (parsed.is_discarded()) {
             error = "Invalid JSON on line " + std::to_string(line_num);
             return 1;

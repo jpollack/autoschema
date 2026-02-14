@@ -327,3 +327,26 @@ TEST(JsonParserTest, DesignDocExample) {
     EXPECT_EQ(result.records[2]["name"], "Acme Corp");
     EXPECT_EQ(result.records[2]["employee_count"], 500);
 }
+
+TEST(JsonParserTest, NdjsonZeroCopy_WhitespaceHandling) {
+    // Lines with leading/trailing whitespace, tabs, \r, and blank lines
+    std::string content =
+        "  {\"a\":1}  \n"
+        "\t{\"b\":2}\t\n"
+        "\n"
+        "  \t  \n"
+        "{\"c\":3}\r\n"
+        "{\"d\":4}";  // no trailing newline
+
+    autoschema::ParseResult result;
+    std::string error;
+    int rc = autoschema::parse_json(content, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::ndjson);
+    ASSERT_EQ(result.records.size(), 4u);
+    EXPECT_EQ(result.records[0]["a"], 1);
+    EXPECT_EQ(result.records[1]["b"], 2);
+    EXPECT_EQ(result.records[2]["c"], 3);
+    EXPECT_EQ(result.records[3]["d"], 4);
+}
