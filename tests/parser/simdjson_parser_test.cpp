@@ -165,3 +165,77 @@ TEST(SimdjsonParserTest, BomStripping) {
     }
     EXPECT_TRUE(has_bom_warning);
 }
+
+TEST(SimdjsonParserTest, LenientFallback_TrailingCommas) {
+    std::string content = "{\"a\": 1, \"b\": 2,}";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+}
+
+TEST(SimdjsonParserTest, NestedObjects) {
+    std::string content =
+        "{\"user\":{\"name\":\"Alice\",\"address\":{\"city\":\"NYC\"}},\"active\":true}\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+
+    const auto& root = collector.root();
+    EXPECT_EQ(root.objects().size(), 1u);
+
+    const auto& user_child = root.field_children().at("user");
+    EXPECT_EQ(user_child.objects().size(), 1u);
+
+    const auto& addr_child = user_child.field_children().at("address");
+    EXPECT_EQ(addr_child.objects().size(), 1u);
+}
+
+TEST(SimdjsonParserTest, ArrayOfObjects) {
+    std::string content =
+        "{\"items\":[{\"id\":1},{\"id\":2}]}\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+
+    const auto& items_child = collector.root().field_children().at("items");
+    ASSERT_TRUE(items_child.has_element_child());
+
+    const auto& elem_child = items_child.element_child();
+    EXPECT_EQ(elem_child.objects().size(), 2u);
+}
+
+TEST(SimdjsonParserTest, NullFieldValues) {
+    std::string content = "{\"name\":\"Alice\",\"phone\":null}\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    const auto& obs = collector.root().objects()[0];
+
+    uint32_t phone_id = intern.find("phone");
+    auto it = autoschema::ev_find(obs.field_values, phone_id);
+    ASSERT_NE(it, obs.field_values.end());
+    EXPECT_TRUE(autoschema::ev_is_null(it->second));
+}
