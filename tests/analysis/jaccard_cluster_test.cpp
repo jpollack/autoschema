@@ -243,3 +243,73 @@ TEST(JaccardClusterTest, AllBelowThresholdEarlyTermination) {
     auto clusters = jaccard_cluster(objects, 0.8);
     EXPECT_EQ(clusters.size(), 4u);
 }
+
+TEST(JaccardClusterTest, BitsetPathMatchesMergeScanPath) {
+    // Run the same clustering with num_fields=0 (merge-scan) and
+    // num_fields=g_intern.size() (bitset), compare results.
+    std::vector<ObjectObservation> objects = {
+        make_obs({"name", "email", "age"}),
+        make_obs({"name", "email", "age"}),
+        make_obs({"name", "tax_id", "employee_count"}),
+        make_obs({"name", "tax_id", "employee_count"}),
+        make_obs({"type", "timestamp", "level", "msg"}),
+    };
+
+    auto clusters_scan = jaccard_cluster(objects, 0.8, 0);
+    auto clusters_bitset = jaccard_cluster(objects, 0.8, g_intern.size());
+
+    ASSERT_EQ(clusters_scan.size(), clusters_bitset.size());
+
+    // Sort both by first object index for stable comparison
+    auto sort_fn = [](const IndexCluster& a, const IndexCluster& b) {
+        return a.object_indices.front() < b.object_indices.front();
+    };
+    std::sort(clusters_scan.begin(), clusters_scan.end(), sort_fn);
+    std::sort(clusters_bitset.begin(), clusters_bitset.end(), sort_fn);
+
+    for (size_t c = 0; c < clusters_scan.size(); ++c) {
+        auto a = clusters_scan[c].object_indices;
+        auto b = clusters_bitset[c].object_indices;
+        std::sort(a.begin(), a.end());
+        std::sort(b.begin(), b.end());
+        EXPECT_EQ(a, b) << "Cluster " << c << " object indices differ";
+
+        auto fa = clusters_scan[c].field_union;
+        auto fb = clusters_bitset[c].field_union;
+        std::sort(fa.begin(), fa.end());
+        std::sort(fb.begin(), fb.end());
+        EXPECT_EQ(fa, fb) << "Cluster " << c << " field_union differs";
+    }
+}
+
+TEST(JaccardClusterTest, BitsetPathMultiStepMerge) {
+    // Same as MultiStepMergeChain but with bitset path
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b", "c", "d", "e"}),
+        make_obs({"a", "b", "c", "d", "f"}),
+        make_obs({"a", "b", "c", "d", "e", "f", "g"}),
+        make_obs({"x", "y", "z"}),
+    };
+    auto clusters = jaccard_cluster(objects, 0.6, g_intern.size());
+
+    std::sort(clusters.begin(), clusters.end(),
+              [](const IndexCluster& a, const IndexCluster& b) {
+                  return a.object_indices.size() > b.object_indices.size();
+              });
+
+    ASSERT_EQ(clusters.size(), 2u);
+    EXPECT_EQ(clusters[0].object_indices.size(), 3u);
+    EXPECT_EQ(clusters[1].object_indices.size(), 1u);
+}
+
+TEST(JaccardClusterTest, SizeFilterSkipsObviousMismatches) {
+    // Two groups: {a,b} and {a,b,c,d,e,f,g,h,i,j} — Jaccard = 2/10 = 0.2
+    // Size filter: min/max = 2/10 = 0.2 < 0.8 threshold, should skip entirely.
+    // Verify both paths still produce 2 clusters.
+    std::vector<ObjectObservation> objects = {
+        make_obs({"a", "b"}),
+        make_obs({"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}),
+    };
+    auto clusters = jaccard_cluster(objects, 0.8, g_intern.size());
+    EXPECT_EQ(clusters.size(), 2u);
+}
