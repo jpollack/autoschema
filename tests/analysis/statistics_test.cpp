@@ -768,6 +768,71 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     }
 }
 
+// --- FR-1 Task 2: Null count and null rate tests ---
+
+TEST(StatisticsComputerTest, NullCount_FieldWithNulls) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"name"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"name", "Alice"}}),
+        make_obs({{"name", nullptr}}),
+        make_obs({{"name", "Carol"}}),
+        make_obs({{"name", nullptr}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 4;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("name"));
+    EXPECT_EQ(fd.null_count, 2u);
+    EXPECT_DOUBLE_EQ(fd.null_rate, 0.5);
+}
+
+TEST(StatisticsComputerTest, NullCount_NoNulls) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"age"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"age", 30}}),
+        make_obs({{"age", 25}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("age"));
+    EXPECT_EQ(fd.null_count, 0u);
+    EXPECT_DOUBLE_EQ(fd.null_rate, 0.0);
+}
+
+TEST(StatisticsComputerTest, NullCount_AllNull) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"x"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"x", nullptr}}),
+        make_obs({{"x", nullptr}}),
+        make_obs({{"x", nullptr}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("x"));
+    EXPECT_EQ(fd.null_count, 3u);
+    EXPECT_DOUBLE_EQ(fd.null_rate, 1.0);
+}
+
 // --- FR-1 Task 1: Standard deviation tests ---
 
 TEST(StatisticsComputerTest, Stddev_BasicComputation) {

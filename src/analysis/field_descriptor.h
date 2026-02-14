@@ -27,6 +27,8 @@ struct TypeFrequency {
 struct FieldDescriptor {
     double presence = 0.0;       // fraction of parent objects containing this field
     size_t count = 0;            // total non-null observations
+    size_t null_count = 0;       // number of null observations
+    double null_rate = 0.0;      // null_count / present_count (0.0 if no nulls)
 
     // Type information
     bool is_uniform_type = true;

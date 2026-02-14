@@ -140,6 +140,10 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         ? static_cast<double>(present_count) / static_cast<double>(type.count)
         : 0.0;
     fd.count = present_count - null_count;
+    fd.null_count = null_count;
+    fd.null_rate = present_count > 0
+        ? static_cast<double>(null_count) / static_cast<double>(present_count)
+        : 0.0;
 
     // Determine type(s)
     size_t non_null = fd.count;

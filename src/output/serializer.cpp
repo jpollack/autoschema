@@ -114,6 +114,10 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
     json field;
     field["presence"] = fd.presence;
     field["count"] = fd.count;
+    if (fd.null_count > 0) {
+        field["null_count"] = fd.null_count;
+        field["null_rate"] = fd.null_rate;
+    }
 
     // Type information: singular vs plural
     if (fd.is_uniform_type) {
