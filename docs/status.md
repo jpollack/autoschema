@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_READY
+PLAN_NEEDED
 
 ## Master Plan
 
