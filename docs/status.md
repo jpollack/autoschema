@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,14 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-3: Flat ObjectObservation & Typed Value Extraction
+PO-4: simdjson + Fused Parse-Collect
 
 ## Progress
 
-All tasks complete. ExtractedValue type added (src/analysis/extracted_value.h), field_values replaced from unordered_map<uint32_t, json> to sorted vector<pair<uint32_t, ExtractedValue>>, all 5 consumers updated (statistics.cpp, discriminator.cpp, value_refinement.cpp, refiner.cpp, collection_node_test.cpp). nlohmann/json include removed from statistics.cpp. 457 tests passing (7 new ExtractedValue tests). All 32 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): 1.45s total (parse 0.34s, collect 0.31s, cluster 0.47s, refine 0.00s, stats 0.16s, serialize 0.00s) — down from ~6.4s PO-2, 4.4x speedup.
-Plan: docs/plans/milestone-PO-3-flat-object-observation.md
+(starting fresh)
 
 ## Completed Milestones
+
+PO-3: Flat ObjectObservation & Typed Value Extraction — Added `ExtractedValue` variant type (`src/analysis/extracted_value.h`) with `monostate|bool|double|string|ArrayInfo|ObjectTag` alternatives and `ev_is_*`/`ev_get_*` accessor functions. Replaced `ObjectObservation::field_values` from `unordered_map<uint32_t, nlohmann::json>` to sorted `vector<pair<uint32_t, ExtractedValue>>` with `ev_find()` binary search lookup. Typed value extraction during collection eliminates 1.3M JSON deep copies. All 5 consumers updated (statistics.cpp, discriminator.cpp, value_refinement.cpp, refiner.cpp, collection_node_test.cpp) to use `ev_*` functions. Array stats use pre-computed `ArrayInfo.type_counts` directly. `nlohmann/json` include removed from statistics.cpp. `test_helpers.h::make_obs` updated to match production extraction logic. 457 tests passing (7 new ExtractedValue tests). All 32 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): ~1.85s total (down from ~6.4s PO-2, 3.5x speedup). Code review: APPROVE, 0 critical, 0 important, 4 minor (comment accuracy, partial test assertion, stale include in string_format_detector, redundant string wrapping — all cosmetic). Plan: `docs/plans/milestone-PO-3-flat-object-observation.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
 PO-2: String Interning — Added `StringInternTable` class (`src/analysis/string_intern.h`) with `intern()`, `find()`, `resolve()`, `size()` methods. Converted entire pipeline to use `uint32_t` interned IDs for field names: `ObjectObservation::field_names` (set<string>) → `field_ids` (sorted vector<uint32_t>), `field_values` keyed by uint32_t. `IndexCluster::field_union`, `RegisteredType::field_union`, `field_descriptors`, `field_type_refs`, `array_element_type_refs` all switched to uint32_t keys. `jaccard_similarity` now merge-scans sorted integer vectors O(|a|+|b|). Collector, VariantDetector, Refiner, both Serializers take `StringInternTable&`; serializers resolve IDs back to strings for output. `CollectionNode::field_children_` stays as `map<string, CollectionNode>` (not on hot path). `test_helpers.h` added with `make_obs`, `make_obs_fields`, `intern_fields`, `has_field` utilities. 46 files changed (22 source + 1 test helper + 23 test files). 450 tests passing (13 new), all 20 E2E tests pass (12 golden-file byte-for-byte identical). Benchmark (Release, CPU-isolated): ~6.4s total (down from ~24s PO-1 baseline, 3.8x speedup, exceeds ~13s target). Code review: APPROVE, 0 critical, 0 important, 4 minor (stale includes in type_equivalence.h, global intern table in test files, unused intern params in discriminator/value_refinement — all cosmetic). Branch: `milestone-PO-2-string-interning`.
 
