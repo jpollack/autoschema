@@ -15,7 +15,7 @@ Tests: `./build/tests/autoschema_tests`
 
 ## Architecture
 
-Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions.
+Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async.
 
 ## Code Conventions
 
@@ -55,6 +55,7 @@ The benchmark script pins to cores 5,11 by default (the isolated cores on this i
 
 ## Key Documents
 
-- `docs/plans/2026-02-11-master-project-plan.md` — Full project plan with 9 milestones
 - `docs/plans/2026-02-11-autoschema-design.md` — Design specification
-- `docs/status.md` — Current phase, progress, decisions, learnings
+- `docs/plans/2026-02-11-master-project-plan.md` — Original project plan (9 milestones)
+- `docs/plans/2026-02-14-performance-optimization-plan.md` — Performance optimization plan (6 milestones)
+- `docs/status.md` — Development history (29 milestones complete)
