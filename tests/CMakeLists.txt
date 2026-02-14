@@ -185,6 +185,14 @@ set_tests_properties(smoke_max_string_values PROPERTIES
     PASS_REGULAR_EXPRESSION "\"total_records\": 4"
 )
 
+# Smoke test: --max-string-length is accepted
+add_test(NAME smoke_max_string_length
+    COMMAND $<TARGET_FILE:autoschema> --max-string-length 100
+        "${CMAKE_SOURCE_DIR}/test_data/design_doc_example.ndjson")
+set_tests_properties(smoke_max_string_length PROPERTIES
+    PASS_REGULAR_EXPRESSION "\"total_records\": 4"
+)
+
 # Smoke test: --output-format is accepted
 add_test(NAME smoke_output_format
     COMMAND $<TARGET_FILE:autoschema> --output-format autoschema
