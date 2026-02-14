@@ -408,6 +408,27 @@ TEST(E2ETest, DefaultModeProducesProgress) {
     EXPECT_FALSE(parsed.is_discarded());
 }
 
+TEST(EndToEndTest, StringCardinalityLabels) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson", output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    // The "type" field in both variants is constant (always "user" or "org")
+    bool found_constant = false;
+    for (const auto& type : actual["types"]) {
+        if (type["fields"].contains("type")) {
+            const auto& f = type["fields"]["type"];
+            if (f.contains("cardinality")) {
+                EXPECT_EQ(f["cardinality"], "constant");
+                found_constant = true;
+            }
+        }
+    }
+    EXPECT_TRUE(found_constant) << "Should find a constant cardinality label";
+}
+
 TEST(EndToEndTest, MaxStringLength_TruncatesOutput) {
     std::string output;
     int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/long_strings.ndjson --max-string-length 10", output);

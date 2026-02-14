@@ -135,6 +135,14 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
 
     // String stats
     if (fd.has_string_stats) {
+        // Cardinality label
+        switch (fd.cardinality) {
+            case Cardinality::constant:    field["cardinality"] = "constant"; break;
+            case Cardinality::categorical: field["cardinality"] = "categorical"; break;
+            case Cardinality::unique:      field["cardinality"] = "unique"; break;
+            case Cardinality::freeform:    field["cardinality"] = "freeform"; break;
+            case Cardinality::empty:       break;  // omit if empty
+        }
         field["unique_values"] = fd.unique_values;
         field["min_length"] = fd.min_length;
         field["max_length"] = fd.max_length;
