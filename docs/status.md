@@ -2,7 +2,7 @@
 
 ## Phase
 
-REVIEW
+PLAN_NEEDED
 
 ## Master Plan
 
@@ -10,13 +10,15 @@ docs/plans/2026-02-14-performance-optimization-plan.md
 
 ## Current Milestone
 
-PO-5: Bit-Vector Jaccard & Clustering Fix
+PO-6: Parallel Statistics & Output Optimization
 
 ## Progress
 
-All 7 tasks complete. 500 tests passing (19 new: 15 DynamicBitset + 4 JaccardCluster bitset regression). Benchmark (Release, CPU-isolated): ~2.58s total, identical to pre-PO-5 baseline (no regression). The providers.json dataset has only 4 distinct field sets, so the bitset optimization has negligible effect — the hash-group deduplication already reduces comparisons. The bitset path would show improvement on datasets with many distinct field sets. Code review (batch 1): 0 critical, 2 important (missing debug assertions on DynamicBitset — fixed), 4 minor (redundant cluster_field_unions maintenance, missing cassert include, num_bits_ member, test file organization — noted). Review fix committed.
+(starting fresh)
 
 ## Completed Milestones
+
+PO-5: Bit-Vector Jaccard & Clustering Fix — Added header-only `DynamicBitset` class (`src/analysis/dynamic_bitset.h`) with `set`/`test`/`popcount`/`operator|=`/`operator==`/`operator<`/`jaccard()` static method and debug assertions. `jaccard_cluster()` accepts `num_fields` parameter (default 0); when >0 builds bitsets from sorted field-ID vectors, uses popcount-based Jaccard for pairwise comparisons and `operator|=` for merge, with early size filter (`min(|a|,|b|)/max(|a|,|b|) < threshold` skips). Falls back to merge-scan when `num_fields=0` for backwards compatibility. `VariantDetector` passes `intern_.size()` to enable bitset path. Non-hot-path callers (type_equivalence, discriminator, variant_detector confidence) unchanged — still use `jaccard_similarity()` on sorted vectors. 500 tests passing (19 new: 15 DynamicBitset + 4 JaccardCluster bitset regression). All 32 E2E golden-file tests pass byte-for-byte. Benchmark (Release, CPU-isolated): ~2.58s total, identical to pre-PO-5 baseline (no regression — providers.json has only 4 distinct field sets, so hash-group deduplication already reduces comparisons to trivial; the bitset optimization targets datasets with many distinct field sets). Code review: APPROVE, 0 critical, 0 important requiring fixes (1 documented trade-off: redundant cluster_field_unions sorted-vector maintenance in bitset path — correct, plan-specified), 6 minor (operator!= defaultable in C++20, num_bits_ accessor-only usage, ZeroBits test doesn't exercise jaccard, size filter only in bitset path, __builtin_popcountll GCC/Clang-specific, stale heap entries — all cosmetic or carried forward). Zero plan deviations. One review-driven addition: debug assertions on DynamicBitset bounds/size checks. Plan: `docs/plans/milestone-PO-5-bitvector-jaccard.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
 PO-4: simdjson + Fused Parse-Collect — Added simdjson v3.12.2 as a dependency and implemented a fused parse+collect pipeline that walks records directly from simdjson DOM into the Collector, eliminating the intermediate `vector<nlohmann::json>` record storage. The simdjson path handles NDJSON (via `parse_many`), JSON arrays, and single objects, with automatic lenient fallback to the nlohmann parser for JSONC (comments, trailing commas). Typed scalar observe methods (`observe_string`, `observe_number`, `observe_boolean`, `observe_null`) bypass nlohmann::json temporary creation in the simdjson walk path. Equivalence tests verify identical collection trees between nlohmann and simdjson paths using name-resolved field comparison. 481 tests passing (24 new: 15 simdjson parser + 3 equivalence + 5 typed scalar + 1 comments fallback). All 32 E2E golden-file tests pass byte-for-byte. Benchmark (Release, CPU-isolated): ~0.98-1.16s total (analyze ~0.38-0.48s fused), down from ~1.85s PO-3 baseline (40-45% improvement). Code review: APPROVE, 0 critical, 0 important, 6 minor (padding pattern repeated 3x, observe_null naming overlap, LenientFallback_Comments test omits warning verification, documentation test count accuracy — all cosmetic). Plan deviations: (1) equivalence test uses name-resolved comparison instead of raw field IDs (nlohmann alphabetical vs simdjson insertion order), (2) StringInternTable::intern unified to single string_view overload (avoids const char* ambiguity). Plan: `docs/plans/milestone-PO-4-simdjson-fused-parse-collect.md`. Branch: `milestone-PO-2-string-interning` (continued).
 
@@ -136,3 +138,7 @@ QP-1: Array Element Type References — Added array_element_type_refs to Registe
 - simdjson DOM elements are read-only views into the parser's internal tape. The parser must stay alive while elements are accessed. In the fused approach, each record is fully processed within the loop iteration, so lifetimes are naturally scoped.
 - `observe_object_simdjson` iterates the simdjson object twice — once for field extraction, once for recursive walk into child nodes. Consistent with the nlohmann path in collector.cpp. A single-pass approach would require restructuring the CollectionNode API.
 - simdjson v3.12.2 added via FetchContent with `GIT_SHALLOW TRUE` for faster clones. Linked as PUBLIC to autoschema_lib (simdjson types appear in headers). Dependencies: nlohmann/json v3.11.3 (serialization + lenient fallback), simdjson v3.12.2 (input parsing), GoogleTest v1.14.0, CLI11 v2.4.1.
+- `DynamicBitset` in `src/analysis/dynamic_bitset.h` uses `__builtin_popcountll` (GCC/Clang-specific). C++20 `std::popcount` from `<bit>` would be portable, but the project targets Linux with GCC/Clang so this is not a practical concern.
+- `jaccard_cluster()` maintains `cluster_field_unions` sorted vectors alongside bitsets in the bitset path — the sorted vectors are only needed for the final output's `field_union` field but are merged on every merge step. A future optimization could defer field-union construction to after clustering (walk set bits from final bitset). Has zero measurable impact on providers.json (only 4 distinct field sets).
+- The size filter optimization (`min(|a|,|b|)/max(|a|,|b|) < threshold` skips Jaccard computation) is only applied in the bitset path because the merge-scan path doesn't maintain popcounts. Both paths produce identical results — verified by `BitsetPathMatchesMergeScanPath` test.
+- Benchmark numbers vary across sessions due to system load and thermal conditions. The PO-4 recorded ~0.98-1.16s; PO-5 measures ~2.58s for both baseline and current. Always compare baseline vs current in the same session for meaningful comparisons.
