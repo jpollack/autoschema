@@ -29,7 +29,7 @@ invoke `brainstorming` to explore options before committing to one.
    - Golden-file update strategy (which files, what changes)
    - Performance budget (if applicable)
    - Each task should be small enough for one commit
-5. Create a feature branch: `git checkout -b FR-{N}-{short-name}`
+5. Create a feature branch from master: `git checkout master && git checkout -b FR-{N}-{short-name}`
 
 ## Transition
 

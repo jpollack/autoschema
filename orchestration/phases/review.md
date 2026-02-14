@@ -31,6 +31,10 @@ verification commands and confirm their output — evidence before assertions.
 4. If everything passes:
    - Update `CLAUDE.md` with any new CLI flags, conventions, or architecture
      changes from this milestone.
+   - Merge the feature branch into master and delete the feature branch:
+     ```bash
+     git checkout master && git merge FR-{N}-{short-name} --no-edit && git branch -d FR-{N}-{short-name}
+     ```
    - Mark milestone complete.
 
 ## Transition
@@ -42,6 +46,7 @@ verification commands and confirm their output — evidence before assertions.
 - Append to `history`
 
 **If all checks pass:**
+- Merge feature branch into master and delete the feature branch (see step 4)
 - Add `current_milestone` to `milestones_complete`
 - Increment `current_milestone`
 - If `current_milestone > total_milestones`: set `phase` to `"all_complete"`
