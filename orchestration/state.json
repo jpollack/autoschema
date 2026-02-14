@@ -1,0 +1,18 @@
+{
+  "phase": "plan",
+  "iteration": 0,
+  "current_milestone": 1,
+  "total_milestones": 8,
+  "plan": null,
+  "loops": {},
+  "implement": {
+    "plan_file": null
+  },
+  "review": {
+    "test_count": null,
+    "failures": [],
+    "performance_ms": null
+  },
+  "milestones_complete": [],
+  "history": []
+}

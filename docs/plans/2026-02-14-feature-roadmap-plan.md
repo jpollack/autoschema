@@ -1,6 +1,6 @@
 # autoschema: Feature Roadmap Master Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan milestone-by-milestone.
+> **For Claude:** This plan is executed by the orchestration state machine in `orchestration/`. Run `./orchestration/turn.sh` to advance one step, or `./orchestration/run.sh` to loop until done.
 
 **Goal:** Extend autoschema from a schema inference tool into a comprehensive JSON analysis platform with richer output metadata, additional format detection, schema diffing, multiple output formats, and data quality annotations — without regressing the sub-second performance achieved in the optimization phases.
 
@@ -546,7 +546,7 @@ Every milestone includes unit tests written alongside implementation. Test files
 
 ### Commit Strategy
 
-Each milestone produces multiple commits at natural boundaries. Feature branches named `FR-N-short-name` (FR for Feature Roadmap). Merged to master individually after review.
+Each milestone produces multiple commits at natural boundary. Feature branches named `FR-N-short-name` (FR for Feature Roadmap). Merged to master individually after review. Each orchestration turn produces exactly one commit.
 
 ### Output Compatibility
 
@@ -566,12 +566,42 @@ New format detectors (Milestone 3) must not add more than 50ms to the providers.
 - **Milestone 1 → 6:** Enriched field descriptors produce richer code generation
 - **Milestone 3 → 8:** JSON-in-string format detection enables recursion feature
 
-### LLM Development Infrastructure
+### Orchestration Infrastructure
 
-Continue the established pattern:
-- **`CLAUDE.md`**: Updated after each milestone with new flags, conventions
-- **`docs/status.md`**: Updated with progress, bugs, learnings
-- **`docs/plans/`**: Detailed per-milestone plans created just-in-time
+Development is driven by a state machine in `orchestration/`:
+
+```
+PLAN ──> IMPLEMENT ──> REVIEW ──> PLAN (next milestone)
+                         │
+                         ↓ (failures found)
+                        FIX ──> REVIEW (loop, max 4)
+```
+
+**Key files:**
+- `orchestration/prompt.md` — thin dispatcher prompt (loads only the active phase)
+- `orchestration/state.json` — machine-readable state (phase, iteration, loops, history)
+- `orchestration/phases/*.md` — per-phase instructions (plan, implement, review, fix, execute_plan)
+- `orchestration/turn.sh` / `run.sh` — shell runners for single-turn and looped execution
+
+**Session continuity:**
+- `orchestration/state.json` tracks all progress, loop counts, and an append-only history log
+- `CLAUDE.md` accumulates crucial findings across all invocations
+- Every invocation commits before exiting — git history is the audit trail
+- Sub-plans (`orchestration/plans/`) handle multi-step work that doesn't fit normal phase flow
+
+**Skills used per phase:**
+- Plan: `writing-plans`, `brainstorming`
+- Implement: `executing-plans`, `test-driven-development`, `dispatching-parallel-agents`
+- Review: `verification-before-completion`
+- Fix: `systematic-debugging`
+
+**Loop safety:** Every phase transition is tracked in `state.loops`. Maximum 4 loops per transition type before forcing forward progress.
+
+**Invocation:**
+```bash
+./orchestration/turn.sh           # one turn
+./orchestration/run.sh            # loop until done
+```
 
 ---
 

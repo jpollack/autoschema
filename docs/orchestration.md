@@ -2,22 +2,29 @@
 
 How to build this project across many Claude Code sessions.
 
+> **Note:** The original orchestration (phases 1-29) used `docs/status.md` as
+> the state machine driver. The feature roadmap (FR-1 through FR-8) uses the
+> improved orchestration infrastructure in `orchestration/`. See below for both.
+
 ---
 
-## Running It
-
-The entire project can be built by running the same prompt repeatedly:
+## Feature Roadmap Orchestration (Current)
 
 ```bash
-cat orchestrate.prompt | claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task
+./orchestration/turn.sh           # one turn
+./orchestration/run.sh            # loop until done
 ```
 
-Each invocation reads `docs/status.md`, executes exactly one phase (Plan, Implement, or Review), updates the status, commits, and stops. Run it again to advance to the next phase. A full milestone takes at minimum 3 runs (plan, implement, review), more if implementation spans multiple sessions.
+Each invocation reads `orchestration/state.json`, dispatches to the active phase
+file in `orchestration/phases/`, executes one step, commits, and exits.
 
-The state machine in `docs/status.md` drives everything:
+The state machine:
 
 ```
-PLAN_NEEDED ──> IMPLEMENT ──> REVIEW ──> PLAN_NEEDED (next milestone)
+PLAN ──> IMPLEMENT ──> REVIEW ──> PLAN (next milestone)
+                         │
+                         ↓ (failures found)
+                        FIX ──> REVIEW (loop, max 4)
                     │              │
                     └──────────────┘  (if review finds failures)
                     │

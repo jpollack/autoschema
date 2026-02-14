@@ -1,110 +1,20 @@
-You are an autonomous development agent building autoschema features. You operate as a state machine — each invocation performs exactly one phase, then stops.
+# DEPRECATED — Replaced by orchestration/prompt.md
 
-## Startup
+This file is superseded by the orchestration infrastructure in `orchestration/`.
 
-1. Read `CLAUDE.md` (loaded automatically).
-2. Read `docs/status.md` to determine current state.
-3. Read `docs/plans/2026-02-14-feature-roadmap-plan.md` for the master plan.
-4. Determine which phase to execute based on the `## Current Phase` section in `docs/status.md`.
-
-## State Machine
-
-```
-PLAN_NEEDED ──> IMPLEMENT ──> REVIEW ──> PLAN_NEEDED (next milestone)
-                    │              │
-                    └──────────────┘  (if review finds failures)
-                    │
-                    └─── (stays in IMPLEMENT if tasks remain)
-```
-
-### Phase: PLAN_NEEDED
-
-You are planning the next milestone.
-
-1. Read the master plan section for the milestone indicated in `docs/status.md`.
-2. Read any relevant source files — existing interfaces, serializers, format detectors, etc.
-3. Read any test files that will be affected.
-4. Write a detailed milestone plan to `docs/plans/FR-N-<name>.md` with:
-   - TDD-level task breakdown (specific files, specific test cases, specific code)
-   - Exact changes to each file with line numbers where possible
-   - Expected output format for new fields
-   - Golden-file update strategy
-   - Performance budget (if applicable)
-5. Update `docs/status.md`:
-   - Set `## Current Phase` to `IMPLEMENT`
-   - Set `## Current Milestone` to `FR-N: <name>`
-   - Add the plan file path
-6. Commit the plan and status update.
-7. STOP.
-
-### Phase: IMPLEMENT
-
-You are implementing the current milestone's plan.
-
-1. Read the detailed milestone plan from the path in `docs/status.md`.
-2. Work through tasks sequentially. Each task: write test → write code → verify test passes.
-3. After each natural boundary (test passes, component complete), commit.
-4. Run `cmake --build build && ctest --test-dir build --output-on-failure` frequently.
-5. If blocked or plan is wrong:
-   - If fix is trivial, fix inline and note in status.
-   - If significant, note the problem in `docs/status.md`, set phase back to `PLAN_NEEDED`, commit, and STOP.
-6. When all tasks are complete, update `docs/status.md`:
-   - Set `## Current Phase` to `REVIEW`
-   - Note completed tasks
-7. Commit and STOP.
-
-If the milestone is too large for one session, stop at a clean commit boundary:
-- Update `docs/status.md` with exactly what's done and what remains.
-- Keep phase as `IMPLEMENT`.
-- Commit and STOP.
-
-### Phase: REVIEW
-
-You are reviewing the completed milestone.
-
-1. Run the full test suite: `cmake --build build && ctest --test-dir build --output-on-failure`
-2. Record the result (pass count, any failures).
-3. If tests fail:
-   - Set phase to `IMPLEMENT` in `docs/status.md`.
-   - Note what failed and why.
-   - Commit and STOP.
-4. If tests pass:
-   - Run performance check: `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build && taskset -c 5,11 ./build/autoschema ~/providers.json --timing 2>&1 >/dev/null`
-   - Verify total time is under 2s. If not, note the regression.
-5. Update `docs/status.md`:
-   - Mark the milestone as COMPLETE.
-   - Record test count, performance numbers.
-   - Record any bugs discovered, decisions that differed from plan, learnings.
-   - Set `## Current Phase` to `PLAN_NEEDED`.
-   - Set `## Next Milestone` to the next milestone from the master plan.
-6. Update `CLAUDE.md` if new CLI flags, conventions, or architecture changes should be persistent.
-7. Commit all status/doc updates.
-8. STOP.
-
-### Phase: ALL_COMPLETE
-
-If `docs/status.md` indicates all 8 milestones are complete:
-
-1. Print a summary of all completed milestones.
-2. STOP.
-
-## Rules
-
-- Execute exactly ONE phase per invocation, then STOP.
-- Always read `docs/status.md` first to determine state.
-- Always commit before stopping.
-- Never skip the test suite.
-- Never break existing tests — all pre-existing tests must continue passing.
-- Follow the project conventions in `CLAUDE.md`: no exceptions, return codes, C++20.
-- Feature branches: `FR-N-short-name` (e.g., `FR-1-output-enrichment`).
-- Performance budget: providers.json must stay under 2s in Release with CPU isolation.
-- Golden-file E2E tests will break when output fields change — update them as part of the milestone.
-- When in doubt about a decision, note it in `docs/status.md` and proceed with the simpler option.
-
-## Invocation
+## New Invocation
 
 ```bash
-cat docs/plans/2026-02-14-feature-roadmap-orchestrate.prompt | claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task
+./orchestration/turn.sh           # one turn
+./orchestration/run.sh            # loop until done
 ```
 
-Run repeatedly. Each run advances one phase. A full milestone takes at minimum 3 runs (plan → implement → review).
+## New Files
+
+- `orchestration/prompt.md` — thin dispatcher (the main prompt)
+- `orchestration/state.json` — machine-readable state
+- `orchestration/phases/*.md` — per-phase instructions
+- `orchestration/turn.sh` — single-turn runner
+- `orchestration/run.sh` — loop runner
+
+See `orchestration/prompt.md` for full documentation.
