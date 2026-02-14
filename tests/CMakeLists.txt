@@ -30,6 +30,7 @@ add_executable(autoschema_tests
     analysis/statistics_test.cpp
     analysis/statistics_integration_test.cpp
     analysis/statistics_single_pass_test.cpp
+    analysis/parallel_statistics_test.cpp
     analysis/context_splitting_test.cpp
     analysis/string_intern_test.cpp
     analysis/extracted_value_test.cpp
