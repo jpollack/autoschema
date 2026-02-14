@@ -23,6 +23,10 @@ public:
     void set_max_depth(size_t depth) { max_depth_ = depth; }
     size_t max_depth() const { return max_depth_; }
 
+    // Compute absent counts after collection is complete.
+    // Called by simdjson_parse_and_collect after the walk loop.
+    void finalize() { compute_absent_counts(root_); }
+
 private:
     void walk(const nlohmann::json& value, CollectionNode& node, size_t depth,
               const std::string& parent_context = "");

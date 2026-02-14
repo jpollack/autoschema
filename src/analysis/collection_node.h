@@ -36,6 +36,9 @@ public:
     // Record that this location was visited with a null value.
     void observe_null();
 
+    // Add a pre-built observation directly (used by simdjson parser path).
+    void add_observation(ObjectObservation&& obs) { objects_.push_back(std::move(obs)); }
+
     // Record that this location was visited (called for any visit, including null/absent).
     void increment_visit();
 

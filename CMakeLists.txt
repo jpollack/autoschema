@@ -47,6 +47,7 @@ add_library(autoschema_lib STATIC
     src/parser/input_reader.cpp
     src/parser/format_detector.cpp
     src/parser/json_parser.cpp
+    src/parser/simdjson_parser.cpp
     src/analysis/context_path.cpp
     src/analysis/scalar_accumulator.cpp
     src/analysis/collection_node.cpp

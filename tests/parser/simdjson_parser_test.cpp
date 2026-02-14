@@ -1,0 +1,77 @@
+#include <gtest/gtest.h>
+#include "parser/simdjson_parser.h"
+#include "analysis/collector.h"
+#include "analysis/string_intern.h"
+
+TEST(SimdjsonParserTest, ParseNdjson) {
+    std::string content =
+        "{\"name\":\"Alice\",\"age\":30}\n"
+        "{\"name\":\"Bob\",\"age\":25}\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::ndjson);
+    EXPECT_EQ(result.record_count, 2u);
+
+    const auto& root = collector.root();
+    EXPECT_EQ(root.objects().size(), 2u);
+}
+
+TEST(SimdjsonParserTest, NdjsonWithBlankLines) {
+    std::string content =
+        "{\"a\":1}\n"
+        "\n"
+        "{\"b\":2}\n"
+        "\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::ndjson);
+    EXPECT_EQ(result.record_count, 2u);
+}
+
+TEST(SimdjsonParserTest, NdjsonFieldValues) {
+    std::string content =
+        "{\"name\":\"Alice\",\"age\":30,\"active\":true}\n";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+
+    const auto& obs = collector.root().objects()[0];
+    EXPECT_EQ(obs.field_ids.size(), 3u);
+    EXPECT_EQ(obs.field_values.size(), 3u);
+
+    uint32_t name_id = intern.find("name");
+    auto it = autoschema::ev_find(obs.field_values, name_id);
+    ASSERT_NE(it, obs.field_values.end());
+    EXPECT_TRUE(autoschema::ev_is_string(it->second));
+    EXPECT_EQ(autoschema::ev_get_string(it->second), "Alice");
+
+    uint32_t age_id = intern.find("age");
+    it = autoschema::ev_find(obs.field_values, age_id);
+    ASSERT_NE(it, obs.field_values.end());
+    EXPECT_TRUE(autoschema::ev_is_number(it->second));
+    EXPECT_DOUBLE_EQ(autoschema::ev_get_number(it->second), 30.0);
+
+    uint32_t active_id = intern.find("active");
+    it = autoschema::ev_find(obs.field_values, active_id);
+    ASSERT_NE(it, obs.field_values.end());
+    EXPECT_TRUE(autoschema::ev_is_boolean(it->second));
+    EXPECT_TRUE(autoschema::ev_get_boolean(it->second));
+}

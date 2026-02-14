@@ -1,0 +1,29 @@
+// src/parser/simdjson_parser.h
+#pragma once
+
+#include "parser/parse_result.h"
+#include "analysis/collector.h"
+#include "analysis/string_intern.h"
+#include <string>
+#include <vector>
+
+namespace autoschema {
+
+struct SimdjsonParseResult {
+    size_t record_count = 0;
+    InputFormat format = InputFormat::empty;
+    std::vector<std::string> warnings;
+};
+
+// Parse content with simdjson and collect each record immediately.
+// Falls back to nlohmann lenient parsing if simdjson strict parsing fails.
+// Returns 0 on success, non-zero on failure.
+int simdjson_parse_and_collect(
+    std::string& content,
+    Collector& collector,
+    StringInternTable& intern_table,
+    SimdjsonParseResult& out_result,
+    std::string& out_error
+);
+
+} // namespace autoschema
