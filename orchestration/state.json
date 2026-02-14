@@ -1,13 +1,13 @@
 {
   "phase": "implement",
-  "iteration": 7,
+  "iteration": 8,
   "current_milestone": 1,
   "total_milestones": 8,
   "plan": null,
   "loops": {},
   "implement": {
     "plan_file": "docs/plans/FR-1-output-enrichment.md",
-    "current_task": 7,
+    "current_task": 8,
     "total_tasks": 9
   },
   "review": {
@@ -51,6 +51,11 @@
       "phase": "implement",
       "result": "Task 6 complete: Added absolute count per type in root descriptor. Added count alongside frequency in multi-root-type entries. 1 new E2E test verifies counts sum to total_records. 512/512 non-golden tests pass.",
       "timestamp": "2026-02-14T06:00:00Z"
+    },
+    {
+      "phase": "implement",
+      "result": "Task 7 complete: Added -o/--output FILE flag to write schema to file instead of stdout. 2 new E2E tests (long and short flag forms) pass. 515/515 non-golden tests pass.",
+      "timestamp": "2026-02-14T07:00:00Z"
     }
   ]
 }
