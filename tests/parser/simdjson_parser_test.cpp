@@ -75,3 +75,93 @@ TEST(SimdjsonParserTest, NdjsonFieldValues) {
     EXPECT_TRUE(autoschema::ev_is_boolean(it->second));
     EXPECT_TRUE(autoschema::ev_get_boolean(it->second));
 }
+
+TEST(SimdjsonParserTest, ParseJsonArray) {
+    std::string content = "[{\"name\":\"Alice\"},{\"name\":\"Bob\"}]";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
+    EXPECT_EQ(result.record_count, 2u);
+    EXPECT_EQ(collector.root().objects().size(), 2u);
+}
+
+TEST(SimdjsonParserTest, ParseSingleObject) {
+    std::string content = "{\"name\":\"Alice\",\"age\":30}";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::single_object);
+    EXPECT_EQ(result.record_count, 1u);
+    EXPECT_EQ(collector.root().objects().size(), 1u);
+}
+
+TEST(SimdjsonParserTest, ParseJsonArrayOfScalars) {
+    std::string content = "[1, 2, 3]";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
+    EXPECT_EQ(result.record_count, 3u);
+}
+
+TEST(SimdjsonParserTest, EmptyInput) {
+    std::string content;
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::empty);
+    EXPECT_EQ(result.record_count, 0u);
+}
+
+TEST(SimdjsonParserTest, EmptyArray) {
+    std::string content = "[]";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.format, autoschema::InputFormat::json_array);
+    EXPECT_EQ(result.record_count, 0u);
+}
+
+TEST(SimdjsonParserTest, BomStripping) {
+    std::string content = "\xEF\xBB\xBF{\"name\":\"Alice\"}";
+
+    autoschema::StringInternTable intern;
+    autoschema::Collector collector(intern);
+    autoschema::SimdjsonParseResult result;
+    std::string error;
+    int rc = autoschema::simdjson_parse_and_collect(content, collector, intern, result, error);
+
+    ASSERT_EQ(rc, 0) << error;
+    EXPECT_EQ(result.record_count, 1u);
+    bool has_bom_warning = false;
+    for (const auto& w : result.warnings) {
+        if (w.find("BOM") != std::string::npos) { has_bom_warning = true; break; }
+    }
+    EXPECT_TRUE(has_bom_warning);
+}
