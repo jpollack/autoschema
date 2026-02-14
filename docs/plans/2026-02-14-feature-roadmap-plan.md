@@ -2,7 +2,9 @@
 
 > **For Claude:** This plan is executed by the orchestration state machine in `orchestration/`. Run `./orchestration/turn.sh` to advance one step, or `./orchestration/run.sh` to loop until done.
 
-**Goal:** Extend autoschema from a schema inference tool into a comprehensive JSON analysis platform with richer output metadata, additional format detection, schema diffing, multiple output formats, and data quality annotations — without regressing the sub-second performance achieved in the optimization phases.
+**Goal:** Make autoschema the best possible producer of schemas and metadata, and let the existing ecosystem consume it. Richer output, better JSON Schema for downstream tools, new analysis capabilities — without regressing sub-second performance.
+
+**Core Principle:** If an existing, readily available open-source tool does something well, don't reimplement it. Make autoschema's output feed into that tool seamlessly. autoschema's unique contribution is the analysis — variant detection, discriminator discovery, recursive nested profiling, and rich per-field statistics. Everything downstream (code generation, validation, documentation, data contracts) has existing tools that accept JSON Schema as input.
 
 **Starting Point:** 29 milestones complete, 509 tests passing, ~0.95s on the 21 MB benchmark. Four-pass pipeline (Collect → Cluster → Refine → Profile) is stable. Two output formats (autoschema native, JSON Schema Draft 2020-12). simdjson fast path with nlohmann/json lenient fallback.
 
@@ -12,6 +14,7 @@
 
 **Reference Documents:**
 - Feature analysis: `docs/project-analysis-and-roadmap.md`
+- Priority strategy: `docs/priority-strategy.md`
 - Design document: `docs/plans/2026-02-11-autoschema-design.md`
 - Status: `docs/status.md`
 
@@ -28,20 +31,20 @@
 
 | # | Milestone | Summary | Depends On |
 |---|-----------|---------|------------|
-| 1 | Output Enrichment | 6 quick wins: cardinality labels, null rate, numeric cardinality, type signatures, per-type counts, `--output` flag | — |
-| 2 | Numeric Analysis | Stddev, distribution shape, range semantics (percentage, epoch, port) | 1 |
-| 3 | String Format Detectors | 9 new/improved formats: phone, hex, semver, base64, improved IPv6, CIDR, cron, file paths, ISO codes | — |
-| 4 | Schema Diff | `autoschema diff` subcommand: type matching, change detection, structured diff output | 1 |
-| 5 | Multi-File Input & Streaming | Multiple files, directory scanning, streaming NDJSON, sampling mode | — |
-| 6 | Code Generation Formats | TypeScript, Zod, Pydantic, SQL DDL output formats | 1 |
-| 7 | Field Intelligence & Data Quality | Field role detection, naming conventions, outliers, sparse fields, encoding issues | 2 |
-| 8 | Advanced Analysis | JSON-in-string recursion, output filtering/projection | 3 |
+| 1 | Output Enrichment | Cardinality labels, null rate, numeric cardinality, type signatures, per-type counts, `--output` flag, standard deviation | — |
+| 2 | JSON Schema Composability | OpenAPI discriminator, `title`, `description`, aggressive `enum` — make JSON Schema output a first-class pipeline input | 1 |
+| 3 | Numeric Analysis | Distribution shape, range semantics (percentage, epoch, port), percentiles | 1 |
+| 4 | String Format Detectors | Prioritized: improved IPv6, hex/hash, semver, phone; then base64, CIDR, cron, paths, ISO codes | — |
+| 5 | Schema Diff | `autoschema diff` subcommand: type matching, change detection, structured diff output | 1 |
+| 6 | Multi-File & Streaming | Multiple file arguments, streaming NDJSON, sampling mode | — |
+| 7 | Data Quality | Opt-in annotations: field roles (id/timestamp), outliers, sparse fields, empty strings | 1 |
+| 8 | Advanced Analysis | JSON-in-string recursion, output filtering/projection | 4 |
 
 ---
 
 ## Milestone 1: Output Enrichment
 
-**Goal:** Ship 6 high-value, low-effort improvements to the output schema. Each is either already computed internally or trivially derivable. Collectively they address the most common first questions users have when reading autoschema output.
+**Goal:** Ship 7 high-value, low-effort improvements to the output schema. Each is either already computed internally or trivially derivable. Collectively they address the most common first questions users have when reading autoschema output, and lay the foundation for JSON Schema composability (Milestone 2).
 
 ### Deliverables
 
@@ -83,6 +86,14 @@ Write schema output to a file instead of stdout. Progress and timing still go to
 
 **Files:** `src/main.cpp` (add CLI11 flag, open file, redirect serializer output).
 
+#### 1g. Standard deviation
+
+Add `"stddev"` to number stats. Compute via single-pass Welford's algorithm (running mean and M2 accumulator). Population standard deviation: `sqrt(M2 / n)`.
+
+This is the single most useful statistic missing from numeric fields. It answers "is the max an outlier or representative?" and is needed by every data quality system that consumes the output. It also enables z-score outlier detection in Milestone 7.
+
+**Files:** `src/analysis/statistics.cpp` (add Welford accumulators to the number stats loop), `src/analysis/type_registry.h` (add `stddev` to `FieldDescriptor`), serializers.
+
 ### Testing
 
 - Cardinality label: verify `"cardinality": "constant"` for single-value field, `"categorical"` for low-cardinality, etc.
@@ -91,6 +102,8 @@ Write schema output to a file instead of stdout. Progress and timing still go to
 - Type signature: type with 8 fields produces correct signature string
 - Root counts: verify absolute counts sum to total_records
 - `--output`: verify file written, stdout empty, stderr still has progress
+- Stddev: known dataset {1, 2, 3, 4, 5} → stddev = sqrt(2) ≈ 1.414
+- Welford stability: dataset with large offset {1000001, 1000002, 1000003} → correct stddev
 - All existing tests pass (output changes are additive — new fields only)
 
 ### E2E Golden File Impact
@@ -99,25 +112,71 @@ Adding new fields to output will break existing golden-file tests. Update all go
 
 ---
 
-## Milestone 2: Numeric Analysis Enhancements
+## Milestone 2: JSON Schema Composability
 
-**Goal:** Elevate numeric field analysis from basic min/max/mean to include distribution characterization, standard deviation, and semantic range detection.
+**Goal:** Make the `--output-format json-schema` output good enough that existing best-in-class tools can consume it directly. This is the composability multiplier — medium effort, massive downstream impact.
+
+**Rationale:** Don't build TypeScript/Zod/Pydantic/SQL generators. quicktype generates TypeScript (and 20+ other languages) from JSON Schema. datamodel-code-generator generates Pydantic. json-schema-to-zod generates Zod. These tools are mature, actively maintained, and handle edge cases that would take weeks to replicate. By producing excellent JSON Schema, autoschema gets all of them for free.
+
+The pipeline this unlocks:
+
+```
+autoschema data.json --output-format json-schema -q | quicktype -s schema -l typescript
+autoschema data.json --output-format json-schema -q -o schema.json && datamodel-codegen --input schema.json --output model.py
+autoschema data.json --output-format json-schema -q | npx json-schema-to-zod
+```
 
 ### Deliverables
 
-#### 2a. Standard deviation
+#### 2a. OpenAPI `discriminator` object
 
-Add `"stddev"` to number stats. Compute via single-pass Welford's algorithm (running mean and M2 accumulator). Population standard deviation: `sqrt(M2 / n)`.
+The current output uses `oneOf` with `x-autoschema-discriminator`, which is a custom extension. OpenAPI 3.1 (a superset of JSON Schema 2020-12) defines a standard `discriminator` object with `propertyName` and `mapping`. Adding this means tools like quicktype, datamodel-code-generator, and openapi-generator will automatically produce proper discriminated union types instead of awkward `oneOf` handling.
 
-**Files:** `src/analysis/statistics.cpp` (add Welford accumulators to the number stats loop), `src/analysis/type_registry.h` (add `stddev` to `FieldDescriptor`), serializers.
+This is the single highest-value improvement to the JSON Schema output — it's the difference between quicktype generating a clean `type User | Org` vs a messy `User | Org | undefined`.
 
-#### 2b. Numeric distribution shape
+**Files:** `src/serializer/json_schema_serializer.cpp` (add `discriminator` alongside existing `oneOf`).
 
-Add `"distribution"` to number stats with values: `constant`, `binary`, `categorical`, `continuous`. This mirrors milestone 1c's cardinality classifier but is the output-facing label (1c computes it, 2b may refine the thresholds and output format — or 1c and 2b may be merged if done in one pass).
+#### 2b. `title` for each `$defs` entry
 
-Note: If 1c already fully implements this, 2b is a no-op. Keep them as separate deliverables in case the classifier needs refinement after seeing real data.
+Currently type names come from discriminator values or context paths (e.g., `"user"`, `"org"`, `"root"`). Adding `"title": "User"` (capitalized, cleaned up) to each type definition improves the output of every downstream code generator — quicktype, datamodel-code-generator, and typify all use `title` for class/interface names.
 
-#### 2c. Numeric range semantics
+**Files:** `src/serializer/json_schema_serializer.cpp` (generate title from discriminator value or context path).
+
+#### 2c. `description` from autoschema metadata
+
+Synthesize a `"description"` for each type from its statistics: `"2100 records, discriminated by type=user, fields: age, email, name, type"`. This flows through to documentation generators, OpenAPI viewers, and IDE tooltips automatically.
+
+**Files:** `src/serializer/json_schema_serializer.cpp` (build description string from type metadata).
+
+#### 2d. Aggressive `enum` for categorical strings
+
+Already done for `const` and `categorical` via `value_distribution`, but should be more aggressive: when a string field has cardinality `categorical` (from Milestone 1a), always emit `"enum"` in the JSON Schema output. Downstream tools turn enums into string literal unions (TypeScript), Literal types (Python), or CHECK constraints (SQL) automatically.
+
+**Files:** `src/serializer/json_schema_serializer.cpp` (check cardinality label, emit enum array).
+
+### Testing
+
+- Discriminator: schema with discriminated types includes `"discriminator": {"propertyName": "type", "mapping": {...}}`
+- Title: each `$defs` entry has `"title"` derived from discriminator value or context
+- Description: types have synthesized description strings with record counts and field lists
+- Enum: categorical string field produces `"enum": ["value1", "value2", ...]` in JSON Schema
+- Backward compatibility: existing `x-autoschema-*` extensions preserved alongside standard properties
+- Round-trip: output consumed successfully by quicktype (`quicktype -s schema -l typescript`)
+- Round-trip: output consumed successfully by json-schema-to-zod
+
+---
+
+## Milestone 3: Numeric Analysis Enhancements
+
+**Goal:** Elevate numeric field analysis from basic min/max/mean/stddev to include distribution characterization, semantic range detection, and approximate percentiles.
+
+### Deliverables
+
+#### 3a. Numeric distribution shape
+
+Add `"distribution"` to number stats with values: `constant`, `binary`, `categorical`, `continuous`. This is the output-facing label for the classifier from Milestone 1c. If 1c already fully implements this, 3a refines thresholds and output format after seeing real data.
+
+#### 3b. Numeric range semantics
 
 Detect and label common numeric patterns:
 - **Percentage (fraction):** all values in [0.0, 1.0] → `"range": "percentage_fraction"`
@@ -126,82 +185,83 @@ Detect and label common numeric patterns:
 - **Epoch milliseconds:** integer values in [1e12, 2e12] → `"format": "epoch_millis"`
 - **Port number:** integer values in [0, 65535] → `"format": "port"` (optional: name-based hinting)
 
-Range detection runs after basic stats are computed (needs min/max/is_integer). Format detection for numbers follows the same priority pattern as string format detection.
+Epoch detection is high value: when autoschema identifies `"format": "epoch_seconds"`, the JSON Schema output can annotate `"format": "date-time"` with an extension noting the encoding. Code generators then use `Date`/`datetime`/`time.Time` types instead of raw numbers. Cross-reference with field names containing `time`, `timestamp`, `_at`, `_date`, `created`, `updated` for higher confidence.
+
+Range detection runs after basic stats are computed (needs min/max/is_integer).
 
 **Files:** New `src/analysis/numeric_format_detector.{h,cpp}` (or add to statistics.cpp), `src/analysis/type_registry.h` (add numeric `format` and `range` to `FieldDescriptor`), serializers.
 
-#### 2d. Percentile statistics (optional / deferred)
+#### 3c. Percentile statistics (optional / deferred)
 
-Add `"p50"`, `"p95"`, `"p99"` to number stats. Requires either:
-- Sorted reservoir sampling (store a fixed-size sample, sort at the end) — approximate but bounded memory
-- t-digest — more accurate for extreme percentiles, more complex to implement
+Add `"p50"`, `"p95"`, `"p99"` to number stats. Implement via reservoir sampling (size 1000): store a fixed-size sample, sort at the end. Approximate but bounded memory.
 
-**Decision:** Implement reservoir sampling (size 1000) for this milestone. If the approximation quality is insufficient, replace with t-digest later.
-
-**Files:** `src/analysis/statistics.cpp` (reservoir sampler alongside Welford), serializers. The reservoir is per-field, per-type — memory is bounded by `num_types * num_fields * 1000 * sizeof(double)`.
+**Files:** `src/analysis/statistics.cpp` (reservoir sampler), serializers. The reservoir is per-field, per-type — memory is bounded by `num_types * num_fields * 1000 * sizeof(double)`.
 
 ### Testing
 
-- Stddev: known dataset {1, 2, 3, 4, 5} → stddev = sqrt(2) ≈ 1.414
-- Welford stability: dataset with large offset {1000001, 1000002, 1000003} → correct stddev
 - Percentage detection: field with values in [0, 1] → `percentage_fraction`
-- Epoch detection: field with values ~1700000000 → `epoch_seconds`
+- Epoch detection: field with values ~1700000000 → `epoch_seconds`; cross-referenced with field name `created_at` → higher confidence
+- Port detection: field with values in [0, 65535] → `port`
 - Percentiles: sorted input {1..100} → p50 = 50, p95 = 95, p99 = 99
 - Reservoir: large input produces reasonable approximate percentiles
 
 ---
 
-## Milestone 3: String Format Detectors
+## Milestone 4: String Format Detectors
 
-**Goal:** Expand from 10 to 19 string format detectors, covering the most common patterns seen in real-world JSON data. All detectors are hand-rolled (no regex) following the pattern established in QP-4 and DX-3.
+**Goal:** Expand from 10 to 19 string format detectors, covering the most common patterns seen in real-world JSON data. All detectors are hand-rolled (no regex) following the pattern established in QP-4 and DX-3. Prioritized by frequency in real-world data.
 
 ### Deliverables
 
 All detectors follow the existing pattern: a function `bool is_FORMAT(std::string_view s)` in `src/analysis/format_detector.cpp`, added to the priority chain.
 
-#### 3a. Phone numbers (`phone`)
+#### Tier 1 — High-frequency patterns (implement first)
 
-Detect E.164 (`+14155551234`) and common notations (`+1-415-555-1234`, `(415) 555-1234`). Structural pattern matching only — no country database. Require: starts with `+` or `(`, contains 7-15 digits, allows `-`, `.`, ` `, `(`, `)` as separators.
+##### 4a. Improved IPv6
 
-#### 3b. Hex strings (`hex`)
-
-Detect fixed-length hexadecimal strings that aren't UUIDs: all chars `[0-9a-fA-F]`, even length, >= 8 characters. Covers MD5 (32), SHA-1 (40), SHA-256 (64), MongoDB ObjectID (24).
-
-Priority: after UUID (UUIDs should still be detected as UUID, not hex).
-
-#### 3c. Semantic versioning (`semver`)
-
-Detect `MAJOR.MINOR.PATCH` with optional pre-release and build metadata. Pattern: `N.N.N[-prerelease][+build]` where N is a non-negative integer.
-
-#### 3d. Base64 (`base64`)
-
-Detect Base64-encoded strings: chars in `[A-Za-z0-9+/]` with optional `=` padding, minimum length 16. Reject strings that are clearly not Base64 (valid English words, etc.) by requiring length >= 16 and checking character distribution.
-
-Priority: low (after all other format detectors, since many formats are valid Base64 subsets).
-
-#### 3e. Improved IPv6
-
-Extend the existing IPv6 detector to handle abbreviated forms: `::` zero-group compression, `::1`, `fe80::1`, mixed IPv4 suffix `::ffff:192.168.1.1`. Replace the current 8-group-only detector.
+Extend the existing IPv6 detector to handle abbreviated forms: `::` zero-group compression, `::1`, `fe80::1`, mixed IPv4 suffix `::ffff:192.168.1.1`. Replace the current 8-group-only detector. Fixes a known limitation.
 
 **File:** Modify existing `is_ipv6()` in `src/analysis/format_detector.cpp`.
 
-#### 3f. CIDR notation (`cidr`)
+##### 4b. Hex strings (`hex`)
+
+Detect fixed-length hexadecimal strings that aren't UUIDs: all chars `[0-9a-fA-F]`, even length, >= 8 characters. Covers MD5 (32), SHA-1 (40), SHA-256 (64), MongoDB ObjectID (24). Extremely common in APIs.
+
+Priority: after UUID (UUIDs should still be detected as UUID, not hex).
+
+##### 4c. Semantic versioning (`semver`)
+
+Detect `MAJOR.MINOR.PATCH` with optional pre-release and build metadata. Pattern: `N.N.N[-prerelease][+build]` where N is a non-negative integer. Common in package/config data.
+
+##### 4d. Phone numbers (`phone`)
+
+Detect E.164 (`+14155551234`) and common notations (`+1-415-555-1234`, `(415) 555-1234`). Structural pattern matching only — no country database. Require: starts with `+` or `(`, contains 7-15 digits, allows `-`, `.`, ` `, `(`, `)` as separators. Common in user data.
+
+#### Tier 2 — Lower-frequency patterns (implement after Tier 1)
+
+##### 4e. Base64 (`base64`)
+
+Detect Base64-encoded strings: chars in `[A-Za-z0-9+/]` with optional `=` padding, minimum length 16. Reject strings that are clearly not Base64 by requiring length >= 16 and checking character distribution.
+
+Priority: low (after all other format detectors, since many formats are valid Base64 subsets).
+
+##### 4f. CIDR notation (`cidr`)
 
 Detect IPv4 CIDR ranges: valid IPv4 address followed by `/N` where N is 0-32. Extension of existing IPv4 detector.
 
 Priority: before IPv4 (CIDR is more specific).
 
-#### 3g. Cron expressions (`cron`)
+##### 4g. Cron expressions (`cron`)
 
 Detect 5-field or 6-field cron expressions: space-separated fields, each containing digits, `*`, `,`, `-`, `/`.
 
-#### 3h. File paths (`path`)
+##### 4h. File paths (`path`)
 
 Detect Unix (`/usr/local/bin/tool`) and Windows (`C:\Users\name\file.txt`) paths. Structural: starts with `/` or drive letter, contains path separators, no spaces at start/end of components.
 
 Priority: low (after URI, since URIs with `file://` scheme should be detected as URI).
 
-#### 3i. ISO country/language codes (`iso-country-2`, `iso-language-2`)
+##### 4i. ISO country/language codes (`iso-country-2`, `iso-language-2`)
 
 Detect ISO 3166-1 alpha-2 country codes and ISO 639-1 language codes via small lookup sets. Country codes: uppercase 2-letter (`US`, `GB`). Language codes: lowercase 2-letter (`en`, `fr`).
 
@@ -228,25 +288,32 @@ ISO codes are detected post-hoc (set-level, not value-level) and don't participa
 
 ---
 
-## Milestone 4: Schema Diff
+## Milestone 5: Schema Diff
 
-**Goal:** Implement `autoschema diff schema-v1.json schema-v2.json` to compare two autoschema outputs and report structural changes.
+**Goal:** Implement `autoschema diff schema-v1.json schema-v2.json` to compare two autoschema outputs and report structural and statistical changes. No existing tool does this for autoschema's use case — JSON diff tools compare schemas structurally but don't understand variant semantics, discriminators, presence rates, or numeric range shifts.
+
+**Use cases:**
+- CI pipeline: `autoschema today.ndjson -q | autoschema diff yesterday-schema.json - --exit-on-change` — fail the build if the data shape changed
+- API monitoring: run autoschema on API responses weekly, diff to detect contract drift
+- Data pipeline quality: verify that schema is stable across ETL runs
 
 ### Deliverables
 
-#### 4a. Diff subcommand
+#### 5a. Diff subcommand
 
 Add a `diff` subcommand to the CLI. When the first positional argument is `diff`, the next two arguments are schema files. This changes the CLI from single-mode to multi-mode.
 
+Exit codes: 0 = identical, 1 = changes detected, 2 = error.
+
 **Files:** `src/main.cpp` (detect subcommand, dispatch to diff mode), new `src/diff/` directory.
 
-#### 4b. Schema loader
+#### 5b. Schema loader
 
 Load and validate two autoschema-format JSON files. Parse the type registry, field descriptors, and root information from each.
 
 **Files:** `src/diff/schema_loader.{h,cpp}`.
 
-#### 4c. Type matcher
+#### 5c. Type matcher
 
 Match types between the two schemas. Matching strategy:
 1. **Exact discriminator match:** same discriminator field + value
@@ -255,7 +322,7 @@ Match types between the two schemas. Matching strategy:
 
 **Files:** `src/diff/type_matcher.{h,cpp}`.
 
-#### 4d. Change detector
+#### 5d. Change detector
 
 For each matched type pair, detect field-level changes:
 - Added fields (in B, not in A)
@@ -263,6 +330,7 @@ For each matched type pair, detect field-level changes:
 - Type changes (field type differs)
 - Presence changes (significant shift in presence rate, threshold configurable)
 - Format changes (detected format changed or disappeared)
+- Cardinality changes (e.g., categorical → freeform)
 - Range changes (numeric min/max shifted significantly)
 
 For unmatched types: report as added or removed with full type summary.
@@ -271,7 +339,7 @@ Record count changes at root level.
 
 **Files:** `src/diff/change_detector.{h,cpp}`.
 
-#### 4e. Diff output
+#### 5e. Diff output
 
 Structured JSON diff output:
 ```json
@@ -319,43 +387,32 @@ Optional `--diff-summary` flag for human-readable summary on stderr.
 - Type change on field → detected in `modified[].fields.modified`
 - Presence drift → detected with configurable threshold
 - Record count change → reported in meta
+- Exit codes: 0 for identical, 1 for changes
 - E2E: run autoschema on two slightly different inputs, diff the outputs, verify correctness
 
 ---
 
-## Milestone 5: Multi-File Input & Streaming
+## Milestone 6: Multi-File Input & Streaming
 
-**Goal:** Accept multiple files, scan directories, process NDJSON in streaming mode for bounded memory, and support sampling for enormous datasets.
+**Goal:** Accept multiple files, process NDJSON in streaming mode for bounded memory, and support sampling for enormous datasets.
 
 ### Deliverables
 
-#### 5a. Multiple file arguments
+#### 6a. Multiple file arguments
 
-`autoschema file1.json file2.json file3.ndjson` — each file's format is detected independently. Records are unified across all inputs.
+`autoschema file1.json file2.json file3.ndjson` — each file's format is detected independently. Records are unified across all inputs. This is a natural extension of the existing architecture (the collector doesn't care where records come from).
 
 **Files:** `src/main.cpp` (accept multiple positional args), `src/parser/` (loop over files).
 
-#### 5b. Directory scanning
+#### 6b. Streaming NDJSON
 
-`autoschema --dir ./data/ --pattern "*.json"` — recursively find and analyze all matching files. Uses `std::filesystem::recursive_directory_iterator`.
+For NDJSON input, use simdjson's `iterate_many` / `parse_many` to process records without loading the entire file into memory. The current pipeline reads the full file into a string before parsing. Replace with chunked reading for NDJSON inputs.
 
-**Files:** `src/main.cpp` (new flags), new `src/parser/directory_scanner.{h,cpp}`.
-
-#### 5c. Per-file source tracking
-
-When analyzing multiple files, track which files contributed records to each type. Add `"sources": ["file1.json", "file3.ndjson"]` to type metadata.
-
-**Files:** `src/analysis/collector.cpp` (tag records with source file index), `src/analysis/type_registry.h` (source tracking on types), serializers.
-
-#### 5d. Streaming NDJSON
-
-For NDJSON input, use simdjson's `parse_many` to process records without loading the entire file into memory. The current pipeline reads the full file into a string before parsing. Replace with memory-mapped or chunked reading for NDJSON inputs.
-
-Key insight: the collector, clustering, and statistics already operate on accumulated state — streaming changes only the input path. Collection nodes accumulate incrementally; they don't need all records in memory.
+Key insight: the collector, clustering, and statistics already operate on accumulated state — streaming changes only the input path. Collection nodes accumulate incrementally; they don't need all records in memory. This unlocks analysis of multi-GB log files.
 
 **Files:** `src/parser/simdjson_parser.cpp` (streaming path for NDJSON), `src/main.cpp` (detect when streaming is possible).
 
-#### 5e. Sampling mode
+#### 6c. Sampling mode
 
 - `--sample N` — analyze the first N records (fast, biased)
 - `--sample-rate R` — analyze each record with probability R (unbiased, reads all data)
@@ -367,84 +424,15 @@ Report sampling metadata: `"meta": {"sampled": true, "sample_size": 10000, "esti
 ### Testing
 
 - Multi-file: two files with different formats produce unified output
-- Directory scan: test directory with nested JSON files, verify all found
-- Source tracking: multi-file input shows correct sources per type
 - Streaming: large NDJSON file produces identical output to non-streaming (verify against existing pipeline for small files)
 - Sampling: `--sample 10` on 100-record file produces output from 10 records
 - `--sample-rate 1.0` produces same output as no sampling
 
 ---
 
-## Milestone 6: Code Generation Output Formats
+## Milestone 7: Data Quality Annotations
 
-**Goal:** Generate typed code from discovered schemas — TypeScript interfaces, Zod validators, Pydantic models, and SQL DDL.
-
-### Deliverables
-
-Each format is a new serializer following the pattern of existing `autoschema_serializer.cpp` and `json_schema_serializer.cpp`.
-
-#### 6a. TypeScript interfaces (`--output-format typescript`)
-
-- Each registered type → `interface TypeN { ... }` or named by signature/discriminator
-- Discriminated unions → `type Root = User | Org`
-- Nullable fields → `field: string | null`
-- Arrays → `ElementType[]`
-- Categorical strings → string literal unions
-- Format annotations as JSDoc comments
-
-**File:** `src/serializer/typescript_serializer.{h,cpp}`.
-
-#### 6b. Zod schemas (`--output-format zod`)
-
-- Each type → `z.object({...})`
-- Discriminated unions → `z.discriminatedUnion(...)`
-- String formats → `.email()`, `.uuid()`, `.url()`
-- Numbers → `.min()`, `.max()`
-- Arrays → `z.array(...)`
-- Optional fields → `.optional()`
-- Nullable → `.nullable()`
-
-**File:** `src/serializer/zod_serializer.{h,cpp}`.
-
-#### 6c. Pydantic models (`--output-format pydantic`)
-
-- Each type → `class TypeN(BaseModel): ...`
-- Fields → type annotations with `Optional[...]` for nullable
-- Validators for formats
-- `Literal[...]` for constant/categorical strings
-- Field descriptions from statistics
-
-**File:** `src/serializer/pydantic_serializer.{h,cpp}`.
-
-#### 6d. SQL DDL (`--output-format sql`)
-
-- Flat types → `CREATE TABLE`
-- `string` → `VARCHAR(max_length)` or `TEXT`
-- `integer` → `INT` or `BIGINT` (based on range)
-- `number` → `DECIMAL` or `FLOAT`
-- `boolean` → `BOOLEAN`
-- Arrays and nested objects → `JSONB`
-- `NOT NULL` based on presence thresholds
-- Primary key hint from unique identifier fields
-
-**File:** `src/serializer/sql_serializer.{h,cpp}`.
-
-### Testing
-
-- Each format: golden-file tests with known input
-- TypeScript: discriminated union produces correct `type` union
-- Zod: format-annotated string gets correct validator
-- Pydantic: nullable field produces `Optional[str]`
-- SQL: integer field with range [0, 2^31] → `INT`, larger → `BIGINT`
-- Round-trip: TypeScript output compiles with `tsc --noEmit` (if available)
-- Round-trip: Zod output is valid TypeScript
-- Round-trip: Pydantic output is valid Python
-
----
-
-## Milestone 7: Field Intelligence & Data Quality
-
-**Goal:** Go beyond pure schema inference to annotate fields with semantic roles, detect naming conventions, and flag potential data quality issues.
+**Goal:** Lightweight, opt-in annotations that ride on existing statistics. Gated by `--quality-annotations` to keep the default output clean.
 
 ### Deliverables
 
@@ -452,49 +440,41 @@ Each format is a new serializer following the pattern of existing `autoschema_se
 
 Detect common field roles by name pattern:
 - **Identifier:** `*_id`, `*Id`, `id`, `*_key`, `pk` → `"role": "identifier"`
-- **Timestamp:** `*_at`, `*_date`, `*_time`, `created*`, `updated*`, `timestamp` → `"role": "timestamp"` (cross-reference with format detection)
-- **Foreign key:** when field `user_id` exists on type A and field `id` exists on type B with context suggesting "user" → `"references": {"type": 2, "field": "id"}`
+- **Timestamp:** `*_at`, `*_date`, `*_time`, `created*`, `updated*`, `timestamp` → `"role": "timestamp"` (cross-reference with format detection and numeric epoch detection from Milestone 3)
 
 Role annotations are heuristic and clearly labelled as inferred.
 
-**Files:** New `src/analysis/field_intelligence.{h,cpp}`, serializers.
+**Files:** New `src/analysis/field_intelligence.{h,cpp}`, serializers (emit only when `--quality-annotations`).
 
-#### 7b. Naming convention detection
+#### 7b. Outlier detection for numeric fields
 
-Detect the dominant naming convention across all field names:
-- `camelCase`, `snake_case`, `PascalCase`, `kebab-case`, `SCREAMING_SNAKE_CASE`
-- Report in meta: `"field_naming_convention": "camelCase"` with conformance rate
-- Flag fields that violate the dominant convention
+When a numeric field has >= 30 observations, flag extreme outliers using z-score (stddev from Milestone 1g). Report `"outlier_count"` and `"outlier_threshold"`.
 
-**Files:** New `src/analysis/naming_convention.{h,cpp}`, serializers (add to meta).
-
-#### 7c. Outlier detection for numeric fields
-
-When a numeric field has >= 30 observations, flag extreme outliers using IQR (requires percentiles from Milestone 2d) or z-score (requires stddev from Milestone 2a). Report `"outlier_count"` and `"outlier_range"`.
+No new data structures required — stddev is already computed.
 
 **Files:** `src/analysis/statistics.cpp` (post-processing after stats computed), serializers.
 
-#### 7d. Suspicious null/sparse patterns
+#### 7c. Sparse field detection
 
-Flag fields where presence drops sharply compared to sibling fields. If 9/10 fields have > 99% presence but one has 3%, annotate `"anomaly": "sparse"`.
+Flag fields where presence drops sharply compared to sibling fields. If 9/10 fields have > 99% presence but one has 3%, annotate `"anomaly": "sparse"`. Compare each field's presence to the median presence for its type.
 
 **Files:** `src/analysis/statistics.cpp` (cross-field analysis per type), serializers.
 
-#### 7e. Encoding issues and empty strings
+#### 7d. Empty string rate
 
-- Detect strings with encoding artifacts: U+FFFD, HTML entities, double-encoded UTF-8. Report `"encoding_issues": true`.
-- Report `"empty_string_rate"` when significant.
+Report `"empty_string_rate"` when significant. Already tracked (strings with length 0 in the length accumulator), just not reported separately.
 
-**Files:** `src/analysis/statistics.cpp` (check during string stats loop), serializers.
+**Files:** `src/analysis/statistics.cpp`, serializers.
 
 ### Testing
 
 - Role detection: field named `user_id` → `"role": "identifier"`
-- Naming convention: dataset with all camelCase fields → `"field_naming_convention": "camelCase"`
+- Role detection: field named `created_at` with epoch format → `"role": "timestamp"`
 - Outlier: dataset {1,1,1,1,1,1,1,1,1,1000} → `"outlier_count": 1`
 - Sparse field: type with 10 fields, one at 5% presence → `"anomaly": "sparse"`
-- Encoding: string with `\ufffd` → `"encoding_issues": true`
 - Empty strings: field with 50% empty → `"empty_string_rate": 0.5`
+- Default output (no flag): none of these annotations present
+- `--quality-annotations`: annotations appear
 
 ---
 
@@ -506,7 +486,7 @@ Flag fields where presence drops sharply compared to sibling fields. If 9/10 fie
 
 #### 8a. Recurse into JSON-in-strings (`--recurse-json-strings`)
 
-When a string field is detected as `"format": "json"`, parse and analyze its contents through the same pipeline. Types appear with context path `root.payload.$json`.
+When a string field is detected as `"format": "json"`, parse and analyze its contents through the same pipeline. Types appear with context path `root.payload.$json`. Valuable for log analysis and event pipeline data where payloads are double-serialized.
 
 - Gated by `--recurse-json-strings` flag (off by default)
 - Respects `--max-depth` through the recursion boundary
@@ -546,25 +526,40 @@ Every milestone includes unit tests written alongside implementation. Test files
 
 ### Commit Strategy
 
-Each milestone produces multiple commits at natural boundary. Feature branches named `FR-N-short-name` (FR for Feature Roadmap). Merged to master individually after review. Each orchestration turn produces exactly one commit.
+Each milestone produces multiple commits at natural boundaries. Feature branches named `FR-N-short-name` (FR for Feature Roadmap). Merged to master individually after review. Each orchestration turn produces exactly one commit.
 
 ### Output Compatibility
 
-Milestones 1 and 2 add new fields to the existing output format. These are additive — no existing fields are removed or renamed. Consumers that ignore unknown fields are unaffected. Golden-file tests must be updated.
+Milestones 1 and 3 add new fields to the existing output format. These are additive — no existing fields are removed or renamed. Consumers that ignore unknown fields are unaffected. Golden-file tests must be updated.
 
-Milestone 6 adds new `--output-format` options. The existing formats are unchanged.
+Milestone 2 enhances `--output-format json-schema` with standard properties alongside existing extensions.
 
 ### Performance Budget
 
-New format detectors (Milestone 3) must not add more than 50ms to the providers.json benchmark. Numeric analysis (Milestone 2) must not add more than 20ms. If a feature threatens the <2s budget, it must be gated by a flag or optimized.
+New format detectors (Milestone 4) must not add more than 50ms to the providers.json benchmark. Numeric analysis (Milestone 3) must not add more than 20ms. If a feature threatens the <2s budget, it must be gated by a flag or optimized.
 
 ### Interface Design
 
-- **Milestone 1 → 2:** FieldDescriptor gains numeric analysis fields
-- **Milestone 2 → 7:** Stddev/percentiles enable outlier detection
-- **Milestone 1 → 4:** Type signatures help diff matching and human-readable output
-- **Milestone 1 → 6:** Enriched field descriptors produce richer code generation
-- **Milestone 3 → 8:** JSON-in-string format detection enables recursion feature
+- **Milestone 1 → 2:** Cardinality labels enable aggressive enum emission in JSON Schema
+- **Milestone 1 → 3:** FieldDescriptor gains numeric analysis fields; stddev already computed
+- **Milestone 1 → 5:** Type signatures help diff matching and human-readable output
+- **Milestone 1 → 7:** Stddev enables z-score outlier detection
+- **Milestone 3 → 7:** Epoch detection cross-references with timestamp role detection
+- **Milestone 4 → 8:** JSON-in-string format detection enables recursion feature
+
+### Ecosystem Integration
+
+Milestone 2 is designed to make autoschema's JSON Schema output consumable by these existing tools — no custom code generation needed:
+
+| Downstream tool | What it does | Example |
+|---|---|---|
+| **quicktype** | TypeScript, Python, Go, Java, C#, Rust, and 20+ more | `autoschema data.json --output-format json-schema -q \| quicktype -s schema -l typescript` |
+| **datamodel-code-generator** | Pydantic v2, dataclasses, TypedDict, msgspec | `datamodel-codegen --input schema.json --output model.py` |
+| **json-schema-to-zod** | Zod validation schemas | `npx json-schema-to-zod < schema.json` |
+| **typify** | Idiomatic Rust types | Feed schema to typify crate |
+| **Great Expectations** | Data quality expectation suites | `JsonSchemaProfiler().profile(schema)` |
+| **datacontract CLI** | Data contracts (ODCS) | `datacontract import --format jsonschema --source schema.json` |
+| **Ajv** | Runtime JSON validation | Load schema, validate data |
 
 ### Orchestration Infrastructure
 
@@ -609,25 +604,32 @@ PLAN ──> IMPLEMENT ──> REVIEW ──> PLAN (next milestone)
 
 | Milestone | New Output Fields | New Formats | New CLI Flags | New Subcommands |
 |-----------|-------------------|-------------|---------------|-----------------|
-| 1: Output Enrichment | 5 | 0 | 1 (`--output`) | 0 |
-| 2: Numeric Analysis | 4 | 3 (epoch_s, epoch_ms, port) | 0 | 0 |
-| 3: String Format Detectors | 0 | 9 | 0 | 0 |
-| 4: Schema Diff | 0 | 0 | 1 (`--diff-summary`) | 1 (`diff`) |
-| 5: Multi-File & Streaming | 1 (sources) | 0 | 4 (`--dir`, `--pattern`, `--sample`, `--sample-rate`) | 0 |
-| 6: Code Gen Formats | 0 | 0 | 0 (extends `--output-format`) | 0 |
-| 7: Intelligence & Quality | 6 | 0 | 0 | 0 |
+| 1: Output Enrichment | 6 (cardinality, null_count, null_rate, num_cardinality, signature, stddev) | 0 | 1 (`--output`) | 0 |
+| 2: JSON Schema Composability | 0 (enhances existing format) | 0 | 0 | 0 |
+| 3: Numeric Analysis | 3 (distribution, range/format, percentiles) | 3 (epoch_s, epoch_ms, port) | 0 | 0 |
+| 4: String Format Detectors | 0 | 9 | 0 | 0 |
+| 5: Schema Diff | 0 | 0 | 1 (`--diff-summary`) | 1 (`diff`) |
+| 6: Multi-File & Streaming | 0 | 0 | 2 (`--sample`, `--sample-rate`) | 0 |
+| 7: Data Quality | 4 (role, outlier_count, anomaly, empty_string_rate) | 0 | 1 (`--quality-annotations`) | 0 |
 | 8: Advanced Analysis | 0 | 0 | 4 (`--recurse-json-strings`, `--type-filter`, `--fields`, `--min-records`) | 0 |
 
 ---
 
 ## What This Plan Does NOT Cover
 
-- **Input from URL** — `curl URL | autoschema` already works; don't reimplement what existing tools do well
+- **Code generation output formats (TypeScript, Zod, Pydantic, SQL DDL)** — quicktype, datamodel-code-generator, and json-schema-to-zod already do this; Milestone 2 makes autoschema's JSON Schema output feed into them seamlessly
+- **Input from URL** — `curl URL | autoschema` already works
+- **Directory scanning (`--dir`, `--pattern`)** — `autoschema $(find . -name "*.json")` or `find . -name "*.json" | xargs autoschema` already works; multiple positional arguments (Milestone 6) covers the common case
+- **Per-file source tracking** — which file contributed which records; adds complexity for marginal value
+- **Naming convention detection** — detecting camelCase vs snake_case across field names; interesting but not actionable
+- **Encoding issue detection** — detecting U+FFFD, HTML entities, double-encoded UTF-8; niche
+- **Foreign key inference** — inferring cross-type references; too heuristic, high false-positive risk
 - **Field ordering / positional information** — assume JSON is canonicalized with sorted fields
 - **Interactive / TUI mode** — tool's value is in automation
 - **Type naming via LLM** — non-deterministic, external service dependency
 - **GraphQL schema output** — too opinionated about query patterns
 - **Validation mode** — autoschema analyzes, validators validate
 - **GUI / web interface** — output is JSON, any viewer can consume it
-- **On-demand simdjson API** — DOM is sufficient at current scale
-- **Memory-mapped I/O** — marginal for files under 1 GB
+- **PII / sensitive data detection** — Capital One's DataProfiler does this with pre-trained ML models; separate tool
+- **Visualization / HTML reports** — ydata-profiling and JSON Hero already exist; separate tool
+- **Database / API integration** — MongoDB Compass, Spark Auto Loader, Snowflake INFER_SCHEMA serve their ecosystems; autoschema's niche is file-based analysis
