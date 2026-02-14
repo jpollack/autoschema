@@ -2,7 +2,7 @@
 
 ## Phase
 
-IMPLEMENT
+REVIEW
 
 ## Master Plan
 
@@ -14,9 +14,24 @@ PO-4: simdjson + Fused Parse-Collect
 
 ## Progress
 
-(starting fresh)
+All 11 tasks complete. 481 tests passing (20 new: 15 simdjson parser + 3 equivalence + 5 typed scalar). All 32 E2E tests pass.
 
 Plan: `docs/plans/milestone-PO-4-simdjson-fused-parse-collect.md`
+
+### Implementation Summary
+
+Added simdjson v3.12.2 as a dependency and implemented a fused parse+collect pipeline that walks records directly from simdjson DOM into the Collector, eliminating the intermediate `vector<nlohmann::json>` record storage. The simdjson path handles NDJSON (via `parse_many`), JSON arrays, and single objects, with automatic lenient fallback to the nlohmann parser for JSONC (comments, trailing commas). Typed scalar observe methods (`observe_string`, `observe_number`, `observe_boolean`, `observe_null`) bypass nlohmann::json temporary creation in the simdjson walk path. Equivalence tests verify identical collection trees between nlohmann and simdjson paths using name-resolved field comparison (handles different intern table ID assignments).
+
+### Benchmark (Release, CPU-isolated, providers.json 21MB/43K records)
+
+- **Before (PO-3 baseline):** ~1.66-1.91s total (parse ~0.43-0.54s + collect ~0.38-0.44s)
+- **After (PO-4 simdjson):** ~0.95-1.08s total (analyze ~0.37-0.45s fused)
+- **Improvement:** ~45-50% overall, ~2x for parse+collect phase
+
+### Plan Deviations
+
+1. Equivalence test needed name-resolved comparison (plan compared raw field IDs which differ between intern tables due to nlohmann alphabetical vs simdjson insertion order)
+2. `StringInternTable::intern` unified to single `string_view` overload (plan specified adding separate overload, but that caused ambiguity for `const char*` arguments)
 
 ## Completed Milestones
 
