@@ -1,6 +1,7 @@
 // src/analysis/dynamic_bitset.h
 #pragma once
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -13,10 +14,12 @@ public:
         : words_((num_bits + 63) / 64, 0), num_bits_(num_bits) {}
 
     void set(size_t pos) {
+        assert(pos < num_bits_);
         words_[pos / 64] |= (uint64_t{1} << (pos % 64));
     }
 
     bool test(size_t pos) const {
+        assert(pos < num_bits_);
         return (words_[pos / 64] & (uint64_t{1} << (pos % 64))) != 0;
     }
 
@@ -44,6 +47,7 @@ public:
     }
 
     DynamicBitset& operator|=(const DynamicBitset& other) {
+        assert(words_.size() == other.words_.size());
         for (size_t i = 0; i < words_.size(); ++i) {
             words_[i] |= other.words_[i];
         }
@@ -52,6 +56,7 @@ public:
 
     // Compute Jaccard similarity: popcount(a & b) / popcount(a | b).
     static double jaccard(const DynamicBitset& a, const DynamicBitset& b) {
+        assert(a.words_.size() == b.words_.size());
         size_t intersection = 0, union_size = 0;
         for (size_t i = 0; i < a.words_.size(); ++i) {
             intersection += static_cast<size_t>(__builtin_popcountll(a.words_[i] & b.words_[i]));
