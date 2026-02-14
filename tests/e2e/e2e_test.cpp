@@ -407,3 +407,45 @@ TEST(E2ETest, DefaultModeProducesProgress) {
     auto parsed = nlohmann::json::parse(stdout_output, nullptr, false);
     EXPECT_FALSE(parsed.is_discarded());
 }
+
+TEST(EndToEndTest, MaxStringLength_TruncatesOutput) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/long_strings.ndjson --max-string-length 10", output);
+    EXPECT_EQ(rc, 0);
+
+    auto result = json::parse(output);
+    ASSERT_TRUE(result.contains("types"));
+    ASSERT_GT(result["types"].size(), 0u);
+
+    // Find the "description" field in the first type
+    const auto& fields = result["types"][0]["fields"];
+    ASSERT_TRUE(fields.contains("description"));
+    const auto& desc = fields["description"];
+
+    // Sample values should be truncated to 10 chars
+    ASSERT_TRUE(desc.contains("sample_values"));
+    for (const auto& sv : desc["sample_values"]) {
+        EXPECT_LE(sv.get<std::string>().size(), 10u)
+            << "Sample value not truncated: " << sv.get<std::string>();
+    }
+
+    // max_length should reflect truncated values
+    if (desc.contains("max_length")) {
+        EXPECT_LE(desc["max_length"].get<size_t>(), 10u);
+    }
+}
+
+TEST(EndToEndTest, MaxStringLength_ZeroMeansUnlimited) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/long_strings.ndjson", output);
+    EXPECT_EQ(rc, 0);
+
+    auto result = json::parse(output);
+    const auto& fields = result["types"][0]["fields"];
+    const auto& desc = fields["description"];
+
+    // Without truncation, max_length should be >= 39 (length of longest string)
+    if (desc.contains("max_length")) {
+        EXPECT_GE(desc["max_length"].get<size_t>(), 39u);
+    }
+}
