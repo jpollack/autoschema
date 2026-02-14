@@ -14,12 +14,14 @@ static void walk_simdjson_element(simdjson::dom::element value,
                                    CollectionNode& node,
                                    StringInternTable& intern,
                                    const std::string& parent_context,
-                                   size_t depth, size_t max_depth);
+                                   size_t depth, size_t max_depth,
+                                   size_t max_string_length);
 
 static void observe_object_simdjson(simdjson::dom::object obj,
                                      CollectionNode& node,
                                      StringInternTable& intern,
-                                     const std::string& source_context) {
+                                     const std::string& source_context,
+                                     size_t max_string_length) {
     ObjectObservation obs;
     obs.source_context = source_context;
     for (auto [key, val] : obj) {
@@ -29,7 +31,11 @@ static void observe_object_simdjson(simdjson::dom::object obj,
         switch (val.type()) {
         case simdjson::dom::element_type::STRING: {
             std::string_view sv = val.get_string().value();
-            obs.field_values.emplace_back(id, ExtractedValue{std::string(sv)});
+            if (max_string_length > 0 && sv.size() > max_string_length) {
+                obs.field_values.emplace_back(id, ExtractedValue{std::string(sv.substr(0, max_string_length))});
+            } else {
+                obs.field_values.emplace_back(id, ExtractedValue{std::string(sv)});
+            }
             break;
         }
         case simdjson::dom::element_type::INT64:
@@ -82,7 +88,8 @@ static void walk_simdjson_element(simdjson::dom::element value,
                                    CollectionNode& node,
                                    StringInternTable& intern,
                                    const std::string& parent_context,
-                                   size_t depth, size_t max_depth) {
+                                   size_t depth, size_t max_depth,
+                                   size_t max_string_length) {
     if (depth >= max_depth) return;
 
     node.increment_visit();
@@ -94,11 +101,11 @@ static void walk_simdjson_element(simdjson::dom::element value,
 
     case simdjson::dom::element_type::OBJECT: {
         simdjson::dom::object obj = value.get_object().value();
-        observe_object_simdjson(obj, node, intern, parent_context);
+        observe_object_simdjson(obj, node, intern, parent_context, max_string_length);
         const std::string& this_context = node.context().str();
         for (auto [key, val] : obj) {
             auto& child = node.get_field_child(std::string(key));
-            walk_simdjson_element(val, child, intern, this_context, depth + 1, max_depth);
+            walk_simdjson_element(val, child, intern, this_context, depth + 1, max_depth, max_string_length);
         }
         break;
     }
@@ -109,7 +116,7 @@ static void walk_simdjson_element(simdjson::dom::element value,
             auto& elem_node = node.get_element_child();
             const std::string& this_context = node.context().str();
             for (auto elem : arr) {
-                walk_simdjson_element(elem, elem_node, intern, this_context, depth + 1, max_depth);
+                walk_simdjson_element(elem, elem_node, intern, this_context, depth + 1, max_depth, max_string_length);
             }
         }
         break;
@@ -142,7 +149,8 @@ static void walk_simdjson_element(simdjson::dom::element value,
 static int parse_ndjson_simdjson(std::string& content, Collector& collector,
                                   StringInternTable& intern,
                                   SimdjsonParseResult& out_result,
-                                  std::string& out_error) {
+                                  std::string& out_error,
+                                  size_t max_string_length) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -167,7 +175,7 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
                         ": " + std::string(simdjson::error_message(doc_err));
             return 1;
         }
-        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth);
+        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
         record_count++;
     }
 
@@ -179,7 +187,8 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
 static int parse_json_array_simdjson(std::string& content, Collector& collector,
                                       StringInternTable& intern,
                                       SimdjsonParseResult& out_result,
-                                      std::string& out_error) {
+                                      std::string& out_error,
+                                      size_t max_string_length) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -204,7 +213,7 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
     size_t max_depth = collector.max_depth();
     size_t record_count = 0;
     for (auto elem : arr) {
-        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, max_depth);
+        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
         record_count++;
     }
 
@@ -216,7 +225,8 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
 static int parse_single_simdjson(std::string& content, Collector& collector,
                                   StringInternTable& intern,
                                   SimdjsonParseResult& out_result,
-                                  std::string& out_error) {
+                                  std::string& out_error,
+                                  size_t max_string_length) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -232,7 +242,7 @@ static int parse_single_simdjson(std::string& content, Collector& collector,
     }
 
     size_t max_depth = collector.max_depth();
-    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth);
+    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
 
     out_result.record_count = 1;
     out_result.format = InputFormat::single_object;
@@ -270,7 +280,8 @@ int simdjson_parse_and_collect(std::string& content,
                                 Collector& collector,
                                 StringInternTable& intern_table,
                                 SimdjsonParseResult& out_result,
-                                std::string& out_error) {
+                                std::string& out_error,
+                                size_t max_string_length) {
     // Strip BOM
     if (strip_bom(content)) {
         out_result.warnings.push_back("Stripped UTF-8 BOM from input");
@@ -289,13 +300,13 @@ int simdjson_parse_and_collect(std::string& content,
     std::string simdjson_error;
     switch (format) {
     case InputFormat::ndjson:
-        rc = parse_ndjson_simdjson(content, collector, intern_table, out_result, simdjson_error);
+        rc = parse_ndjson_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
         break;
     case InputFormat::json_array:
-        rc = parse_json_array_simdjson(content, collector, intern_table, out_result, simdjson_error);
+        rc = parse_json_array_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
         break;
     case InputFormat::single_object:
-        rc = parse_single_simdjson(content, collector, intern_table, out_result, simdjson_error);
+        rc = parse_single_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
         break;
     case InputFormat::empty:
         break;  // already handled above

@@ -23,7 +23,8 @@ int simdjson_parse_and_collect(
     Collector& collector,
     StringInternTable& intern_table,
     SimdjsonParseResult& out_result,
-    std::string& out_error
+    std::string& out_error,
+    size_t max_string_length = 0
 );
 
 } // namespace autoschema
