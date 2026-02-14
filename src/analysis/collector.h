@@ -25,6 +25,7 @@ public:
 private:
     void walk(const nlohmann::json& value, CollectionNode& node, size_t depth,
               const std::string& parent_context = "");
+    void compute_absent_counts(CollectionNode& node);
     CollectionNode root_;
     size_t max_depth_ = 64;
 };

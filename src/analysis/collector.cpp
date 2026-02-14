@@ -1,6 +1,5 @@
 // src/analysis/collector.cpp
 #include "analysis/collector.h"
-#include <set>
 #include <string>
 
 namespace autoschema {
@@ -11,6 +10,7 @@ int Collector::collect(const std::vector<nlohmann::json>& records) {
     for (const auto& record : records) {
         walk(record, root_, 0);
     }
+    compute_absent_counts(root_);
     return 0;
 }
 
@@ -27,19 +27,10 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
 
     if (value.is_object()) {
         node.observe_object(value, parent_context);
-        // Track which fields are present in this object
-        std::set<std::string> present_fields;
         const std::string& this_context = node.context().str();
         for (auto& [key, val] : value.items()) {
-            present_fields.insert(key);
             auto& child = node.get_field_child(key);
             walk(val, child, depth + 1, this_context);
-        }
-        // Mark absent fields: any field_children that exist but weren't in this object
-        for (auto& [field_name, child_node] : node.field_children_mut()) {
-            if (!present_fields.count(field_name)) {
-                child_node.observe_absent();
-            }
         }
         return;
     }
@@ -57,6 +48,19 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
 
     // Scalar (string, number, boolean)
     node.observe_scalar(value);
+}
+
+void Collector::compute_absent_counts(CollectionNode& node) {
+    size_t parent_objects = node.objects().size();
+    for (auto& [field_name, child] : node.field_children_mut()) {
+        child.set_absent_count(parent_objects > child.visit_count()
+                               ? parent_objects - child.visit_count()
+                               : 0);
+        compute_absent_counts(child);
+    }
+    if (node.has_element_child()) {
+        compute_absent_counts(node.element_child_mut());
+    }
 }
 
 } // namespace autoschema

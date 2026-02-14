@@ -51,6 +51,7 @@ public:
     size_t visit_count() const { return visit_count_; }
     size_t null_count() const { return null_count_; }
     size_t absent_count() const { return absent_count_; }
+    void set_absent_count(size_t count) { absent_count_ = count; }
     const std::vector<ObjectObservation>& objects() const { return objects_; }
     const ScalarAccumulator& scalars() const { return scalars_; }
     const std::map<std::string, CollectionNode>& field_children() const { return field_children_; }

@@ -296,15 +296,38 @@ TEST(CollectorTest, AbsentFieldTracking) {
     EXPECT_EQ(age_node.visit_count(), 1u);
     EXPECT_EQ(age_node.absent_count(), 1u);
 
-    // "email" is absent from record 1 (but field_child didn't exist yet when record 1 was processed)
-    // So absent_count is 0 — it was only created when record 2 was processed.
-    // This is acceptable: we can compute true presence rate from visit_count / parent visit_count.
+    // "email" is absent from record 1 — post-collection absent count computation
+    // correctly determines absent = parent_objects(2) - child_visits(1) = 1
     auto& email_node = c.root().field_children().at("email");
     EXPECT_EQ(email_node.visit_count(), 1u);
-    EXPECT_EQ(email_node.absent_count(), 0u);
+    EXPECT_EQ(email_node.absent_count(), 1u);
 
     // "name" is present in both records
     auto& name_node = c.root().field_children().at("name");
     EXPECT_EQ(name_node.visit_count(), 2u);
     EXPECT_EQ(name_node.absent_count(), 0u);
+}
+
+TEST(CollectorTest, AbsentCountAsDifference) {
+    // Two records: first has fields a,b; second has only a.
+    // Field 'b' should have absent_count = 1 (visited 2 times as parent, present 1 time).
+    std::vector<json> records = {
+        {{"a", 1}, {"b", 2}},
+        {{"a", 3}}
+    };
+
+    Collector collector;
+    int rc = collector.collect(records);
+    ASSERT_EQ(rc, 0);
+
+    const auto& root = collector.root();
+    ASSERT_TRUE(root.field_children().count("b"));
+    const auto& b_node = root.field_children().at("b");
+
+    // b was visited once (present in first record only)
+    EXPECT_EQ(b_node.visit_count(), 1u);
+    // The root was visited 2 times (both records)
+    EXPECT_EQ(root.visit_count(), 2u);
+    // Absent count should reflect this
+    EXPECT_EQ(b_node.absent_count(), 1u);
 }
