@@ -1,16 +1,14 @@
 // src/analysis/statistics.cpp
 #include "analysis/statistics.h"
+#include "analysis/extracted_value.h"
 #include "analysis/string_format_detector.h"
 #include "analysis/cardinality_classifier.h"
-#include <nlohmann/json.hpp>
 #include <unordered_set>
 #include <unordered_map>
 #include <array>
 #include <cmath>
 #include <algorithm>
 #include <limits>
-
-using json = nlohmann::json;
 
 namespace autoschema {
 
@@ -62,47 +60,43 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     // --- Single pass over type.object_ptrs ---
     for (const auto* obs_ptr : type.object_ptrs) {
         const auto& obs = *obs_ptr;
-        auto vit = obs.field_values.find(field_id);
+        auto vit = ev_find(obs.field_values, field_id);
         if (vit == obs.field_values.end()) continue;
         present_count++;
 
         const auto& val = vit->second;
 
-        if (val.is_null()) {
+        if (ev_is_null(val)) {
             null_count++;
-        } else if (val.is_string()) {
+        } else if (ev_is_string(val)) {
             string_count++;
-            const std::string& s = val.get_ref<const std::string&>();
+            const std::string& s = ev_get_string(val);
             string_counts[s]++;
             if (s.size() < min_str_len) min_str_len = s.size();
             if (s.size() > max_str_len) max_str_len = s.size();
-        } else if (val.is_number()) {
+        } else if (ev_is_number(val)) {
             number_count++;
-            double v = val.get<double>();
+            double v = ev_get_number(val);
             if (v < nmin) nmin = v;
             if (v > nmax) nmax = v;
             nsum += v;
             unique_nums.insert(v);
             if (!std::isfinite(v) || std::floor(v) != v) all_int = false;
-        } else if (val.is_boolean()) {
+        } else if (ev_is_boolean(val)) {
             boolean_count++;
-            if (val.get<bool>()) true_count++;
-        } else if (val.is_array()) {
+            if (ev_get_boolean(val)) true_count++;
+        } else if (ev_is_array(val)) {
             array_count++;
-            size_t len = val.size();
+            const auto& arr = ev_get_array(val);
+            size_t len = arr.length;
             if (len < lmin) lmin = len;
             if (len > lmax) lmax = len;
             lsum += len;
-            for (const auto& elem : val) {
-                total_elements++;
-                if (elem.is_string()) elem_type_counts[0]++;
-                else if (elem.is_number()) elem_type_counts[1]++;
-                else if (elem.is_boolean()) elem_type_counts[2]++;
-                else if (elem.is_null()) elem_type_counts[3]++;
-                else if (elem.is_array()) elem_type_counts[4]++;
-                else if (elem.is_object()) elem_type_counts[5]++;
+            for (size_t k = 0; k < 6; ++k) {
+                elem_type_counts[k] += arr.type_counts[k];
+                total_elements += arr.type_counts[k];
             }
-        } else if (val.is_object()) {
+        } else if (ev_is_object(val)) {
             object_count++;
         }
     }

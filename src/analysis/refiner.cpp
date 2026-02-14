@@ -1,5 +1,6 @@
 // src/analysis/refiner.cpp
 #include "analysis/refiner.h"
+#include "analysis/extracted_value.h"
 #include "analysis/type_equivalence.h"
 #include <numeric>
 #include <map>
@@ -235,10 +236,10 @@ void Refiner::split_by_context() {
                 double sum = 0.0;
                 size_t count = 0;
                 for (const auto* obs_ptr : obs_vec) {
-                    auto vit = obs_ptr->field_values.find(field_id);
+                    auto vit = ev_find(obs_ptr->field_values, field_id);
                     if (vit == obs_ptr->field_values.end()) continue;
-                    if (vit->second.is_number()) {
-                        sum += vit->second.get<double>();
+                    if (ev_is_number(vit->second)) {
+                        sum += ev_get_number(vit->second);
                         count++;
                         has_numbers = true;
                     }
@@ -269,10 +270,10 @@ void Refiner::split_by_context() {
             for (const auto& [ctx, obs_vec] : groups) {
                 std::set<std::string> values;
                 for (const auto* obs_ptr : obs_vec) {
-                    auto vit = obs_ptr->field_values.find(field_id);
+                    auto vit = ev_find(obs_ptr->field_values, field_id);
                     if (vit == obs_ptr->field_values.end()) continue;
-                    if (vit->second.is_string()) {
-                        values.insert(vit->second.get_ref<const std::string&>());
+                    if (ev_is_string(vit->second)) {
+                        values.insert(std::string(ev_get_string(vit->second)));
                         has_strings = true;
                     }
                 }

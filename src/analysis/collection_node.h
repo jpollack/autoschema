@@ -2,11 +2,11 @@
 #pragma once
 
 #include "analysis/context_path.h"
+#include "analysis/extracted_value.h"
 #include "analysis/scalar_accumulator.h"
 #include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 #include <map>
-#include <unordered_map>
 #include <string>
 #include <vector>
 #include <memory>
@@ -17,7 +17,7 @@ namespace autoschema {
 // An observation of a single object: its field IDs and raw field values.
 struct ObjectObservation {
     std::vector<uint32_t> field_ids;  // sorted interned field name IDs
-    std::unordered_map<uint32_t, nlohmann::json> field_values;  // keyed by interned field ID
+    std::vector<std::pair<uint32_t, ExtractedValue>> field_values;  // sorted by field ID
     std::string source_context;  // parent context path (for context splitting)
 };
 

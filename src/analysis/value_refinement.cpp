@@ -1,5 +1,6 @@
 // src/analysis/value_refinement.cpp
 #include "analysis/value_refinement.h"
+#include "analysis/extracted_value.h"
 #include "analysis/discriminator.h"
 #include <algorithm>
 #include <set>
@@ -18,10 +19,10 @@ std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
         // Count how many cluster objects have this field as a string
         std::set<std::string> unique_values;
         for (size_t idx : cluster.object_indices) {
-            auto it = objects[idx].field_values.find(field_id);
+            auto it = ev_find(objects[idx].field_values, field_id);
             if (it == objects[idx].field_values.end()) continue;
-            if (!it->second.is_string()) continue;
-            unique_values.insert(it->second.get<std::string>());
+            if (!ev_is_string(it->second)) continue;
+            unique_values.insert(std::string(ev_get_string(it->second)));
             if (unique_values.size() > dc.max_cardinality) break;
         }
 
@@ -33,11 +34,11 @@ std::vector<IndexCluster> refine_by_values(const IndexCluster& cluster,
         // Partition this cluster's indices by the field value
         std::unordered_map<std::string, std::vector<size_t>> partitions;
         for (size_t idx : cluster.object_indices) {
-            auto it = objects[idx].field_values.find(field_id);
-            if (it == objects[idx].field_values.end() || !it->second.is_string()) {
+            auto it = ev_find(objects[idx].field_values, field_id);
+            if (it == objects[idx].field_values.end() || !ev_is_string(it->second)) {
                 partitions[""].push_back(idx);
             } else {
-                partitions[it->second.get<std::string>()].push_back(idx);
+                partitions[std::string(ev_get_string(it->second))].push_back(idx);
             }
         }
 

@@ -1,5 +1,6 @@
 // src/analysis/discriminator.cpp
 #include "analysis/discriminator.h"
+#include "analysis/extracted_value.h"
 #include "analysis/jaccard_cluster.h"
 #include <algorithm>
 #include <set>
@@ -12,11 +13,11 @@ std::unordered_map<std::string, std::vector<size_t>> partition_by_field(
 
     std::unordered_map<std::string, std::vector<size_t>> result;
     for (size_t i = 0; i < objects.size(); ++i) {
-        auto it = objects[i].field_values.find(field_id);
-        if (it == objects[i].field_values.end() || !it->second.is_string()) {
+        auto it = ev_find(objects[i].field_values, field_id);
+        if (it == objects[i].field_values.end() || !ev_is_string(it->second)) {
             result[""].push_back(i);
         } else {
-            result[it->second.get<std::string>()].push_back(i);
+            result[std::string(ev_get_string(it->second))].push_back(i);
         }
     }
     return result;
@@ -81,13 +82,13 @@ std::optional<uint32_t> find_discriminator(
         bool all_strings = true;
         std::set<std::string> unique_values;
         for (const auto& obs : objects) {
-            auto it = obs.field_values.find(field_id);
+            auto it = ev_find(obs.field_values, field_id);
             if (it == obs.field_values.end()) continue;
-            if (!it->second.is_string()) {
+            if (!ev_is_string(it->second)) {
                 all_strings = false;
                 break;
             }
-            unique_values.insert(it->second.get<std::string>());
+            unique_values.insert(std::string(ev_get_string(it->second)));
         }
         if (!all_strings) continue;
 

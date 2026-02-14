@@ -1,6 +1,7 @@
 // tests/analysis/collection_node_test.cpp
 #include <gtest/gtest.h>
 #include "analysis/collection_node.h"
+#include "analysis/extracted_value.h"
 #include "analysis/string_intern.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -32,8 +33,18 @@ TEST(CollectionNodeTest, ObserveObject) {
     EXPECT_EQ(node.objects()[0].field_ids.size(), 2u);
     EXPECT_NE(std::find(node.objects()[0].field_ids.begin(), node.objects()[0].field_ids.end(), intern.find("name")), node.objects()[0].field_ids.end());
     EXPECT_NE(std::find(node.objects()[0].field_ids.begin(), node.objects()[0].field_ids.end(), intern.find("age")), node.objects()[0].field_ids.end());
-    EXPECT_EQ(node.objects()[0].field_values.at(intern.find("name")), "Alice");
-    EXPECT_EQ(node.objects()[0].field_values.at(intern.find("age")), 30);
+    {
+        auto it = autoschema::ev_find(node.objects()[0].field_values, intern.find("name"));
+        ASSERT_NE(it, node.objects()[0].field_values.end());
+        ASSERT_TRUE(autoschema::ev_is_string(it->second));
+        EXPECT_EQ(autoschema::ev_get_string(it->second), "Alice");
+    }
+    {
+        auto it = autoschema::ev_find(node.objects()[0].field_values, intern.find("age"));
+        ASSERT_NE(it, node.objects()[0].field_values.end());
+        ASSERT_TRUE(autoschema::ev_is_number(it->second));
+        EXPECT_DOUBLE_EQ(autoschema::ev_get_number(it->second), 30.0);
+    }
 }
 
 TEST(CollectionNodeTest, ObserveScalar) {
