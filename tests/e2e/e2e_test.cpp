@@ -477,6 +477,48 @@ TEST(EndToEndTest, RootTypeAbsoluteCounts) {
     EXPECT_EQ(sum, actual["meta"]["total_records"].get<size_t>());
 }
 
+TEST(EndToEndTest, OutputFileFlag) {
+    // Use a temp file
+    std::string tmpfile = "/tmp/autoschema_test_output_" + std::to_string(getpid()) + ".json";
+
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        std::string(TEST_DATA_DIR) + "/single_object.json --output " + tmpfile,
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+
+    // stdout should be empty (output went to file)
+    EXPECT_TRUE(stdout_output.empty()) << "stdout should be empty when --output is used, got: " << stdout_output;
+
+    // File should contain valid JSON
+    std::string file_content = read_file(tmpfile);
+    json actual = json::parse(file_content, nullptr, false);
+    EXPECT_FALSE(actual.is_discarded()) << "Output file should contain valid JSON";
+    EXPECT_EQ(actual["meta"]["total_records"], 1);
+
+    // Cleanup
+    std::remove(tmpfile.c_str());
+}
+
+TEST(EndToEndTest, OutputFileFlagShort) {
+    // Test the -o short form
+    std::string tmpfile = "/tmp/autoschema_test_output_short_" + std::to_string(getpid()) + ".json";
+
+    std::string stdout_output, stderr_output;
+    int rc = run_autoschema_with_stderr(
+        std::string(TEST_DATA_DIR) + "/single_object.json -o " + tmpfile,
+        stdout_output, stderr_output);
+    ASSERT_EQ(rc, 0);
+
+    EXPECT_TRUE(stdout_output.empty()) << "stdout should be empty when -o is used";
+
+    std::string file_content = read_file(tmpfile);
+    json actual = json::parse(file_content, nullptr, false);
+    EXPECT_FALSE(actual.is_discarded()) << "Output file should contain valid JSON";
+
+    std::remove(tmpfile.c_str());
+}
+
 TEST(EndToEndTest, MaxStringLength_ZeroMeansUnlimited) {
     std::string output;
     int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/long_strings.ndjson", output);

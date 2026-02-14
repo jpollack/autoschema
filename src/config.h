@@ -26,6 +26,7 @@ struct AnalysisConfig {
     size_t max_string_values = 10000;
     size_t max_string_length = 0;  // 0 = unlimited
     std::string output_format = "autoschema";
+    std::string output_file;             // empty = stdout
 };
 
 } // namespace autoschema

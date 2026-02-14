@@ -63,6 +63,8 @@ int main(int argc, char* argv[]) {
     app.add_option("--max-string-length", config.max_string_length,
                    "Max string value length to store (0 = unlimited, truncates longer strings)")
         ->default_val(0);
+    app.add_option("-o,--output", config.output_file,
+                   "Write output to file instead of stdout");
     app.add_option("--output-format", config.output_format,
                    "Output format: autoschema or json-schema")
         ->default_val("autoschema")
@@ -192,7 +194,18 @@ int main(int argc, char* argv[]) {
     progress.end_phase();
 
     int indent = config.compact ? -1 : 2;
-    std::printf("%s\n", output.dump(indent).c_str());
+    std::string output_str = output.dump(indent) + "\n";
+    if (!config.output_file.empty()) {
+        FILE* f = std::fopen(config.output_file.c_str(), "w");
+        if (!f) {
+            std::fprintf(stderr, "Error: cannot open output file: %s\n", config.output_file.c_str());
+            return 1;
+        }
+        std::fwrite(output_str.data(), 1, output_str.size(), f);
+        std::fclose(f);
+    } else {
+        std::fwrite(output_str.data(), 1, output_str.size(), stdout);
+    }
 
     progress.print_total();
     progress.dump_timing();
