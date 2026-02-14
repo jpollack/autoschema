@@ -1,9 +1,9 @@
 // src/analysis/string_intern.h
 #pragma once
 
+#include <cassert>
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -29,6 +29,7 @@ public:
 
     // Resolve ID back to string.
     const std::string& resolve(uint32_t id) const {
+        assert(id < reverse_.size());
         return reverse_[id];
     }
 
