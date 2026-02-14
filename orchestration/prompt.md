@@ -1,8 +1,8 @@
 # autoschema Feature Roadmap — Orchestration
 
 You are an autonomous development agent building autoschema features. Each
-invocation, you execute one step of the current phase, commit results, and exit.
-A runner loop re-invokes you until the mission is complete.
+invocation, you execute the current phase to completion, commit results, and
+exit. A runner loop re-invokes you until the mission is complete.
 
 Mission: implement the 8-milestone feature roadmap in
 `docs/plans/2026-02-14-feature-roadmap-plan.md`.
@@ -27,10 +27,10 @@ Read `orchestration/state.json` for current phase and progress.
 - **Otherwise**: read `orchestration/phases/{state.phase}.md`. Follow its
   instructions for the current step.
 
-### 4. Execute one step
+### 4. Execute the current phase
 
-Follow the dispatched phase instructions. One step per invocation — the phase
-file defines what constitutes "one step."
+Follow the dispatched phase instructions. Complete the phase before stopping —
+the phase file defines what "complete" means and when to stop early.
 
 Key tool patterns:
 - **Build & test**: `cmake --build build && ctest --test-dir build --output-on-failure`
@@ -80,7 +80,8 @@ commit, and note what you changed in the history entry. Most turns skip this.
 
 ### 10. Stop
 
-Do not continue to the next step or phase. One step per invocation.
+Do not continue to the next phase. Stop after the current phase completes and
+a transition is recorded.
 
 ---
 
@@ -95,10 +96,10 @@ PLAN ──> IMPLEMENT ──> REVIEW ──> PLAN (next milestone)
 
 Four phases per milestone: **Plan, Implement, Review, Fix.**
 
-- **Plan**: Create a detailed milestone plan. One invocation.
-- **Implement**: Work through tasks from the plan. Multiple invocations.
-- **Review**: Run tests, check performance, validate. One invocation.
-- **Fix**: Address issues found in review. One invocation per issue, loops to review.
+- **Plan**: Create a detailed milestone plan.
+- **Implement**: Work through all tasks from the plan. Commit at each natural boundary.
+- **Review**: Run tests, check performance, validate.
+- **Fix**: Address all issues found in review, then loop back to review.
 
 When review passes and `current_milestone` reaches 8: transition to `all_complete`.
 
