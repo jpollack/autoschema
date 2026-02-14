@@ -53,6 +53,10 @@ benchmarks/run_benchmarks.sh              # uses taskset automatically
 
 The benchmark script pins to cores 5,11 by default (the isolated cores on this i7-10750H; override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
 
+## Plan Execution
+
+When executing implementation plans (superpowers:executing-plans), execute ALL tasks in a single session without pausing between tasks. Do not batch or stop for feedback mid-plan. Report once at the end when everything is done.
+
 ## Key Documents
 
 - `docs/plans/2026-02-11-autoschema-design.md` — Design specification
