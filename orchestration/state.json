@@ -1,13 +1,13 @@
 {
   "phase": "implement",
-  "iteration": 2,
+  "iteration": 3,
   "current_milestone": 1,
   "total_milestones": 8,
   "plan": null,
   "loops": {},
   "implement": {
     "plan_file": "docs/plans/FR-1-output-enrichment.md",
-    "current_task": 2,
+    "current_task": 3,
     "total_tasks": 9
   },
   "review": {
@@ -26,6 +26,11 @@
       "phase": "implement",
       "result": "Task 1 complete: Added stddev to FieldDescriptor via Welford's online algorithm. 3 new tests (basic, stability, single value) all pass. 500/500 non-golden tests pass. 9 golden-file tests fail as expected (new stddev field in output).",
       "timestamp": "2026-02-14T01:00:00Z"
+    },
+    {
+      "phase": "implement",
+      "result": "Task 2 complete: Added null_count and null_rate to FieldDescriptor. Stored from existing null_count accumulator in statistics.cpp. Serialized conditionally (only when null_count > 0). 3 new tests (field with nulls, no nulls, all null) all pass. 503/503 non-golden tests pass.",
+      "timestamp": "2026-02-14T02:00:00Z"
     }
   ]
 }
