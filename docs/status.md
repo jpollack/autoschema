@@ -2,7 +2,7 @@
 
 ## Phase
 
-PLAN_NEEDED
+IMPLEMENT
 
 ## Master Plan
 
@@ -15,6 +15,7 @@ PO-3: Flat ObjectObservation & Typed Value Extraction
 ## Progress
 
 (starting fresh)
+Plan: docs/plans/milestone-PO-3-flat-object-observation.md
 
 ## Completed Milestones
 
