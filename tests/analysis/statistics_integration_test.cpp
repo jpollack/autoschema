@@ -41,7 +41,7 @@ TEST(StatisticsIntegrationTest, DesignDocExample) {
     // Pass 4: Statistics
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    ASSERT_EQ(sc.compute(reg), 0);
+    ASSERT_EQ(sc.compute(reg, intern), 0);
 
     // Should have 2 types (user and org)
     ASSERT_EQ(reg.size(), 2u);
@@ -124,7 +124,7 @@ TEST(StatisticsIntegrationTest, NestedObjectWithArrays) {
 
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    ASSERT_EQ(sc.compute(reg), 0);
+    ASSERT_EQ(sc.compute(reg, intern), 0);
 
     // Should have 2 types: order and item
     ASSERT_EQ(reg.size(), 2u);
@@ -186,7 +186,7 @@ TEST(StatisticsIntegrationTest, AllFieldTypesPresent) {
 
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    ASSERT_EQ(sc.compute(reg), 0);
+    ASSERT_EQ(sc.compute(reg, intern), 0);
 
     // Find root type
     size_t root_idx = SIZE_MAX;

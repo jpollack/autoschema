@@ -183,6 +183,20 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
         if (!fd.num_cardinality.empty()) {
             field["num_cardinality"] = fd.num_cardinality;
         }
+        if (!fd.num_format.empty()) {
+            field["num_format"] = fd.num_format;
+        }
+        if (fd.has_percentiles) {
+            if (fd.is_integer) {
+                field["p50"] = static_cast<int64_t>(fd.p50);
+                field["p95"] = static_cast<int64_t>(fd.p95);
+                field["p99"] = static_cast<int64_t>(fd.p99);
+            } else {
+                field["p50"] = fd.p50;
+                field["p95"] = fd.p95;
+                field["p99"] = fd.p99;
+            }
+        }
     }
 
     // Boolean stats

@@ -533,3 +533,55 @@ TEST(EndToEndTest, MaxStringLength_ZeroMeansUnlimited) {
         EXPECT_GE(desc["max_length"].get<size_t>(), 39u);
     }
 }
+
+TEST(EndToEndTest, NumericFormatDetection) {
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/numeric_formats.ndjson", output);
+    ASSERT_EQ(rc, 0);
+
+    auto j = json::parse(output, nullptr, false);
+    ASSERT_FALSE(j.is_discarded());
+
+    const auto& fields = j["types"][0]["fields"];
+
+    // created_at should be epoch_seconds
+    ASSERT_TRUE(fields.contains("created_at"));
+    EXPECT_EQ(fields["created_at"]["num_format"], "epoch_seconds");
+
+    // rate should be percentage_fraction
+    ASSERT_TRUE(fields.contains("rate"));
+    EXPECT_EQ(fields["rate"]["num_format"], "percentage_fraction");
+
+    // port should be detected as port
+    ASSERT_TRUE(fields.contains("port"));
+    EXPECT_EQ(fields["port"]["num_format"], "port");
+
+    // count should have no num_format
+    ASSERT_TRUE(fields.contains("count"));
+    EXPECT_FALSE(fields["count"].contains("num_format"));
+}
+
+TEST(EndToEndTest, NumericFormatDetection_JsonSchema_EpochFormat) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/numeric_formats.ndjson --output-format json-schema",
+        output);
+    ASSERT_EQ(rc, 0);
+
+    auto j = json::parse(output, nullptr, false);
+    ASSERT_FALSE(j.is_discarded());
+
+    // Find the created_at property in the schema
+    // In JSON Schema output, properties are under $defs -> type_0 -> properties
+    ASSERT_TRUE(j.contains("$defs"));
+    bool found_epoch = false;
+    for (const auto& [name, def] : j["$defs"].items()) {
+        if (def.contains("properties") && def["properties"].contains("created_at")) {
+            const auto& prop = def["properties"]["created_at"];
+            EXPECT_EQ(prop["format"], "date-time");
+            EXPECT_EQ(prop["x-autoschema-encoding"], "epoch_seconds");
+            found_epoch = true;
+        }
+    }
+    EXPECT_TRUE(found_epoch) << "Should find epoch format annotation in JSON Schema output";
+}

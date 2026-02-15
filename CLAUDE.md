@@ -33,7 +33,7 @@ Tests: `./build/tests/autoschema_tests`
 
 ## Architecture
 
-Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async.
+Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async. NumericFormatDetector for epoch/percentage/port semantic range detection. Reservoir sampling (size 1000) for approximate percentiles (p50/p95/p99).
 
 ## Code Conventions
 
@@ -62,14 +62,14 @@ docs/status.md — Current development status and phase
 
 ## Benchmarking
 
-Accurate timing requires CPU isolation. Pin the process to unused cores with `taskset`:
+Benchmarks use the isolated cores 5,11 (see CPU Core Allocation above). Do not run builds or tests on these cores.
 
 ```bash
 taskset -c 5,11 ./build/autoschema ~/providers.json --timing 2>&1 >/dev/null
 benchmarks/run_benchmarks.sh              # uses taskset automatically
 ```
 
-The benchmark script pins to cores 5,11 by default (the isolated cores on this i7-10750H; override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
+The benchmark script pins to cores 5,11 by default (override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
 
 ## Plan Execution
 

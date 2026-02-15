@@ -86,7 +86,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& type = reg.at(1);
 

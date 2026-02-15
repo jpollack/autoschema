@@ -73,12 +73,20 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
         if (fd.has_number_stats) {
             schema["minimum"] = static_cast<int64_t>(fd.num_min);
             schema["maximum"] = static_cast<int64_t>(fd.num_max);
+            if (fd.num_format == "epoch_seconds" || fd.num_format == "epoch_millis") {
+                schema["format"] = "date-time";
+                schema["x-autoschema-encoding"] = fd.num_format;
+            }
         }
     } else if (type_name_str == "number") {
         schema["type"] = "number";
         if (fd.has_number_stats) {
             schema["minimum"] = fd.num_min;
             schema["maximum"] = fd.num_max;
+            if (fd.num_format == "epoch_seconds" || fd.num_format == "epoch_millis") {
+                schema["format"] = "date-time";
+                schema["x-autoschema-encoding"] = fd.num_format;
+            }
         }
     } else if (type_name_str == "boolean") {
         schema["type"] = "boolean";

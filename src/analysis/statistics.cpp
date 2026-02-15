@@ -3,6 +3,7 @@
 #include "analysis/extracted_value.h"
 #include "analysis/string_format_detector.h"
 #include "analysis/cardinality_classifier.h"
+#include "analysis/numeric_format_detector.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <array>
@@ -13,7 +14,7 @@
 
 namespace autoschema {
 
-int StatisticsComputer::compute(TypeRegistry& registry) {
+int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable& intern) {
     size_t n = registry.size();
 
     if (n < parallel_threshold_ || n <= 1) {
@@ -21,7 +22,7 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
         for (size_t i = 0; i < n; ++i) {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id);
+                compute_field_stats(type, field_id, intern);
             }
         }
         return 0;
@@ -31,10 +32,10 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
     std::vector<std::future<void>> futures;
     futures.reserve(n);
     for (size_t i = 0; i < n; ++i) {
-        futures.push_back(std::async(std::launch::async, [this, &registry, i]() {
+        futures.push_back(std::async(std::launch::async, [this, &registry, &intern, i]() {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id);
+                compute_field_stats(type, field_id, intern);
             }
         }));
     }
@@ -46,7 +47,8 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
 }
 
 void StatisticsComputer::compute_field_stats(RegisteredType& type,
-                                              uint32_t field_id) {
+                                              uint32_t field_id,
+                                              const StringInternTable& intern) {
     FieldDescriptor fd;
 
     // --- Single-pass accumulators ---
@@ -74,6 +76,11 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     double welford_mean = 0.0;
     double welford_m2 = 0.0;
     size_t welford_n = 0;
+
+    // Reservoir sampling for percentiles
+    static constexpr size_t RESERVOIR_SIZE = 1000;
+    std::vector<double> reservoir;
+    reservoir.reserve(RESERVOIR_SIZE);
 
     // Boolean accumulator
     size_t true_count = 0;
@@ -115,6 +122,16 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             double delta2 = v - welford_mean;
             welford_m2 += delta * delta2;
             if (!std::isfinite(v) || std::floor(v) != v) all_int = false;
+            // Reservoir sampling (Algorithm R)
+            if (reservoir.size() < RESERVOIR_SIZE) {
+                reservoir.push_back(v);
+            } else {
+                size_t hash = static_cast<size_t>(number_count) * 2654435761ULL;
+                size_t j = hash % number_count;
+                if (j < RESERVOIR_SIZE) {
+                    reservoir[j] = v;
+                }
+            }
         } else if (ev_is_boolean(val)) {
             boolean_count++;
             if (ev_get_boolean(val)) true_count++;
@@ -265,6 +282,22 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             fd.num_cardinality = "categorical";
         } else {
             fd.num_cardinality = "continuous";
+        }
+
+        // Numeric format detection
+        std::string field_name = intern.resolve(field_id);
+        fd.num_format = NumericFormatDetector::detect(
+            fd.num_min, fd.num_max, fd.is_integer,
+            number_count, field_name);
+
+        // Percentile computation from reservoir
+        if (!reservoir.empty()) {
+            std::sort(reservoir.begin(), reservoir.end());
+            size_t n = reservoir.size();
+            fd.has_percentiles = true;
+            fd.p50 = reservoir[n / 2];
+            fd.p95 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.95))];
+            fd.p99 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.99))];
         }
     }
 
