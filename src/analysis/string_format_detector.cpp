@@ -115,33 +115,93 @@ bool is_ipv4(const std::string& s) {
     return octet_count == 4;
 }
 
-bool is_ipv6(const std::string& s) {
-    // Full-form IPv6: exactly 8 groups of 1-4 hex digits separated by colons.
-    // Does NOT match abbreviated forms (::1, fe80::1).
-    if (s.empty()) return false;
+bool is_hex_char(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
 
-    int group_count = 0;
-    int hex_count = 0;
-
-    for (size_t i = 0; i < s.size(); ++i) {
+bool is_ipv4_substr(const std::string& s, size_t start) {
+    // Validate a dotted-decimal IPv4 address from s[start] to end of string.
+    int octet_count = 0;
+    int current = 0;
+    int digits = 0;
+    for (size_t i = start; i < s.size(); ++i) {
         char c = s[i];
-        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-            hex_count++;
-            if (hex_count > 4) return false;
-        } else if (c == ':') {
-            if (hex_count == 0) return false; // empty group
-            group_count++;
-            if (group_count > 7) return false;
-            hex_count = 0;
+        if (c >= '0' && c <= '9') {
+            current = current * 10 + (c - '0');
+            digits++;
+            if (digits > 3) return false;
+        } else if (c == '.') {
+            if (digits == 0 || current > 255) return false;
+            octet_count++;
+            if (octet_count > 3) return false;
+            current = 0;
+            digits = 0;
+        } else {
+            return false;
+        }
+    }
+    if (digits == 0 || current > 255) return false;
+    octet_count++;
+    return octet_count == 4;
+}
+
+bool is_ipv6(const std::string& s) {
+    if (s.empty() || s.size() > 45) return false;
+
+    bool seen_double_colon = false;
+    int group_count = 0;
+    size_t i = 0;
+
+    // Handle leading ::
+    if (s.size() >= 2 && s[0] == ':' && s[1] == ':') {
+        seen_double_colon = true;
+        i = 2;
+        if (i == s.size()) return true;  // "::" alone
+    }
+
+    while (i < s.size()) {
+        size_t hex_start = i;
+        while (i < s.size() && is_hex_char(s[i])) i++;
+        size_t hex_len = i - hex_start;
+
+        if (hex_len == 0) return false;
+
+        if (hex_len > 4) {
+            // Might be start of IPv4-mapped suffix — backtrack and try
+            if (is_ipv4_substr(s, hex_start)) {
+                group_count += 2;
+                i = s.size();
+                break;
+            }
+            return false;
+        }
+
+        group_count++;
+
+        if (i == s.size()) break;
+
+        if (s[i] == ':') {
+            i++;
+            if (i < s.size() && s[i] == ':') {
+                if (seen_double_colon) return false;
+                seen_double_colon = true;
+                i++;
+                if (i == s.size()) break;  // trailing ::
+            }
+        } else if (s[i] == '.') {
+            // This hex group was actually the start of an IPv4 suffix
+            if (is_ipv4_substr(s, hex_start)) {
+                group_count += 1;  // already counted 1, IPv4 = 2 groups total
+                i = s.size();
+                break;
+            }
+            return false;
         } else {
             return false;
         }
     }
 
-    // Final group
-    if (hex_count == 0) return false;
-    group_count++;
-
+    if (seen_double_colon) return group_count <= 7;
     return group_count == 8;
 }
 
