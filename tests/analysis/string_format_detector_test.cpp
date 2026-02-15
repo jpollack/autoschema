@@ -196,10 +196,19 @@ TEST(StringFormatDetectorTest, IPv6ShortGroups) {
         "1:2:3:4:5:6:7:8", "ipv6"));
 }
 
-TEST(StringFormatDetectorTest, IPv6Abbreviated_NotSupported) {
-    EXPECT_FALSE(StringFormatDetector::matches_format("::1", "ipv6"));
-    EXPECT_FALSE(StringFormatDetector::matches_format("2001:db8::1", "ipv6"));
-    EXPECT_FALSE(StringFormatDetector::matches_format("fe80::1", "ipv6"));
+TEST(StringFormatDetectorTest, IPv6Abbreviated) {
+    EXPECT_TRUE(StringFormatDetector::matches_format("::1", "ipv6"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("::", "ipv6"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("fe80::1", "ipv6"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("2001:db8::1", "ipv6"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("2001:db8:85a3::8a2e:370:7334", "ipv6"));
+    EXPECT_TRUE(StringFormatDetector::matches_format("::ffff:192.168.1.1", "ipv6"));
+}
+
+TEST(StringFormatDetectorTest, IPv6AbbreviatedInvalid) {
+    EXPECT_FALSE(StringFormatDetector::matches_format(":::1", "ipv6"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("2001:db8::85a3::1", "ipv6"));
+    EXPECT_FALSE(StringFormatDetector::matches_format("12345::1", "ipv6"));
 }
 
 TEST(StringFormatDetectorTest, IPv6TooFewGroups) {
@@ -226,8 +235,9 @@ TEST(StringFormatDetectorTest, IPv6Empty) {
     EXPECT_FALSE(StringFormatDetector::matches_format("", "ipv6"));
 }
 
-TEST(StringFormatDetectorTest, IPv6EmptyGroup) {
-    EXPECT_FALSE(StringFormatDetector::matches_format(
+TEST(StringFormatDetectorTest, IPv6DoubleColonCompression) {
+    // With :: support, this is valid (:: compresses one zero group)
+    EXPECT_TRUE(StringFormatDetector::matches_format(
         "2001::85a3:0000:0000:8a2e:0370:7334", "ipv6"));
 }
 

@@ -14,7 +14,8 @@ public:
     explicit Collector(StringInternTable& intern_table);
 
     // Collect observations from all records. Returns 0 on success.
-    int collect(const std::vector<nlohmann::json>& records);
+    // When do_finalize=false, caller must call finalize() separately.
+    int collect(const std::vector<nlohmann::json>& records, bool do_finalize = true);
 
     // Access the root collection node after collection.
     const CollectionNode& root() const { return root_; }
@@ -25,6 +26,9 @@ public:
 
     void set_max_string_length(size_t n) { max_string_length_ = n; }
     size_t max_string_length() const { return max_string_length_; }
+
+    void set_recurse_json_strings(bool v) { recurse_json_strings_ = v; }
+    bool recurse_json_strings() const { return recurse_json_strings_; }
 
     // Compute absent counts after collection is complete.
     // Called by simdjson_parse_and_collect after the walk loop.
@@ -38,6 +42,7 @@ private:
     StringInternTable& intern_table_;
     size_t max_depth_ = 64;
     size_t max_string_length_ = 0;
+    bool recurse_json_strings_ = false;
 };
 
 } // namespace autoschema

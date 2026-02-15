@@ -18,6 +18,7 @@ std::string JsonSchemaSerializer::format_string(InputFormat format) {
         case InputFormat::ndjson:        return "ndjson";
         case InputFormat::json_array:    return "json_array";
         case InputFormat::single_object: return "single_object";
+        case InputFormat::multi_file:    return "multi_file";
         case InputFormat::empty:         return "empty";
     }
     return "unknown";
@@ -284,7 +285,8 @@ std::string JsonSchemaSerializer::generate_description(const RegisteredType& rt)
 
 json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
                                      size_t total_records,
-                                     InputFormat format) const {
+                                     InputFormat format,
+                                     const OutputFilter& filter) const {
     json output;
     output["$schema"] = "https://json-schema.org/draft/2020-12/schema";
 
@@ -295,13 +297,31 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
         };
     }
 
+    // Build list of included type indices
+    std::vector<size_t> included_indices;
+    for (size_t i = 0; i < registry.size(); ++i) {
+        const auto& rt = registry.at(i);
+        bool pass = true;
+        if (filter.min_records > 0 && rt.count < filter.min_records) pass = false;
+        if (!filter.type_filter.empty()) {
+            bool match = false;
+            for (const auto& ctx : rt.contexts) {
+                if (ctx.str().substr(0, filter.type_filter.size()) == filter.type_filter) {
+                    match = true;
+                    break;
+                }
+            }
+            if (!match) pass = false;
+        }
+        if (pass) included_indices.push_back(i);
+    }
+
     // Compute type names and handle collisions
     // First pass: collect candidate names and count collisions
     std::map<std::string, size_t> name_counts;
-    std::vector<std::string> candidate_names(registry.size());
-    for (size_t i = 0; i < registry.size(); ++i) {
+    std::map<size_t, std::string> candidate_names;
+    for (size_t i : included_indices) {
         const auto& rt = registry.at(i);
-        // Generate name without collision avoidance first
         std::string name;
         if (rt.discriminator.has_value() && !rt.discriminator->value.empty()) {
             name = rt.discriminator->value;
@@ -327,7 +347,7 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
 
     // Second pass: resolve collisions
     std::map<size_t, std::string> type_names;
-    for (size_t i = 0; i < registry.size(); ++i) {
+    for (size_t i : included_indices) {
         std::string name = candidate_names[i];
         if (name_counts[name] > 1) {
             name = name + "_" + std::to_string(i);
@@ -337,15 +357,41 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
 
     // Build $defs
     json defs = json::object();
-    for (size_t i = 0; i < registry.size(); ++i) {
-        json type_schema = type_to_schema(registry.at(i), type_names);
+    for (size_t i : included_indices) {
+        const auto& rt = registry.at(i);
+        json type_schema = type_to_schema(rt, type_names);
+
+        // Apply fields filter to properties
+        if (!filter.fields_filter.empty() && type_schema.contains("properties")) {
+            json filtered_props = json::object();
+            json filtered_required = json::array();
+            for (auto& [key, val] : type_schema["properties"].items()) {
+                if (filter.fields_filter.count(key)) {
+                    filtered_props[key] = val;
+                }
+            }
+            type_schema["properties"] = filtered_props;
+            if (type_schema.contains("required")) {
+                for (const auto& r : type_schema["required"]) {
+                    if (filter.fields_filter.count(r.get<std::string>())) {
+                        filtered_required.push_back(r);
+                    }
+                }
+                if (filtered_required.empty()) {
+                    type_schema.erase("required");
+                } else {
+                    type_schema["required"] = filtered_required;
+                }
+            }
+        }
+
         // Add title: capitalize first letter of the type name
         std::string title = type_names[i];
         if (!title.empty()) {
             title[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(title[0])));
         }
         type_schema["title"] = title;
-        type_schema["description"] = generate_description(registry.at(i));
+        type_schema["description"] = generate_description(rt);
         defs[type_names[i]] = std::move(type_schema);
     }
     if (!defs.empty()) {
@@ -354,7 +400,7 @@ json JsonSchemaSerializer::serialize(const TypeRegistry& registry,
 
     // Root schema
     std::vector<size_t> root_type_indices;
-    for (size_t i = 0; i < registry.size(); ++i) {
+    for (size_t i : included_indices) {
         for (const auto& ctx : registry.at(i).contexts) {
             if (ctx.str() == "root") {
                 root_type_indices.push_back(i);

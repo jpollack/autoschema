@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 namespace autoschema {
 
@@ -27,6 +28,12 @@ struct AnalysisConfig {
     size_t max_string_length = 0;  // 0 = unlimited
     std::string output_format = "autoschema";
     std::string output_file;             // empty = stdout
+    size_t sample_limit = 0;             // 0 = no limit (--sample N)
+    double sample_rate = 0.0;            // 0.0 = no sampling (--sample-rate R, 0.0-1.0)
+    bool recurse_json_strings = false;   // --recurse-json-strings
+    std::string type_filter;             // --type-filter PREFIX
+    std::vector<std::string> fields_filter;  // --fields f1,f2,...
+    size_t min_records = 0;              // --min-records N
 };
 
 } // namespace autoschema

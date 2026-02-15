@@ -10,6 +10,7 @@ enum class InputFormat {
     ndjson,
     json_array,
     single_object,
+    multi_file,
     empty
 };
 

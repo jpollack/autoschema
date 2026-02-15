@@ -1,5 +1,6 @@
 // src/output/serializer.cpp
 #include "output/serializer.h"
+#include <map>
 
 using json = nlohmann::json;
 
@@ -7,9 +8,38 @@ namespace autoschema {
 
 Serializer::Serializer(const StringInternTable& intern) : intern_(intern) {}
 
+bool Serializer::type_passes_filter(const RegisteredType& rt, const OutputFilter& filter) const {
+    if (filter.min_records > 0 && rt.count < filter.min_records) return false;
+    if (!filter.type_filter.empty()) {
+        bool match = false;
+        for (const auto& ctx : rt.contexts) {
+            if (ctx.str().substr(0, filter.type_filter.size()) == filter.type_filter) {
+                match = true;
+                break;
+            }
+        }
+        if (!match) return false;
+    }
+    return true;
+}
+
+json Serializer::serialize_type_ref(const TypeRef& ref,
+                                     const std::map<size_t, size_t>& index_map) {
+    if (ref.is_primitive) {
+        return json(ref.primitive_name);
+    }
+    auto it = index_map.find(ref.type_index);
+    if (it != index_map.end()) {
+        return json(it->second);
+    }
+    // Referenced type was filtered out — emit as generic "object"
+    return json("object");
+}
+
 json Serializer::serialize(const TypeRegistry& registry,
                            size_t total_records,
-                           InputFormat format) const {
+                           InputFormat format,
+                           const OutputFilter& filter) const {
     json output;
 
     // Meta
@@ -18,14 +48,26 @@ json Serializer::serialize(const TypeRegistry& registry,
         case InputFormat::ndjson:        format_str = "ndjson"; break;
         case InputFormat::json_array:    format_str = "json_array"; break;
         case InputFormat::single_object: format_str = "single_object"; break;
+        case InputFormat::multi_file:    format_str = "multi_file"; break;
         case InputFormat::empty:         format_str = "empty"; break;
     }
     output["meta"] = {{"total_records", total_records}, {"input_format", format_str}};
 
+    // Build list of included type indices and re-index map
+    std::vector<size_t> included_indices;
+    std::map<size_t, size_t> index_map;  // old index -> new index
+    for (size_t i = 0; i < registry.size(); ++i) {
+        if (type_passes_filter(registry.at(i), filter)) {
+            index_map[i] = included_indices.size();
+            included_indices.push_back(i);
+        }
+    }
+
     // Types
     json types_array = json::array();
-    for (size_t i = 0; i < registry.size(); ++i) {
-        const auto& rt = registry.at(i);
+    for (size_t new_idx = 0; new_idx < included_indices.size(); ++new_idx) {
+        size_t orig_idx = included_indices[new_idx];
+        const auto& rt = registry.at(orig_idx);
         json type_obj;
 
         // Contexts
@@ -57,6 +99,10 @@ json Serializer::serialize(const TypeRegistry& registry,
         json fields_obj = json::object();
         for (const auto& [field_id, fd] : rt.field_descriptors) {
             const std::string& field_name = intern_.resolve(field_id);
+            if (!filter.fields_filter.empty() &&
+                filter.fields_filter.find(field_name) == filter.fields_filter.end()) {
+                continue;
+            }
             fields_obj[field_name] = serialize_field(fd);
         }
         type_obj["fields"] = fields_obj;
@@ -74,31 +120,33 @@ json Serializer::serialize(const TypeRegistry& registry,
     json root_obj;
     root_obj["count"] = total_records;
 
-    // Find all types that have "root" in their contexts
-    std::vector<size_t> root_type_indices;
-    for (size_t i = 0; i < registry.size(); ++i) {
-        for (const auto& ctx : registry.at(i).contexts) {
+    // Find all included types that have "root" in their contexts
+    std::vector<size_t> root_type_new_indices;
+    for (size_t new_idx = 0; new_idx < included_indices.size(); ++new_idx) {
+        const auto& rt = registry.at(included_indices[new_idx]);
+        for (const auto& ctx : rt.contexts) {
             if (ctx.str() == "root") {
-                root_type_indices.push_back(i);
+                root_type_new_indices.push_back(new_idx);
                 break;
             }
         }
     }
 
-    if (root_type_indices.size() == 1) {
-        root_obj["type"] = root_type_indices[0];
-    } else if (root_type_indices.size() > 1) {
+    if (root_type_new_indices.size() == 1) {
+        root_obj["type"] = root_type_new_indices[0];
+    } else if (root_type_new_indices.size() > 1) {
         json types_arr = json::array();
         size_t total_root_objects = 0;
-        for (size_t idx : root_type_indices) {
-            total_root_objects += registry.at(idx).count;
+        for (size_t new_idx : root_type_new_indices) {
+            total_root_objects += registry.at(included_indices[new_idx]).count;
         }
-        for (size_t idx : root_type_indices) {
+        for (size_t new_idx : root_type_new_indices) {
+            const auto& rt = registry.at(included_indices[new_idx]);
             double freq = total_root_objects > 0
-                ? static_cast<double>(registry.at(idx).count) /
+                ? static_cast<double>(rt.count) /
                   static_cast<double>(total_root_objects)
                 : 0.0;
-            types_arr.push_back({{"type", idx}, {"frequency", freq}, {"count", registry.at(idx).count}});
+            types_arr.push_back({{"type", new_idx}, {"frequency", freq}, {"count", rt.count}});
         }
         root_obj["types"] = types_arr;
     }
@@ -106,13 +154,6 @@ json Serializer::serialize(const TypeRegistry& registry,
     output["root"] = root_obj;
 
     return output;
-}
-
-json Serializer::serialize_type_ref(const TypeRef& ref) {
-    if (ref.is_primitive) {
-        return json(ref.primitive_name);
-    }
-    return json(ref.type_index);
 }
 
 json Serializer::serialize_field(const FieldDescriptor& fd) const {
@@ -126,12 +167,23 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
 
     // Type information: singular vs plural
     if (fd.is_uniform_type) {
-        field["type"] = serialize_type_ref(fd.uniform_type);
+        // For type refs in fields, we don't re-index (they reference within the same output)
+        if (fd.uniform_type.is_primitive) {
+            field["type"] = fd.uniform_type.primitive_name;
+        } else {
+            field["type"] = fd.uniform_type.type_index;
+        }
     } else {
         json types_arr = json::array();
         for (const auto& tf : fd.mixed_types) {
+            json ref;
+            if (tf.type_ref.is_primitive) {
+                ref = tf.type_ref.primitive_name;
+            } else {
+                ref = tf.type_ref.type_index;
+            }
             types_arr.push_back({
-                {"type", serialize_type_ref(tf.type_ref)},
+                {"type", ref},
                 {"frequency", tf.frequency}
             });
         }
@@ -213,12 +265,22 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
         };
 
         if (fd.has_uniform_element_type) {
-            field["element_type"] = serialize_type_ref(fd.uniform_element_type);
+            if (fd.uniform_element_type.is_primitive) {
+                field["element_type"] = fd.uniform_element_type.primitive_name;
+            } else {
+                field["element_type"] = fd.uniform_element_type.type_index;
+            }
         } else {
             json elem_types = json::array();
             for (const auto& tf : fd.mixed_element_types) {
+                json ref;
+                if (tf.type_ref.is_primitive) {
+                    ref = tf.type_ref.primitive_name;
+                } else {
+                    ref = tf.type_ref.type_index;
+                }
                 elem_types.push_back({
-                    {"type", serialize_type_ref(tf.type_ref)},
+                    {"type", ref},
                     {"frequency", tf.frequency}
                 });
             }

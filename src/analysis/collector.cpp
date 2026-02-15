@@ -7,11 +7,11 @@ namespace autoschema {
 Collector::Collector(StringInternTable& intern_table)
     : root_(ContextPath()), intern_table_(intern_table) {}
 
-int Collector::collect(const std::vector<nlohmann::json>& records) {
+int Collector::collect(const std::vector<nlohmann::json>& records, bool do_finalize) {
     for (const auto& record : records) {
         walk(record, root_, 0);
     }
-    compute_absent_counts(root_);
+    if (do_finalize) compute_absent_counts(root_);
     return 0;
 }
 
@@ -49,6 +49,18 @@ void Collector::walk(const nlohmann::json& value, CollectionNode& node, size_t d
 
     // Scalar (string, number, boolean)
     node.observe_scalar(value);
+
+    // JSON-in-string recursion
+    if (recurse_json_strings_ && value.is_string()) {
+        const std::string& sv = value.get_ref<const std::string&>();
+        if (!sv.empty() && (sv[0] == '{' || sv[0] == '[')) {
+            auto parsed = nlohmann::json::parse(sv, nullptr, false);
+            if (!parsed.is_discarded()) {
+                auto& json_child = node.get_field_child("$json");
+                walk(parsed, json_child, depth + 1, node.context().str());
+            }
+        }
+    }
 }
 
 void Collector::compute_absent_counts(CollectionNode& node) {

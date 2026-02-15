@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <string>
+#include <vector>
 #include <CLI/CLI.hpp>
 #include "config.h"
 #include "progress.h"
@@ -18,8 +19,8 @@ int main(int argc, char* argv[]) {
     CLI::App app{"autoschema — analyze JSON/NDJSON data structure"};
     app.set_version_flag("--version", std::string("autoschema version ") + AUTOSCHEMA_VERSION);
 
-    std::string file_path;
-    app.add_option("file", file_path, "Input JSON/NDJSON file (reads stdin if omitted)");
+    std::vector<std::string> file_paths;
+    app.add_option("file", file_paths, "Input JSON/NDJSON file(s) (reads stdin if omitted)");
 
     autoschema::AnalysisConfig config;
     app.add_option("--jaccard-threshold", config.jaccard_threshold,
@@ -69,6 +70,22 @@ int main(int argc, char* argv[]) {
                    "Output format: autoschema or json-schema")
         ->default_val("autoschema")
         ->check(CLI::IsMember({"autoschema", "json-schema"}));
+    app.add_option("--sample", config.sample_limit,
+                   "Analyze only the first N records")
+        ->default_val(0);
+    app.add_option("--sample-rate", config.sample_rate,
+                   "Probabilistic sampling rate (0.0-1.0, deterministic seed)")
+        ->default_val(0.0)
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_flag("--recurse-json-strings", config.recurse_json_strings,
+                 "Parse JSON embedded in string values into $json child nodes");
+    app.add_option("--type-filter", config.type_filter,
+                   "Only output types whose context path starts with PREFIX");
+    app.add_option("--fields", config.fields_filter,
+                   "Only include named fields in output (comma-separated)");
+    app.add_option("--min-records", config.min_records,
+                   "Omit types with count below N")
+        ->default_val(0);
 
     autoschema::JsonSchemaConfig js_config;
     app.add_option("--json-schema-required-threshold", js_config.required_threshold,
@@ -91,52 +108,106 @@ int main(int argc, char* argv[]) {
     progress.set_quiet(config.quiet);
     progress.set_timing(config.timing);
 
-    // Read input
-    progress.start_phase("read");
-    std::string content, error;
-    int rc;
-    if (file_path.empty()) {
-        rc = autoschema::read_stdin(content, error);
-        progress.end_phase();
-    } else {
-        rc = autoschema::read_file(file_path, content, error);
-        double size_mb = static_cast<double>(content.size()) / (1024.0 * 1024.0);
-        char size_buf[64];
-        std::snprintf(size_buf, sizeof(size_buf), "%.1f MB", size_mb);
-        progress.end_phase(size_buf);
-    }
-    if (rc != 0) {
-        std::fprintf(stderr, "Error: %s\n", error.c_str());
-        return 1;
-    }
+    // Build parse options from config
+    autoschema::ParseOptions parse_opts;
+    parse_opts.max_string_length = config.max_string_length;
+    parse_opts.sample_limit = config.sample_limit;
+    parse_opts.sample_rate = config.sample_rate;
+    parse_opts.recurse_json_strings = config.recurse_json_strings;
 
     // String interning table shared across all passes
     autoschema::StringInternTable intern_table;
 
-    // Fused parse + collect (Pass 1)
-    progress.start_phase("analyze");
     autoschema::Collector collector(intern_table);
     collector.set_max_depth(config.max_depth);
 
-    autoschema::SimdjsonParseResult parse_result;
-    rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error,
-                                                 config.max_string_length);
-    if (rc != 0) {
-        std::fprintf(stderr, "Error: %s\n", error.c_str());
-        return 1;
+    size_t total_records = 0;
+    autoschema::InputFormat input_format = autoschema::InputFormat::empty;
+    bool sampled = false;
+    std::string error;
+    int rc;
+
+    if (file_paths.empty()) {
+        // Read from stdin
+        progress.start_phase("read");
+        std::string content;
+        rc = autoschema::read_stdin(content, error);
+        progress.end_phase();
+        if (rc != 0) {
+            std::fprintf(stderr, "Error: %s\n", error.c_str());
+            return 1;
+        }
+
+        progress.start_phase("analyze");
+        autoschema::SimdjsonParseResult parse_result;
+        rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error, parse_opts);
+        if (rc != 0) {
+            std::fprintf(stderr, "Error: %s\n", error.c_str());
+            return 1;
+        }
+        for (const auto& w : parse_result.warnings) {
+            std::fprintf(stderr, "Warning: %s\n", w.c_str());
+        }
+        total_records = parse_result.record_count;
+        input_format = parse_result.format;
+        sampled = parse_result.sampled;
+        progress.end_phase(std::to_string(total_records) + " records");
+    } else if (file_paths.size() == 1) {
+        // Single file
+        progress.start_phase("read");
+        std::string content;
+        rc = autoschema::read_file(file_paths[0], content, error);
+        if (rc != 0) {
+            std::fprintf(stderr, "Error: %s\n", error.c_str());
+            return 1;
+        }
+        double size_mb = static_cast<double>(content.size()) / (1024.0 * 1024.0);
+        char size_buf[64];
+        std::snprintf(size_buf, sizeof(size_buf), "%.1f MB", size_mb);
+        progress.end_phase(size_buf);
+
+        progress.start_phase("analyze");
+        autoschema::SimdjsonParseResult parse_result;
+        rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error, parse_opts);
+        if (rc != 0) {
+            std::fprintf(stderr, "Error: %s\n", error.c_str());
+            return 1;
+        }
+        for (const auto& w : parse_result.warnings) {
+            std::fprintf(stderr, "Warning: %s\n", w.c_str());
+        }
+        total_records = parse_result.record_count;
+        input_format = parse_result.format;
+        sampled = parse_result.sampled;
+        progress.end_phase(std::to_string(total_records) + " records");
+    } else {
+        // Multiple files — parse each independently into the same collector
+        progress.start_phase("read+analyze");
+        parse_opts.finalize = false;
+        for (const auto& fp : file_paths) {
+            std::string content;
+            rc = autoschema::read_file(fp, content, error);
+            if (rc != 0) {
+                std::fprintf(stderr, "Error: %s: %s\n", fp.c_str(), error.c_str());
+                return 1;
+            }
+            autoschema::SimdjsonParseResult parse_result;
+            rc = autoschema::simdjson_parse_and_collect(content, collector, intern_table, parse_result, error, parse_opts);
+            if (rc != 0) {
+                std::fprintf(stderr, "Error: %s: %s\n", fp.c_str(), error.c_str());
+                return 1;
+            }
+            for (const auto& w : parse_result.warnings) {
+                std::fprintf(stderr, "Warning: %s: %s\n", fp.c_str(), w.c_str());
+            }
+            total_records += parse_result.record_count;
+            if (parse_result.sampled) sampled = true;
+        }
+        collector.finalize();
+        input_format = autoschema::InputFormat::multi_file;
+        progress.end_phase(std::to_string(file_paths.size()) + " files, " +
+                          std::to_string(total_records) + " records");
     }
-    progress.end_phase(std::to_string(parse_result.record_count) + " records");
-
-    for (const auto& w : parse_result.warnings) {
-        std::fprintf(stderr, "Warning: %s\n", w.c_str());
-    }
-
-    const size_t total_records = parse_result.record_count;
-    const auto input_format = parse_result.format;
-
-    // Free raw content string — no longer needed after fused parse+collect
-    content.clear();
-    content.shrink_to_fit();
 
     // Pass 2: Variant detection
     progress.start_phase("cluster");
@@ -181,15 +252,29 @@ int main(int argc, char* argv[]) {
         autoschema::Collector tmp = std::move(collector);
     }
 
+    // Build output filter
+    autoschema::OutputFilter out_filter;
+    out_filter.type_filter = config.type_filter;
+    out_filter.min_records = config.min_records;
+    for (const auto& f : config.fields_filter) {
+        out_filter.fields_filter.insert(f);
+    }
+
     // Serialize and output
     progress.start_phase("serialize");
     nlohmann::json output;
     if (config.output_format == "json-schema") {
         autoschema::JsonSchemaSerializer js(intern_table, js_config);
-        output = js.serialize(reg, total_records, input_format);
+        output = js.serialize(reg, total_records, input_format, out_filter);
+        if (sampled && js_config.extensions) {
+            output["x-autoschema-meta"]["sampled"] = true;
+        }
     } else {
         autoschema::Serializer serializer(intern_table);
-        output = serializer.serialize(reg, total_records, input_format);
+        output = serializer.serialize(reg, total_records, input_format, out_filter);
+        if (sampled) {
+            output["meta"]["sampled"] = true;
+        }
     }
     progress.end_phase();
 
