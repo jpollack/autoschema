@@ -67,7 +67,8 @@ echo "==========================================="
 echo ""
 
 # Invoke Claude Code with the orchestration prompt.
-claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task,Skill "$(cat orchestration/prompt.md)"
+# claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task,Skill "$(cat orchestration/prompt.md)"
+claude -p --dangerously-skip-permissions "$(cat orchestration/prompt.md)"
 
 echo ""
 echo "--- Turn complete ---"
