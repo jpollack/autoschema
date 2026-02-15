@@ -2,12 +2,30 @@
 
 Command-line tool that analyzes unknown JSON/NDJSON data and produces a comprehensive, machine-readable description of its structure, types, value characteristics, and object variants.
 
+## CPU Core Allocation
+
+This is a 6-core/12-thread i7-10750H. Cores are allocated as follows:
+
+| Cores | Purpose |
+|-------|---------|
+| 0,1,2,6,7,8 | Agent work: builds, tests, autoschema runs, and all other CPU-intensive processes |
+| 5,11 | Benchmarking only (isolated for stable measurements) |
+| 3,4,9,10 | Reserved for host — do not pin work here |
+
+**All CPU-intensive commands must be pinned with `taskset -c 0,1,2,6,7,8`:**
+
+```bash
+taskset -c 0,1,2,6,7,8 cmake --build build
+taskset -c 0,1,2,6,7,8 ctest --test-dir build --output-on-failure
+taskset -c 0,1,2,6,7,8 ./build/autoschema input.json
+```
+
 ## Build Commands
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-ctest --test-dir build --output-on-failure
+taskset -c 0,1,2,6,7,8 cmake --build build
+taskset -c 0,1,2,6,7,8 ctest --test-dir build --output-on-failure
 ```
 
 Binary: `./build/autoschema`
@@ -44,14 +62,14 @@ docs/status.md — Current development status and phase
 
 ## Benchmarking
 
-Accurate timing requires CPU isolation. Pin the process to unused cores with `taskset`:
+Benchmarks use the isolated cores 5,11 (see CPU Core Allocation above). Do not run builds or tests on these cores.
 
 ```bash
 taskset -c 5,11 ./build/autoschema ~/providers.json --timing 2>&1 >/dev/null
 benchmarks/run_benchmarks.sh              # uses taskset automatically
 ```
 
-The benchmark script pins to cores 5,11 by default (the isolated cores on this i7-10750H; override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
+The benchmark script pins to cores 5,11 by default (override with `BENCH_CORES`). Always use a Release build for meaningful comparisons.
 
 ## Plan Execution
 
