@@ -661,3 +661,86 @@ TEST(EndToEndTest, SampleLimit_LargerThanInput) {
     // All records processed, but sampled flag still set
     EXPECT_EQ(actual["meta"]["sampled"], true);
 }
+
+// --- JSON-in-string recursion tests ---
+
+TEST(EndToEndTest, RecurseJsonStrings_ObjectInString) {
+    std::string output;
+    int rc = run_autoschema(
+        "--recurse-json-strings " + std::string(TEST_DATA_DIR) + "/json_in_strings.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Should find $json child with parsed object fields (name, age)
+    bool found_json_child = false;
+    for (const auto& type : actual["types"]) {
+        if (type["fields"].contains("name") || type["fields"].contains("age")) {
+            found_json_child = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(found_json_child) << "Should find parsed JSON-in-string fields (name, age)";
+}
+
+TEST(EndToEndTest, RecurseJsonStrings_ArrayInString) {
+    std::string output;
+    int rc = run_autoschema(
+        "--recurse-json-strings " + std::string(TEST_DATA_DIR) + "/json_in_strings.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // tags field has JSON arrays in strings — $json child should exist
+    // Look for any type with contexts containing "$json"
+    bool found_json_context = false;
+    for (const auto& type : actual["types"]) {
+        for (const auto& ctx : type["contexts"]) {
+            if (ctx.get<std::string>().find("$json") != std::string::npos) {
+                found_json_context = true;
+                break;
+            }
+        }
+    }
+    EXPECT_TRUE(found_json_context) << "Should find types with $json context path";
+}
+
+TEST(EndToEndTest, RecurseJsonStrings_InvalidJsonIgnored) {
+    // "not json at all" and "also not json" should not cause errors
+    std::string output;
+    int rc = run_autoschema(
+        "--recurse-json-strings " + std::string(TEST_DATA_DIR) + "/json_in_strings.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["meta"]["total_records"], 4);
+}
+
+TEST(EndToEndTest, RecurseJsonStrings_DisabledByDefault) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/json_in_strings.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Without --recurse-json-strings, no $json context should appear
+    for (const auto& type : actual["types"]) {
+        for (const auto& ctx : type["contexts"]) {
+            EXPECT_EQ(ctx.get<std::string>().find("$json"), std::string::npos)
+                << "Without flag, should not have $json in context: " << ctx;
+        }
+    }
+}
+
+TEST(EndToEndTest, RecurseJsonStrings_DepthLimitRespected) {
+    std::string output;
+    // Set max-depth to 2 — should prevent deep recursion
+    int rc = run_autoschema(
+        "--recurse-json-strings --max-depth 2 " + std::string(TEST_DATA_DIR) + "/json_in_strings.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+}

@@ -33,12 +33,26 @@ struct RecordSampler {
     }
 };
 
+// Context for recursive JSON-in-string walking via nlohmann
+struct WalkContext {
+    size_t max_depth = 64;
+    size_t max_string_length = 0;
+    bool recurse_json_strings = false;
+};
+
+static void walk_nlohmann_recursive(const nlohmann::json& value,
+                                     CollectionNode& node,
+                                     StringInternTable& intern,
+                                     const std::string& parent_context,
+                                     size_t depth,
+                                     const WalkContext& ctx);
+
 static void walk_simdjson_element(simdjson::dom::element value,
                                    CollectionNode& node,
                                    StringInternTable& intern,
                                    const std::string& parent_context,
-                                   size_t depth, size_t max_depth,
-                                   size_t max_string_length);
+                                   size_t depth,
+                                   const WalkContext& ctx);
 
 static void observe_object_simdjson(simdjson::dom::object obj,
                                      CollectionNode& node,
@@ -107,13 +121,68 @@ static void observe_object_simdjson(simdjson::dom::object obj,
     node.add_observation(std::move(obs));
 }
 
+// Recursively walk a nlohmann::json value into a CollectionNode tree.
+// Used for JSON-in-string recursion (parsed string content).
+static void walk_nlohmann_recursive(const nlohmann::json& value,
+                                     CollectionNode& node,
+                                     StringInternTable& intern,
+                                     const std::string& parent_context,
+                                     size_t depth,
+                                     const WalkContext& ctx) {
+    if (depth >= ctx.max_depth) return;
+
+    node.increment_visit();
+
+    if (value.is_null()) {
+        node.observe_null();
+        return;
+    }
+
+    if (value.is_object()) {
+        node.observe_object(value, intern, parent_context, ctx.max_string_length);
+        const std::string& this_context = node.context().str();
+        for (auto& [key, val] : value.items()) {
+            auto& child = node.get_field_child(key);
+            walk_nlohmann_recursive(val, child, intern, this_context, depth + 1, ctx);
+        }
+        return;
+    }
+
+    if (value.is_array()) {
+        if (!value.empty()) {
+            auto& elem_node = node.get_element_child();
+            const std::string& this_context = node.context().str();
+            for (const auto& elem : value) {
+                walk_nlohmann_recursive(elem, elem_node, intern, this_context, depth + 1, ctx);
+            }
+        }
+        return;
+    }
+
+    if (value.is_string()) {
+        std::string_view sv = value.get_ref<const std::string&>();
+        node.observe_scalar_string(sv);
+        // JSON-in-string recursion for nlohmann path
+        if (ctx.recurse_json_strings && !sv.empty() && (sv[0] == '{' || sv[0] == '[')) {
+            auto parsed = nlohmann::json::parse(sv, nullptr, false);
+            if (!parsed.is_discarded()) {
+                auto& json_child = node.get_field_child("$json");
+                walk_nlohmann_recursive(parsed, json_child, intern, node.context().str(), depth + 1, ctx);
+            }
+        }
+        return;
+    }
+
+    node.observe_scalar(value);
+}
+
 static void walk_simdjson_element(simdjson::dom::element value,
                                    CollectionNode& node,
                                    StringInternTable& intern,
                                    const std::string& parent_context,
-                                   size_t depth, size_t max_depth,
-                                   size_t max_string_length) {
-    if (depth >= max_depth) return;
+                                   size_t depth,
+                                   const WalkContext& ctx) {
+    if (depth >= ctx.max_depth) return;
 
     node.increment_visit();
 
@@ -124,11 +193,11 @@ static void walk_simdjson_element(simdjson::dom::element value,
 
     case simdjson::dom::element_type::OBJECT: {
         simdjson::dom::object obj = value.get_object().value();
-        observe_object_simdjson(obj, node, intern, parent_context, max_string_length);
+        observe_object_simdjson(obj, node, intern, parent_context, ctx.max_string_length);
         const std::string& this_context = node.context().str();
         for (auto [key, val] : obj) {
             auto& child = node.get_field_child(std::string(key));
-            walk_simdjson_element(val, child, intern, this_context, depth + 1, max_depth, max_string_length);
+            walk_simdjson_element(val, child, intern, this_context, depth + 1, ctx);
         }
         break;
     }
@@ -139,7 +208,7 @@ static void walk_simdjson_element(simdjson::dom::element value,
             auto& elem_node = node.get_element_child();
             const std::string& this_context = node.context().str();
             for (auto elem : arr) {
-                walk_simdjson_element(elem, elem_node, intern, this_context, depth + 1, max_depth, max_string_length);
+                walk_simdjson_element(elem, elem_node, intern, this_context, depth + 1, ctx);
             }
         }
         break;
@@ -148,6 +217,14 @@ static void walk_simdjson_element(simdjson::dom::element value,
     case simdjson::dom::element_type::STRING: {
         std::string_view sv = value.get_string().value();
         node.observe_scalar_string(sv);
+        // JSON-in-string recursion
+        if (ctx.recurse_json_strings && !sv.empty() && (sv[0] == '{' || sv[0] == '[')) {
+            auto parsed = nlohmann::json::parse(sv, nullptr, false);
+            if (!parsed.is_discarded()) {
+                auto& json_child = node.get_field_child("$json");
+                walk_nlohmann_recursive(parsed, json_child, intern, node.context().str(), depth + 1, ctx);
+            }
+        }
         break;
     }
     case simdjson::dom::element_type::INT64: {
@@ -188,7 +265,7 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
         return 1;
     }
 
-    size_t max_depth = collector.max_depth();
+    WalkContext ctx{collector.max_depth(), opts.max_string_length, opts.recurse_json_strings};
     size_t record_count = 0;
     RecordSampler sampler{opts.sample_limit, opts.sample_rate};
     for (auto doc_result : docs) {
@@ -211,7 +288,7 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
             }
             out_result.sampled = true;
         }
-        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
+        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, ctx);
         record_count++;
     }
 
@@ -246,7 +323,7 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
         return 1;
     }
 
-    size_t max_depth = collector.max_depth();
+    WalkContext ctx{collector.max_depth(), opts.max_string_length, opts.recurse_json_strings};
     size_t record_count = 0;
     RecordSampler sampler{opts.sample_limit, opts.sample_rate};
     for (auto elem : arr) {
@@ -261,7 +338,7 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
             }
             out_result.sampled = true;
         }
-        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
+        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, ctx);
         record_count++;
     }
 
@@ -289,8 +366,8 @@ static int parse_single_simdjson(std::string& content, Collector& collector,
         return 1;
     }
 
-    size_t max_depth = collector.max_depth();
-    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
+    WalkContext ctx{collector.max_depth(), opts.max_string_length, opts.recurse_json_strings};
+    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, ctx);
 
     out_result.record_count = 1;
     out_result.format = InputFormat::single_object;
@@ -304,6 +381,7 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
                                                 std::string& out_error,
                                                 const ParseOptions& opts) {
     collector.set_max_string_length(opts.max_string_length);
+    collector.set_recurse_json_strings(opts.recurse_json_strings);
     ParseResult parse_result;
     int rc = parse_json(content, parse_result, out_error);
     if (rc != 0) return rc;

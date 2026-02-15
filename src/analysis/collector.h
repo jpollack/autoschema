@@ -27,6 +27,9 @@ public:
     void set_max_string_length(size_t n) { max_string_length_ = n; }
     size_t max_string_length() const { return max_string_length_; }
 
+    void set_recurse_json_strings(bool v) { recurse_json_strings_ = v; }
+    bool recurse_json_strings() const { return recurse_json_strings_; }
+
     // Compute absent counts after collection is complete.
     // Called by simdjson_parse_and_collect after the walk loop.
     void finalize() { compute_absent_counts(root_); }
@@ -39,6 +42,7 @@ private:
     StringInternTable& intern_table_;
     size_t max_depth_ = 64;
     size_t max_string_length_ = 0;
+    bool recurse_json_strings_ = false;
 };
 
 } // namespace autoschema

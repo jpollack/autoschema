@@ -29,6 +29,7 @@ struct AnalysisConfig {
     std::string output_file;             // empty = stdout
     size_t sample_limit = 0;             // 0 = no limit (--sample N)
     double sample_rate = 0.0;            // 0.0 = no sampling (--sample-rate R, 0.0-1.0)
+    bool recurse_json_strings = false;   // --recurse-json-strings
 };
 
 } // namespace autoschema

@@ -77,6 +77,8 @@ int main(int argc, char* argv[]) {
                    "Probabilistic sampling rate (0.0-1.0, deterministic seed)")
         ->default_val(0.0)
         ->check(CLI::Range(0.0, 1.0));
+    app.add_flag("--recurse-json-strings", config.recurse_json_strings,
+                 "Parse JSON embedded in string values into $json child nodes");
 
     autoschema::JsonSchemaConfig js_config;
     app.add_option("--json-schema-required-threshold", js_config.required_threshold,
@@ -104,6 +106,7 @@ int main(int argc, char* argv[]) {
     parse_opts.max_string_length = config.max_string_length;
     parse_opts.sample_limit = config.sample_limit;
     parse_opts.sample_rate = config.sample_rate;
+    parse_opts.recurse_json_strings = config.recurse_json_strings;
 
     // String interning table shared across all passes
     autoschema::StringInternTable intern_table;

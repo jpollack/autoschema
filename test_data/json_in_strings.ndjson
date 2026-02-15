@@ -1,0 +1,4 @@
+{"id": 1, "payload": "{\"name\": \"Alice\", \"age\": 30}", "tags": "[\"a\", \"b\"]"}
+{"id": 2, "payload": "{\"name\": \"Bob\", \"age\": 25}", "tags": "[\"c\"]"}
+{"id": 3, "payload": "not json at all", "tags": "also not json"}
+{"id": 4, "payload": "{\"name\": \"Carol\", \"age\": 35, \"nested\": \"{\\\"deep\\\": true}\"}", "tags": "[]"}
