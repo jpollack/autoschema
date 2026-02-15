@@ -33,7 +33,7 @@ Tests: `./build/tests/autoschema_tests`
 
 ## Architecture
 
-Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async.
+Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async. NumericFormatDetector for epoch/percentage/port semantic range detection. Reservoir sampling (size 1000) for approximate percentiles (p50/p95/p99).
 
 ## Code Conventions
 
