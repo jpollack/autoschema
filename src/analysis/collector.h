@@ -14,7 +14,8 @@ public:
     explicit Collector(StringInternTable& intern_table);
 
     // Collect observations from all records. Returns 0 on success.
-    int collect(const std::vector<nlohmann::json>& records);
+    // When do_finalize=false, caller must call finalize() separately.
+    int collect(const std::vector<nlohmann::json>& records, bool do_finalize = true);
 
     // Access the root collection node after collection.
     const CollectionNode& root() const { return root_; }

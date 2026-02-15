@@ -7,11 +7,11 @@ namespace autoschema {
 Collector::Collector(StringInternTable& intern_table)
     : root_(ContextPath()), intern_table_(intern_table) {}
 
-int Collector::collect(const std::vector<nlohmann::json>& records) {
+int Collector::collect(const std::vector<nlohmann::json>& records, bool do_finalize) {
     for (const auto& record : records) {
         walk(record, root_, 0);
     }
-    compute_absent_counts(root_);
+    if (do_finalize) compute_absent_counts(root_);
     return 0;
 }
 

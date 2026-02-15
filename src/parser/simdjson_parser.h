@@ -17,6 +17,7 @@ struct SimdjsonParseResult {
 
 // Parse content with simdjson and collect each record immediately.
 // Falls back to nlohmann lenient parsing if simdjson strict parsing fails.
+// When finalize=false, caller must call collector.finalize() after all files are parsed.
 // Returns 0 on success, non-zero on failure.
 int simdjson_parse_and_collect(
     std::string& content,
@@ -24,7 +25,8 @@ int simdjson_parse_and_collect(
     StringInternTable& intern_table,
     SimdjsonParseResult& out_result,
     std::string& out_error,
-    size_t max_string_length = 0
+    size_t max_string_length = 0,
+    bool finalize = true
 );
 
 } // namespace autoschema

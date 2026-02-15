@@ -585,3 +585,39 @@ TEST(EndToEndTest, NumericFormatDetection_JsonSchema_EpochFormat) {
     }
     EXPECT_TRUE(found_epoch) << "Should find epoch format annotation in JSON Schema output";
 }
+
+// --- Multi-file tests ---
+
+TEST(EndToEndTest, MultiFile_TwoNdjsonFiles) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson " +
+        std::string(TEST_DATA_DIR) + "/log_data.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["meta"]["input_format"], "multi_file");
+    EXPECT_EQ(actual["meta"]["total_records"], 14);  // 4 + 10
+}
+
+TEST(EndToEndTest, MultiFile_MixedFormats) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/single_object.json " +
+        std::string(TEST_DATA_DIR) + "/log_data.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["meta"]["input_format"], "multi_file");
+    EXPECT_EQ(actual["meta"]["total_records"], 11);  // 1 + 10
+}
+
+TEST(EndToEndTest, MultiFile_NonexistentFileError) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson nonexistent_file.json",
+        output);
+    EXPECT_NE(rc, 0) << "Should exit with non-zero when a file doesn't exist";
+}

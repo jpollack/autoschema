@@ -254,7 +254,8 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
                                                 StringInternTable& /*intern*/,
                                                 SimdjsonParseResult& out_result,
                                                 std::string& out_error,
-                                                size_t max_string_length) {
+                                                size_t max_string_length,
+                                                bool finalize) {
     collector.set_max_string_length(max_string_length);
     ParseResult parse_result;
     int rc = parse_json(content, parse_result, out_error);
@@ -268,7 +269,7 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
         return 0;
     }
 
-    rc = collector.collect(parse_result.records);
+    rc = collector.collect(parse_result.records, finalize);
     if (rc != 0) {
         out_error = "Collection failed during lenient fallback";
         return 1;
@@ -283,7 +284,8 @@ int simdjson_parse_and_collect(std::string& content,
                                 StringInternTable& intern_table,
                                 SimdjsonParseResult& out_result,
                                 std::string& out_error,
-                                size_t max_string_length) {
+                                size_t max_string_length,
+                                bool finalize) {
     // Strip BOM
     if (strip_bom(content)) {
         out_result.warnings.push_back("Stripped UTF-8 BOM from input");
@@ -296,6 +298,9 @@ int simdjson_parse_and_collect(std::string& content,
         out_result.record_count = 0;
         return 0;
     }
+
+    // Save visit count before attempting parse — used to detect partial collection
+    const size_t visit_count_before = collector.root().visit_count();
 
     // Try simdjson fast path
     int rc = 1;
@@ -311,24 +316,26 @@ int simdjson_parse_and_collect(std::string& content,
         rc = parse_single_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
         break;
     case InputFormat::empty:
-        break;  // already handled above
+    case InputFormat::multi_file:
+        break;  // already handled above / not applicable
     }
 
     if (rc == 0) {
-        // simdjson succeeded — compute absent counts
-        collector.finalize();
+        // simdjson succeeded — compute absent counts (unless caller defers)
+        if (finalize) collector.finalize();
         return 0;
     }
 
     // simdjson failed — fall back to nlohmann lenient parsing.
-    // Only safe if simdjson failed before collecting any records (e.g., syntax error
-    // on first record due to comments or trailing commas). If partial data was
-    // collected, the fallback would double-count, so we report the simdjson error.
-    if (collector.root().visit_count() > 0) {
+    // Only safe if simdjson failed before collecting any records from THIS call
+    // (e.g., syntax error on first record due to comments or trailing commas).
+    // If partial data was collected, the fallback would double-count, so we
+    // report the simdjson error.
+    if (collector.root().visit_count() > visit_count_before) {
         out_error = simdjson_error;
         return 1;
     }
-    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error, max_string_length);
+    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error, max_string_length, finalize);
     return rc;
 }
 

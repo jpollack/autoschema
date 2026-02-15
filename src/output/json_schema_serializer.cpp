@@ -18,6 +18,7 @@ std::string JsonSchemaSerializer::format_string(InputFormat format) {
         case InputFormat::ndjson:        return "ndjson";
         case InputFormat::json_array:    return "json_array";
         case InputFormat::single_object: return "single_object";
+        case InputFormat::multi_file:    return "multi_file";
         case InputFormat::empty:         return "empty";
     }
     return "unknown";
