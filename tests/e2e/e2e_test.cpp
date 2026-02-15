@@ -744,3 +744,87 @@ TEST(EndToEndTest, RecurseJsonStrings_DepthLimitRespected) {
     json actual = json::parse(output, nullptr, false);
     ASSERT_FALSE(actual.is_discarded());
 }
+
+// --- Output filtering tests ---
+
+TEST(EndToEndTest, MinRecords_OmitsSmallTypes) {
+    std::string output;
+    // design_doc_example has types with count=2. --min-records 3 should filter them out
+    int rc = run_autoschema(
+        "--min-records 3 " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // All types with count < 3 should be filtered
+    for (const auto& type : actual["types"]) {
+        EXPECT_GE(type["count"].get<size_t>(), 3u)
+            << "Type should have at least 3 records with --min-records 3";
+    }
+}
+
+TEST(EndToEndTest, MinRecords_EmptyResult) {
+    std::string output;
+    // Very high min-records should result in empty types array
+    int rc = run_autoschema(
+        "--min-records 10000 " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["types"].size(), 0u);
+}
+
+TEST(EndToEndTest, TypeFilter_ByContextPrefix) {
+    std::string output;
+    // Filter to only root types
+    int rc = run_autoschema(
+        "--type-filter root " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // All remaining types should have a context starting with "root"
+    for (const auto& type : actual["types"]) {
+        bool has_root = false;
+        for (const auto& ctx : type["contexts"]) {
+            if (ctx.get<std::string>().substr(0, 4) == "root") {
+                has_root = true;
+                break;
+            }
+        }
+        EXPECT_TRUE(has_root) << "All types should match root prefix";
+    }
+}
+
+TEST(EndToEndTest, FieldsFilter_OnlyNamedFields) {
+    std::string output;
+    int rc = run_autoschema(
+        "--fields type --fields name " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Each type should only have "type" and/or "name" fields
+    for (const auto& type : actual["types"]) {
+        for (const auto& [fname, fdesc] : type["fields"].items()) {
+            EXPECT_TRUE(fname == "type" || fname == "name")
+                << "Unexpected field: " << fname;
+        }
+    }
+}
+
+TEST(EndToEndTest, CombinedFilters) {
+    std::string output;
+    int rc = run_autoschema(
+        "--type-filter root --fields type " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    for (const auto& type : actual["types"]) {
+        for (const auto& [fname, fdesc] : type["fields"].items()) {
+            EXPECT_EQ(fname, "type") << "Only 'type' field should be present";
+        }
+    }
+}

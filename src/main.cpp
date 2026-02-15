@@ -79,6 +79,13 @@ int main(int argc, char* argv[]) {
         ->check(CLI::Range(0.0, 1.0));
     app.add_flag("--recurse-json-strings", config.recurse_json_strings,
                  "Parse JSON embedded in string values into $json child nodes");
+    app.add_option("--type-filter", config.type_filter,
+                   "Only output types whose context path starts with PREFIX");
+    app.add_option("--fields", config.fields_filter,
+                   "Only include named fields in output (comma-separated)");
+    app.add_option("--min-records", config.min_records,
+                   "Omit types with count below N")
+        ->default_val(0);
 
     autoschema::JsonSchemaConfig js_config;
     app.add_option("--json-schema-required-threshold", js_config.required_threshold,
@@ -245,18 +252,26 @@ int main(int argc, char* argv[]) {
         autoschema::Collector tmp = std::move(collector);
     }
 
+    // Build output filter
+    autoschema::OutputFilter out_filter;
+    out_filter.type_filter = config.type_filter;
+    out_filter.min_records = config.min_records;
+    for (const auto& f : config.fields_filter) {
+        out_filter.fields_filter.insert(f);
+    }
+
     // Serialize and output
     progress.start_phase("serialize");
     nlohmann::json output;
     if (config.output_format == "json-schema") {
         autoschema::JsonSchemaSerializer js(intern_table, js_config);
-        output = js.serialize(reg, total_records, input_format);
+        output = js.serialize(reg, total_records, input_format, out_filter);
         if (sampled && js_config.extensions) {
             output["x-autoschema-meta"]["sampled"] = true;
         }
     } else {
         autoschema::Serializer serializer(intern_table);
-        output = serializer.serialize(reg, total_records, input_format);
+        output = serializer.serialize(reg, total_records, input_format, out_filter);
         if (sampled) {
             output["meta"]["sampled"] = true;
         }

@@ -4,6 +4,7 @@
 #include "analysis/type_registry.h"
 #include "analysis/string_intern.h"
 #include "parser/parse_result.h"
+#include "output/serializer.h"
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -22,7 +23,8 @@ public:
 
     nlohmann::json serialize(const TypeRegistry& registry,
                              size_t total_records,
-                             InputFormat format) const;
+                             InputFormat format,
+                             const OutputFilter& filter = {}) const;
 
 private:
     // Convert a RegisteredType to a JSON Schema object definition
