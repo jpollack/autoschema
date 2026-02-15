@@ -36,7 +36,7 @@ static json run_pipeline(const std::vector<json>& records, InputFormat format) {
     // Pass 4: Statistics
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    rc = sc.compute(reg);
+    rc = sc.compute(reg, g_intern);
     assert(rc == 0 && "sc.compute() failed");
 
     // Serialize

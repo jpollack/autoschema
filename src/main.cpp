@@ -167,7 +167,7 @@ int main(int argc, char* argv[]) {
     sc.set_sample_count(config.sample_count);
     sc.set_cardinality_threshold(config.cardinality_threshold);
     sc.set_categorical_ratio(config.categorical_ratio);
-    rc = sc.compute(reg);
+    rc = sc.compute(reg, intern_table);
     if (rc != 0) {
         std::fprintf(stderr, "Error: statistics computation failed\n");
         return 1;

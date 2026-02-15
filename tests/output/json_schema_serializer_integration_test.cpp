@@ -52,7 +52,7 @@ json run_pipeline_json_schema(const std::string& input_file,
 
     TypeRegistry& reg = refiner.registry_mut();
     StatisticsComputer sc;
-    rc = sc.compute(reg);
+    rc = sc.compute(reg, g_intern);
     if (rc != 0) return json();
 
     JsonSchemaSerializer js(g_intern, js_config);

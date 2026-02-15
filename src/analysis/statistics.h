@@ -15,7 +15,7 @@ public:
     // Compute statistics for all types in the registry.
     // Populates field_descriptors on each RegisteredType.
     // Returns 0 on success.
-    int compute(TypeRegistry& registry);
+    int compute(TypeRegistry& registry, const StringInternTable& intern);
 
     // Configuration
     void set_sample_count(size_t n) { sample_count_ = n; }
@@ -31,7 +31,8 @@ public:
     static void generate_signatures(TypeRegistry& registry, const StringInternTable& intern);
 
 private:
-    void compute_field_stats(RegisteredType& type, uint32_t field_id);
+    void compute_field_stats(RegisteredType& type, uint32_t field_id,
+                             const StringInternTable& intern);
 
     size_t sample_count_ = 10;
     size_t cardinality_threshold_ = 50;

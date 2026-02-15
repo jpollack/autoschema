@@ -32,7 +32,7 @@ static void set_ptrs(RegisteredType& rt, const std::vector<ObjectObservation>& o
 TEST(StatisticsComputerTest, EmptyRegistry) {
     TypeRegistry reg;
     StatisticsComputer sc;
-    int rc = sc.compute(reg);
+    int rc = sc.compute(reg, g_intern);
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(reg.size(), 0u);
 }
@@ -50,7 +50,7 @@ TEST(StatisticsComputerTest, PresenceRate_AllPresent) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd_name = reg.at(0).field_descriptors.at(g_intern.find("name"));
     EXPECT_DOUBLE_EQ(fd_name.presence, 1.0);
@@ -76,7 +76,7 @@ TEST(StatisticsComputerTest, PresenceRate_OptionalField) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("name")).presence, 1.0);
     EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("phone")).presence, 0.5);
@@ -95,7 +95,7 @@ TEST(StatisticsComputerTest, NullValuesNotCounted) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     // Presence is 1.0 (field present in both), but count is 1 (only non-null)
     EXPECT_DOUBLE_EQ(reg.at(0).field_descriptors.at(g_intern.find("name")).presence, 1.0);
@@ -118,7 +118,7 @@ TEST(StatisticsComputerTest, StringStats_Basic) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("name"));
     EXPECT_TRUE(fd.has_string_stats);
@@ -142,7 +142,7 @@ TEST(StatisticsComputerTest, StringStats_FormatDetection) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("email"));
     EXPECT_EQ(fd.format, "email");
@@ -165,7 +165,7 @@ TEST(StatisticsComputerTest, StringStats_Categorical) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("status"));
     EXPECT_EQ(fd.unique_values, 3u);
@@ -191,7 +191,7 @@ TEST(StatisticsComputerTest, StringStats_SampleValues) {
 
     StatisticsComputer sc;
     sc.set_sample_count(5);
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("id"));
     EXPECT_EQ(fd.sample_values.size(), 5u);
@@ -213,7 +213,7 @@ TEST(StatisticsComputerTest, StringStats_Constant) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("type"));
     EXPECT_EQ(fd.unique_values, 1u);
@@ -237,7 +237,7 @@ TEST(StatisticsComputerTest, NumberStats_Integer) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("age"));
     EXPECT_TRUE(fd.has_number_stats);
@@ -265,7 +265,7 @@ TEST(StatisticsComputerTest, NumberStats_Float) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("score"));
     EXPECT_TRUE(fd.has_number_stats);
@@ -290,7 +290,7 @@ TEST(StatisticsComputerTest, BooleanStats) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("active"));
     EXPECT_TRUE(fd.has_boolean_stats);
@@ -313,7 +313,7 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNull) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("nickname"));
     EXPECT_FALSE(fd.is_uniform_type);
@@ -341,7 +341,7 @@ TEST(StatisticsComputerTest, MixedTypes_StringAndNumber) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("value"));
     EXPECT_FALSE(fd.is_uniform_type);
@@ -383,7 +383,7 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
     reg.add_type(std::move(addr));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("address"));
     EXPECT_TRUE(fd.is_uniform_type);
@@ -407,7 +407,7 @@ TEST(StatisticsComputerTest, ArrayStats_LengthStats) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("tags"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -430,7 +430,7 @@ TEST(StatisticsComputerTest, ArrayStats_MixedElementTypes) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("data"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -451,7 +451,7 @@ TEST(StatisticsComputerTest, ArrayStats_EmptyArrays) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("items"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -473,7 +473,7 @@ TEST(StatisticsComputerTest, ArrayStats_NumberElements) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("scores"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -499,7 +499,7 @@ TEST(StatisticsComputerTest, JSONInStringDetection) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("payload"));
     EXPECT_EQ(fd.format, "json");
@@ -518,7 +518,7 @@ TEST(StatisticsComputerTest, AllNullField) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("deleted_at"));
     EXPECT_EQ(fd.count, 0u);  // non-null count
@@ -550,7 +550,7 @@ TEST(StatisticsComputerTest, MultipleTypes) {
     reg.add_type(std::move(rt2));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     EXPECT_TRUE(reg.at(0).field_descriptors.at(g_intern.find("name")).has_string_stats);
     EXPECT_TRUE(reg.at(1).field_descriptors.at(g_intern.find("score")).has_number_stats);
@@ -572,7 +572,7 @@ TEST(StatisticsComputerTest, AlwaysEmptyArrayGetsUnknownElementType) {
     reg.add_type(std::move(rt));
 
     autoschema::StatisticsComputer sc;
-    int rc = sc.compute(reg);
+    int rc = sc.compute(reg, g_intern);
     ASSERT_EQ(rc, 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("tags"));
@@ -602,7 +602,7 @@ TEST(StatisticsComputerTest, AlwaysNullFieldGetsNullType) {
     reg.add_type(std::move(rt));
 
     autoschema::StatisticsComputer sc;
-    int rc = sc.compute(reg);
+    int rc = sc.compute(reg, g_intern);
     ASSERT_EQ(rc, 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("deleted_at"));
@@ -629,7 +629,7 @@ TEST(StatisticsComputerTest, EmptyObjectsProduceTypeWithZeroFields) {
     reg.add_type(std::move(rt));
 
     autoschema::StatisticsComputer sc;
-    int rc = sc.compute(reg);
+    int rc = sc.compute(reg, g_intern);
     ASSERT_EQ(rc, 0);
 
     // Type should exist with zero field descriptors
@@ -655,7 +655,7 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
 
     // With default threshold (50): 6 unique, ratio 0.03 -> categorical -> value_distribution present
     StatisticsComputer sc_default;
-    sc_default.compute(reg);
+    sc_default.compute(reg, g_intern);
     EXPECT_FALSE(reg.at(0).field_descriptors.at(g_intern.find("status")).value_distribution.empty());
 
     // Reset by recomputing with threshold=5: 6 unique > 5 -> freeform -> no value_distribution
@@ -666,7 +666,7 @@ TEST(StatisticsComputerTest, CardinalityThresholdConfig) {
 
     StatisticsComputer sc_custom;
     sc_custom.set_cardinality_threshold(5);
-    sc_custom.compute(reg2);
+    sc_custom.compute(reg2, g_intern);
     EXPECT_TRUE(reg2.at(0).field_descriptors.at(g_intern.find("status")).value_distribution.empty());
 }
 
@@ -699,7 +699,7 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_UniformObjectArray) {
     registry.add_type(std::move(item_type));
 
     StatisticsComputer stats;
-    stats.compute(registry);
+    stats.compute(registry, g_intern);
 
     const auto& fd = registry.at(0).field_descriptors.at(g_intern.find("items"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -741,7 +741,7 @@ TEST(StatisticsComputerTest, ArrayElementTypeRef_MixedElementsWithObjectRefs) {
     registry.add_type(std::move(type_b));
 
     StatisticsComputer stats;
-    stats.compute(registry);
+    stats.compute(registry, g_intern);
 
     const auto& fd = registry.at(0).field_descriptors.at(g_intern.find("data"));
     EXPECT_TRUE(fd.has_array_stats);
@@ -785,7 +785,7 @@ TEST(StatisticsComputerTest, NullCount_FieldWithNulls) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("name"));
     EXPECT_EQ(fd.null_count, 2u);
@@ -805,7 +805,7 @@ TEST(StatisticsComputerTest, NullCount_NoNulls) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("age"));
     EXPECT_EQ(fd.null_count, 0u);
@@ -826,7 +826,7 @@ TEST(StatisticsComputerTest, NullCount_AllNull) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("x"));
     EXPECT_EQ(fd.null_count, 3u);
@@ -851,7 +851,7 @@ TEST(StatisticsComputerTest, Stddev_BasicComputation) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
     EXPECT_TRUE(fd.has_number_stats);
@@ -874,7 +874,7 @@ TEST(StatisticsComputerTest, Stddev_WelfordStability) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
     // Population stddev of {1000001,1000002,1000003} = sqrt(2/3) ≈ 0.81650
@@ -894,7 +894,7 @@ TEST(StatisticsComputerTest, Stddev_SingleValue) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
     EXPECT_DOUBLE_EQ(fd.stddev, 0.0);
@@ -916,7 +916,7 @@ TEST(StatisticsComputerTest, NumCardinality_Constant) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
     EXPECT_EQ(fd.num_cardinality, "constant");
@@ -935,7 +935,7 @@ TEST(StatisticsComputerTest, NumCardinality_Binary) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("flag"));
     EXPECT_EQ(fd.num_cardinality, "binary");
@@ -955,7 +955,7 @@ TEST(StatisticsComputerTest, NumCardinality_Categorical) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("rating"));
     EXPECT_EQ(fd.num_cardinality, "categorical");
@@ -974,7 +974,7 @@ TEST(StatisticsComputerTest, NumCardinality_Continuous) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("score"));
     EXPECT_EQ(fd.num_cardinality, "continuous");
@@ -994,7 +994,7 @@ TEST(StatisticsComputerTest, TypeSignature_SmallType) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
     StatisticsComputer::generate_signatures(reg, g_intern);
 
     // All 3 fields fit (< 8 limit), so no truncation
@@ -1032,7 +1032,7 @@ TEST(StatisticsComputerTest, TypeSignature_Truncated) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
     StatisticsComputer::generate_signatures(reg, g_intern);
 
     const auto& sig = reg.at(0).signature;
@@ -1051,7 +1051,7 @@ TEST(StatisticsComputerTest, TypeSignature_EmptyType) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
     StatisticsComputer::generate_signatures(reg, g_intern);
 
     EXPECT_EQ(reg.at(0).signature, "{}");
@@ -1074,10 +1074,90 @@ TEST(StatisticsComputerTest, FormatDetection_RepeatedUUIDs) {
     reg.add_type(std::move(rt));
 
     StatisticsComputer sc;
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("id"));
     EXPECT_EQ(fd.format, "uuid") << "Should detect UUID format even with 100 identical values";
     EXPECT_EQ(fd.unique_values, 1u);
     EXPECT_EQ(fd.count, 100u);
+}
+
+// --- FR-3: Numeric format detection integration tests ---
+
+TEST(StatisticsComputerTest, NumFormat_EpochSeconds) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"created_at"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 10; ++i) {
+        owned.push_back(make_obs({{"created_at", 1700000000 + i * 1000}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 10;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("created_at"));
+    EXPECT_EQ(fd.num_format, "epoch_seconds");
+}
+
+TEST(StatisticsComputerTest, NumFormat_PercentageFraction) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"rate"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 20; ++i) {
+        owned.push_back(make_obs({{"rate", i * 0.05}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 20;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("rate"));
+    EXPECT_EQ(fd.num_format, "percentage_fraction");
+}
+
+TEST(StatisticsComputerTest, NumFormat_Port) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"port"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"port", 80}}),
+        make_obs({{"port", 443}}),
+        make_obs({{"port", 8080}}),
+        make_obs({{"port", 3000}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 4;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("port"));
+    EXPECT_EQ(fd.num_format, "port");
+}
+
+TEST(StatisticsComputerTest, NumFormat_NoDetection_GenericIntegers) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"count"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 50; ++i) {
+        owned.push_back(make_obs({{"count", i * 10}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 50;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("count"));
+    EXPECT_TRUE(fd.num_format.empty());
 }

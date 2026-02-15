@@ -77,12 +77,12 @@ TEST(ParallelStatisticsTest, ParallelMatchesSequential) {
     // Compute sequential (force sequential by using high threshold)
     StatisticsComputer seq_sc;
     seq_sc.set_parallel_threshold(1000);
-    EXPECT_EQ(seq_sc.compute(seq_reg), 0);
+    EXPECT_EQ(seq_sc.compute(seq_reg, g_intern), 0);
 
     // Compute parallel (force parallel by using low threshold)
     StatisticsComputer par_sc;
     par_sc.set_parallel_threshold(2);
-    EXPECT_EQ(par_sc.compute(par_reg), 0);
+    EXPECT_EQ(par_sc.compute(par_reg, g_intern), 0);
 
     // Compare results
     ASSERT_EQ(seq_reg.size(), par_reg.size());
@@ -134,7 +134,7 @@ TEST(ParallelStatisticsTest, SequentialFallbackForFewTypes) {
 
     StatisticsComputer sc;
     sc.set_parallel_threshold(2);  // 1 type < 2, so sequential
-    EXPECT_EQ(sc.compute(reg), 0);
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
 
     uint32_t x_id = g_intern.find("x");
     const auto& fd = reg.at(0).field_descriptors.at(x_id);

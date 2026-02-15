@@ -3,6 +3,7 @@
 #include "analysis/extracted_value.h"
 #include "analysis/string_format_detector.h"
 #include "analysis/cardinality_classifier.h"
+#include "analysis/numeric_format_detector.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <array>
@@ -13,7 +14,7 @@
 
 namespace autoschema {
 
-int StatisticsComputer::compute(TypeRegistry& registry) {
+int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable& intern) {
     size_t n = registry.size();
 
     if (n < parallel_threshold_ || n <= 1) {
@@ -21,7 +22,7 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
         for (size_t i = 0; i < n; ++i) {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id);
+                compute_field_stats(type, field_id, intern);
             }
         }
         return 0;
@@ -31,10 +32,10 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
     std::vector<std::future<void>> futures;
     futures.reserve(n);
     for (size_t i = 0; i < n; ++i) {
-        futures.push_back(std::async(std::launch::async, [this, &registry, i]() {
+        futures.push_back(std::async(std::launch::async, [this, &registry, &intern, i]() {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id);
+                compute_field_stats(type, field_id, intern);
             }
         }));
     }
@@ -46,7 +47,8 @@ int StatisticsComputer::compute(TypeRegistry& registry) {
 }
 
 void StatisticsComputer::compute_field_stats(RegisteredType& type,
-                                              uint32_t field_id) {
+                                              uint32_t field_id,
+                                              const StringInternTable& intern) {
     FieldDescriptor fd;
 
     // --- Single-pass accumulators ---
@@ -266,6 +268,12 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         } else {
             fd.num_cardinality = "continuous";
         }
+
+        // Numeric format detection
+        std::string field_name = intern.resolve(field_id);
+        fd.num_format = NumericFormatDetector::detect(
+            fd.num_min, fd.num_max, fd.is_integer,
+            number_count, field_name);
     }
 
     // Boolean stats (post-loop)
