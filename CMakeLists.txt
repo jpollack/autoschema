@@ -63,6 +63,7 @@ add_library(autoschema_lib STATIC
     src/analysis/string_format_detector.cpp
     src/analysis/cardinality_classifier.cpp
     src/analysis/numeric_format_detector.cpp
+    src/analysis/field_role_detector.cpp
     src/analysis/statistics.cpp
     src/output/serializer.cpp
     src/output/json_schema_serializer.cpp

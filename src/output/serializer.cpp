@@ -288,6 +288,23 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
         }
     }
 
+    // Quality annotations (gated)
+    if (quality_annotations_) {
+        if (!fd.field_role.empty()) {
+            field["field_role"] = fd.field_role;
+        }
+        if (fd.empty_string_count > 0) {
+            field["empty_string_count"] = fd.empty_string_count;
+            field["empty_string_rate"] = fd.empty_string_rate;
+        }
+        if (fd.estimated_outlier_rate > 0.0) {
+            field["estimated_outlier_rate"] = fd.estimated_outlier_rate;
+        }
+        if (fd.is_sparse) {
+            field["is_sparse"] = true;
+        }
+    }
+
     return field;
 }
 

@@ -220,7 +220,26 @@ json JsonSchemaSerializer::type_to_schema(const RegisteredType& rt,
 
     for (const auto& [field_id, fd] : rt.field_descriptors) {
         const std::string& field_name = intern_.resolve(field_id);
-        properties[field_name] = field_to_schema(fd, type_names);
+        json prop_schema = field_to_schema(fd, type_names);
+
+        // Quality annotations as x-autoschema per-property extension
+        if (config_.quality_annotations) {
+            json qa;
+            if (!fd.field_role.empty()) qa["field_role"] = fd.field_role;
+            if (fd.empty_string_count > 0) {
+                qa["empty_string_count"] = fd.empty_string_count;
+                qa["empty_string_rate"] = fd.empty_string_rate;
+            }
+            if (fd.estimated_outlier_rate > 0.0) {
+                qa["estimated_outlier_rate"] = fd.estimated_outlier_rate;
+            }
+            if (fd.is_sparse) qa["is_sparse"] = true;
+            if (!qa.empty()) {
+                prop_schema["x-autoschema"] = qa;
+            }
+        }
+
+        properties[field_name] = std::move(prop_schema);
 
         if (fd.presence >= config_.required_threshold) {
             required_arr.push_back(field_name);

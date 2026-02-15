@@ -14,6 +14,7 @@ struct JsonSchemaConfig {
     double required_threshold = 0.95;
     bool extensions = true;
     bool additional_properties = true;
+    bool quality_annotations = false;
 };
 
 class JsonSchemaSerializer {

@@ -1208,6 +1208,269 @@ TEST(StatisticsComputerTest, Percentiles_SmallDataset) {
     EXPECT_DOUBLE_EQ(fd.p99, 30.0);
 }
 
+// --- Quality annotations: Empty string rate tests ---
+
+TEST(StatisticsComputerTest, EmptyStringRate_HalfEmpty) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"label"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"label", ""}}),
+        make_obs({{"label", "hello"}}),
+        make_obs({{"label", ""}}),
+        make_obs({{"label", "world"}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 4;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("label"));
+    EXPECT_EQ(fd.empty_string_count, 2u);
+    EXPECT_DOUBLE_EQ(fd.empty_string_rate, 0.5);
+}
+
+TEST(StatisticsComputerTest, EmptyStringRate_NoEmpty) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"label"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"label", "a"}}),
+        make_obs({{"label", "b"}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("label"));
+    EXPECT_EQ(fd.empty_string_count, 0u);
+    EXPECT_DOUBLE_EQ(fd.empty_string_rate, 0.0);
+}
+
+// --- Quality annotations: Field role wiring tests ---
+
+TEST(StatisticsComputerTest, FieldRole_IdentifierWithUniqueStrings) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"user_id"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 20; ++i) {
+        owned.push_back(make_obs({{"user_id", "uid_" + std::to_string(i)}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 20;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("user_id"));
+    EXPECT_EQ(fd.field_role, "identifier");
+}
+
+TEST(StatisticsComputerTest, FieldRole_TimestampWithEpoch) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"created_at"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 10; ++i) {
+        owned.push_back(make_obs({{"created_at", 1700000000 + i * 1000}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 10;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("created_at"));
+    EXPECT_EQ(fd.field_role, "timestamp");
+}
+
+TEST(StatisticsComputerTest, FieldRole_NoRoleForGenericField) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"name"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"name", "Alice"}}),
+        make_obs({{"name", "Bob"}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("name"));
+    EXPECT_TRUE(fd.field_role.empty());
+}
+
+// --- Quality annotations: Outlier detection tests ---
+
+TEST(StatisticsComputerTest, Outlier_WithExtremeValue) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    // 49 values of 1.0, plus one extreme outlier at 1000
+    for (int i = 0; i < 49; ++i) {
+        owned.push_back(make_obs({{"val", 1}}));
+    }
+    owned.push_back(make_obs({{"val", 1000}}));
+    set_ptrs(rt, owned);
+    rt.count = 50;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_GT(fd.estimated_outlier_rate, 0.0);
+}
+
+TEST(StatisticsComputerTest, Outlier_AllSimilar) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 50; ++i) {
+        owned.push_back(make_obs({{"val", 100 + (i % 3)}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 50;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_DOUBLE_EQ(fd.estimated_outlier_rate, 0.0);
+}
+
+TEST(StatisticsComputerTest, Outlier_TooFewObservations) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 10; ++i) {
+        owned.push_back(make_obs({{"val", i}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 10;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    // welford_n < 30, so outlier rate should be 0
+    EXPECT_DOUBLE_EQ(fd.estimated_outlier_rate, 0.0);
+}
+
+// --- Quality annotations: Sparse field detection tests ---
+
+TEST(StatisticsComputerTest, Sparse_LowPresenceFieldIsSparse) {
+    // 10 fields at 100% presence + 1 field at ~3% → that field is sparse
+    TypeRegistry reg;
+    RegisteredType rt;
+    std::vector<std::string> field_names;
+    for (int i = 0; i < 10; ++i) {
+        field_names.push_back("common_" + std::to_string(i));
+    }
+    field_names.push_back("rare_field");
+
+    std::vector<uint32_t> field_ids;
+    for (const auto& f : field_names) {
+        field_ids.push_back(g_intern.intern(f));
+    }
+    std::sort(field_ids.begin(), field_ids.end());
+    rt.field_union = field_ids;
+
+    // Build 100 observations: all have common_0..common_9, only 3 have rare_field
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 100; ++i) {
+        json obj;
+        for (int j = 0; j < 10; ++j) {
+            obj["common_" + std::to_string(j)] = "val";
+        }
+        if (i < 3) {
+            obj["rare_field"] = "rare";
+        }
+        owned.push_back(make_obs(obj));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 100;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    // rare_field has presence 0.03, median is 1.0, threshold is 0.3 → sparse
+    const auto& fd_rare = reg.at(0).field_descriptors.at(g_intern.find("rare_field"));
+    EXPECT_TRUE(fd_rare.is_sparse);
+
+    // common fields should NOT be sparse
+    const auto& fd_common = reg.at(0).field_descriptors.at(g_intern.find("common_0"));
+    EXPECT_FALSE(fd_common.is_sparse);
+}
+
+TEST(StatisticsComputerTest, Sparse_AllSimilarPresence_NoneMarked) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"a", "b", "c"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"a", 1}, {"b", 2}, {"c", 3}}),
+        make_obs({{"a", 1}, {"b", 2}, {"c", 3}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 2;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    for (const auto& [fid, fd] : reg.at(0).field_descriptors) {
+        EXPECT_FALSE(fd.is_sparse);
+    }
+}
+
+TEST(StatisticsComputerTest, Sparse_AllLowPresence_NoneMarked) {
+    // All fields have low presence → median < 0.5 → none marked sparse
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"x", "y", "z"}, g_intern);
+
+    // 10 objects total, each field present only 2 times → presence 0.2
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 10; ++i) {
+        json obj;
+        if (i < 2) obj["x"] = "val";
+        if (i >= 2 && i < 4) obj["y"] = "val";
+        if (i >= 4 && i < 6) obj["z"] = "val";
+        // Some objects may have no matching fields but we need at least one field per obs
+        if (obj.empty()) {
+            obj["x"] = nullptr;  // present but null
+        }
+        owned.push_back(make_obs(obj));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 10;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    for (const auto& [fid, fd] : reg.at(0).field_descriptors) {
+        EXPECT_FALSE(fd.is_sparse) << "No field should be sparse when median presence < 0.5";
+    }
+}
+
 TEST(StatisticsComputerTest, Percentiles_FloatValues) {
     TypeRegistry reg;
     RegisteredType rt;

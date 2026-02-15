@@ -814,6 +814,109 @@ TEST(EndToEndTest, FieldsFilter_OnlyNamedFields) {
     }
 }
 
+// --- Quality annotations tests ---
+
+TEST(EndToEndTest, QualityAnnotations_WithFlag) {
+    std::string output;
+    int rc = run_autoschema(
+        "--quality-annotations " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Should contain field_role for known identifier/timestamp fields
+    bool found_any_annotation = false;
+    for (const auto& type : actual["types"]) {
+        for (const auto& [fname, fdesc] : type["fields"].items()) {
+            if (fdesc.contains("field_role") ||
+                fdesc.contains("empty_string_rate") ||
+                fdesc.contains("estimated_outlier_rate") ||
+                fdesc.contains("is_sparse")) {
+                found_any_annotation = true;
+            }
+        }
+    }
+    EXPECT_TRUE(found_any_annotation) << "Should find at least one quality annotation with --quality-annotations";
+}
+
+TEST(EndToEndTest, QualityAnnotations_WithoutFlag) {
+    std::string output;
+    int rc = run_autoschema(
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Should NOT contain any quality annotation fields
+    for (const auto& type : actual["types"]) {
+        for (const auto& [fname, fdesc] : type["fields"].items()) {
+            EXPECT_FALSE(fdesc.contains("field_role"))
+                << "field_role should not appear without --quality-annotations flag in field: " << fname;
+            EXPECT_FALSE(fdesc.contains("empty_string_rate"))
+                << "empty_string_rate should not appear without flag in field: " << fname;
+            EXPECT_FALSE(fdesc.contains("estimated_outlier_rate"))
+                << "estimated_outlier_rate should not appear without flag in field: " << fname;
+            EXPECT_FALSE(fdesc.contains("is_sparse"))
+                << "is_sparse should not appear without flag in field: " << fname;
+        }
+    }
+}
+
+TEST(EndToEndTest, QualityAnnotations_JsonSchema) {
+    std::string output;
+    int rc = run_autoschema(
+        "--quality-annotations --output-format json-schema " +
+        std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // Quality annotations should appear as x-autoschema on properties
+    bool found_qa = false;
+    if (actual.contains("$defs")) {
+        for (const auto& [name, def] : actual["$defs"].items()) {
+            if (def.contains("properties")) {
+                for (const auto& [pname, prop] : def["properties"].items()) {
+                    if (prop.contains("x-autoschema")) {
+                        const auto& xa = prop["x-autoschema"];
+                        if (xa.contains("field_role") || xa.contains("empty_string_rate") ||
+                            xa.contains("estimated_outlier_rate") || xa.contains("is_sparse")) {
+                            found_qa = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    EXPECT_TRUE(found_qa) << "Should find quality annotations in x-autoschema property extensions";
+}
+
+TEST(EndToEndTest, QualityAnnotations_JsonSchema_WithoutFlag) {
+    std::string output;
+    int rc = run_autoschema(
+        "--output-format json-schema " + std::string(TEST_DATA_DIR) + "/design_doc_example.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // No per-property x-autoschema with quality fields should exist
+    if (actual.contains("$defs")) {
+        for (const auto& [name, def] : actual["$defs"].items()) {
+            if (def.contains("properties")) {
+                for (const auto& [pname, prop] : def["properties"].items()) {
+                    if (prop.contains("x-autoschema")) {
+                        const auto& xa = prop["x-autoschema"];
+                        EXPECT_FALSE(xa.contains("field_role"))
+                            << "field_role should not appear in x-autoschema without flag on property: " << pname;
+                        EXPECT_FALSE(xa.contains("is_sparse"))
+                            << "is_sparse should not appear in x-autoschema without flag on property: " << pname;
+                    }
+                }
+            }
+        }
+    }
+}
+
 TEST(EndToEndTest, CombinedFilters) {
     std::string output;
     int rc = run_autoschema(

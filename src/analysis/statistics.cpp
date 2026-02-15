@@ -4,6 +4,7 @@
 #include "analysis/string_format_detector.h"
 #include "analysis/cardinality_classifier.h"
 #include "analysis/numeric_format_detector.h"
+#include "analysis/field_role_detector.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <array>
@@ -24,6 +25,7 @@ int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable&
             for (uint32_t field_id : type.field_union) {
                 compute_field_stats(type, field_id, intern);
             }
+            detect_sparse_fields(type);
         }
         return 0;
     }
@@ -37,6 +39,7 @@ int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable&
             for (uint32_t field_id : type.field_union) {
                 compute_field_stats(type, field_id, intern);
             }
+            detect_sparse_fields(type);
         }));
     }
     for (auto& f : futures) {
@@ -64,6 +67,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     std::unordered_map<std::string, size_t> string_counts;
     size_t min_str_len = SIZE_MAX;
     size_t max_str_len = 0;
+    size_t empty_str_count = 0;
 
     // Number accumulators
     double nmin = std::numeric_limits<double>::infinity();
@@ -107,6 +111,7 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             string_count++;
             const std::string& s = ev_get_string(val);
             string_counts[s]++;
+            if (s.empty()) empty_str_count++;
             if (s.size() < min_str_len) min_str_len = s.size();
             if (s.size() > max_str_len) max_str_len = s.size();
         } else if (ev_is_number(val)) {
@@ -258,6 +263,12 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             fd.sample_values.push_back(it->first);
         }
         std::sort(fd.sample_values.begin(), fd.sample_values.end());
+
+        // Empty string rate
+        fd.empty_string_count = empty_str_count;
+        fd.empty_string_rate = string_count > 0
+            ? static_cast<double>(empty_str_count) / static_cast<double>(string_count)
+            : 0.0;
     }
 
     // Number stats (post-loop)
@@ -298,6 +309,19 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             fd.p50 = reservoir[n / 2];
             fd.p95 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.95))];
             fd.p99 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.99))];
+
+            // Outlier detection: fraction of reservoir values > 3 stddev from mean
+            if (welford_n >= 30 && fd.stddev > 0.0) {
+                size_t outlier_count = 0;
+                double threshold = 3.0 * fd.stddev;
+                for (double v : reservoir) {
+                    if (std::abs(v - welford_mean) > threshold) {
+                        outlier_count++;
+                    }
+                }
+                fd.estimated_outlier_rate = static_cast<double>(outlier_count) /
+                                            static_cast<double>(n);
+            }
         }
     }
 
@@ -395,7 +419,36 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.uniform_type.primitive_name = "integer";
     }
 
+    // Field role detection
+    {
+        std::string fname = intern.resolve(field_id);
+        fd.field_role = FieldRoleDetector::detect(fname, fd);
+    }
+
     type.field_descriptors[field_id] = std::move(fd);
+}
+
+void StatisticsComputer::detect_sparse_fields(RegisteredType& type) {
+    if (type.field_descriptors.size() < 2) return;
+
+    // Collect presences and compute median
+    std::vector<double> presences;
+    presences.reserve(type.field_descriptors.size());
+    for (const auto& [fid, fd] : type.field_descriptors) {
+        presences.push_back(fd.presence);
+    }
+    std::sort(presences.begin(), presences.end());
+    double median = presences[presences.size() / 2];
+
+    // Guard: only run when median >= 0.5 (skip when most fields have low presence)
+    if (median < 0.5) return;
+
+    double threshold = median * 0.3;
+    for (auto& [fid, fd] : type.field_descriptors) {
+        if (fd.presence < threshold) {
+            fd.is_sparse = true;
+        }
+    }
 }
 
 void StatisticsComputer::generate_signatures(TypeRegistry& registry,

@@ -86,6 +86,8 @@ int main(int argc, char* argv[]) {
     app.add_option("--min-records", config.min_records,
                    "Omit types with count below N")
         ->default_val(0);
+    app.add_flag("--quality-annotations", config.quality_annotations,
+                 "Include data quality annotations (field roles, empty string rate, outliers, sparsity)");
 
     autoschema::JsonSchemaConfig js_config;
     app.add_option("--json-schema-required-threshold", js_config.required_threshold,
@@ -264,6 +266,7 @@ int main(int argc, char* argv[]) {
     progress.start_phase("serialize");
     nlohmann::json output;
     if (config.output_format == "json-schema") {
+        js_config.quality_annotations = config.quality_annotations;
         autoschema::JsonSchemaSerializer js(intern_table, js_config);
         output = js.serialize(reg, total_records, input_format, out_filter);
         if (sampled && js_config.extensions) {
@@ -271,6 +274,7 @@ int main(int argc, char* argv[]) {
         }
     } else {
         autoschema::Serializer serializer(intern_table);
+        serializer.set_quality_annotations(config.quality_annotations);
         output = serializer.serialize(reg, total_records, input_format, out_filter);
         if (sampled) {
             output["meta"]["sampled"] = true;

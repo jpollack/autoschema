@@ -74,6 +74,13 @@ struct FieldDescriptor {
     bool has_number_stats = false;
     bool has_boolean_stats = false;
     bool has_array_stats = false;
+
+    // Quality annotations (always computed, serialized only with --quality-annotations)
+    std::string field_role;             // "identifier", "timestamp", or empty
+    size_t empty_string_count = 0;
+    double empty_string_rate = 0.0;     // fraction of string values that are ""
+    double estimated_outlier_rate = 0.0; // fraction of reservoir values > 3 stddev from mean
+    bool is_sparse = false;             // presence significantly below type median
 };
 
 } // namespace autoschema

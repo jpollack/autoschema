@@ -34,6 +34,7 @@ struct AnalysisConfig {
     std::string type_filter;             // --type-filter PREFIX
     std::vector<std::string> fields_filter;  // --fields f1,f2,...
     size_t min_records = 0;              // --min-records N
+    bool quality_annotations = false;    // --quality-annotations
 };
 
 } // namespace autoschema

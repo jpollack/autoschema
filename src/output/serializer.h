@@ -21,6 +21,8 @@ class Serializer {
 public:
     explicit Serializer(const StringInternTable& intern);
 
+    void set_quality_annotations(bool v) { quality_annotations_ = v; }
+
     // Serialize analysis results to the output JSON format.
     nlohmann::json serialize(const TypeRegistry& registry,
                              size_t total_records,
@@ -33,6 +35,7 @@ private:
                                               const std::map<size_t, size_t>& index_map);
     bool type_passes_filter(const RegisteredType& rt, const OutputFilter& filter) const;
     const StringInternTable& intern_;
+    bool quality_annotations_ = false;
 };
 
 } // namespace autoschema

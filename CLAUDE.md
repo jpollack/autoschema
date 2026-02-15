@@ -92,6 +92,7 @@ When executing implementation plans (superpowers:executing-plans), execute ALL t
 - `--type-filter PREFIX` — Only output types whose context path starts with PREFIX
 - `--fields f1,f2,...` — Only include named fields in output
 - `--min-records N` — Omit types with count below N
+- `--quality-annotations` — Include data quality annotations (field roles, empty string rate, outliers, sparsity)
 
 ## Key Documents
 
