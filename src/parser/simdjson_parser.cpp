@@ -257,9 +257,12 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
 
     simdjson::dom::parser parser;
     simdjson::dom::document_stream docs;
-    auto err = parser.parse_many(
-        simdjson::padded_string_view(content.data(), content.size(),
-                                      content.capacity())).get(docs);
+    // Use content.size() as min batch_size so NDJSON records larger than the
+    // 1MB default (simdjson::dom::DEFAULT_BATCH_SIZE) don't trigger CAPACITY.
+    // padded_string provides the zero-padded buffer simdjson requires.
+    size_t batch = std::max(content.size(), simdjson::dom::DEFAULT_BATCH_SIZE);
+    simdjson::padded_string padded(content.data(), content.size());
+    auto err = parser.parse_many(padded, batch).get(docs);
     if (err) {
         out_error = "simdjson NDJSON parse error: " + std::string(simdjson::error_message(err));
         return 1;
@@ -278,11 +281,6 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
         }
         if (sampler.is_active()) {
             if (!sampler.should_include()) {
-                // Check if we've hit the limit and can stop early
-                if (opts.sample_limit > 0 && sampler.included >= opts.sample_limit && opts.sample_rate == 0.0) {
-                    record_count++;
-                    break;
-                }
                 record_count++;
                 continue;
             }
