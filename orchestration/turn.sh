@@ -67,8 +67,9 @@ echo "==========================================="
 echo ""
 
 # Invoke Claude Code with the orchestration prompt.
+# Pin to non-host cores so builds/tests don't starve the desktop.
 # claude -p --allowedTools Edit,Write,Bash,Read,Glob,Grep,Task,Skill "$(cat orchestration/prompt.md)"
-claude -p --dangerously-skip-permissions "$(cat orchestration/prompt.md)"
+taskset -c 0,1,2,6,7,8 claude -p --dangerously-skip-permissions "$(cat orchestration/prompt.md)"
 
 echo ""
 echo "--- Turn complete ---"
