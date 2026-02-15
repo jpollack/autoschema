@@ -183,6 +183,9 @@ json Serializer::serialize_field(const FieldDescriptor& fd) const {
         if (!fd.num_cardinality.empty()) {
             field["num_cardinality"] = fd.num_cardinality;
         }
+        if (!fd.num_format.empty()) {
+            field["num_format"] = fd.num_format;
+        }
     }
 
     // Boolean stats
