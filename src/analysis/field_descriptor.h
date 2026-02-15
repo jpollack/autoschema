@@ -53,6 +53,10 @@ struct FieldDescriptor {
     double stddev = 0.0;             // population standard deviation (Welford's)
     std::string num_cardinality;     // "constant", "binary", "categorical", "continuous"
     std::string num_format;          // "epoch_seconds", "epoch_millis", "percentage_fraction", "percentage_whole", "port", or empty
+    double p50 = 0.0;               // 50th percentile (median), approximate
+    double p95 = 0.0;               // 95th percentile, approximate
+    double p99 = 0.0;               // 99th percentile, approximate
+    bool has_percentiles = false;    // true when enough observations for percentiles
 
     // Boolean stats (populated when has_boolean_stats)
     double true_rate = -1.0;     // -1.0 if not applicable

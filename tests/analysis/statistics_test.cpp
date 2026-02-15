@@ -1161,3 +1161,71 @@ TEST(StatisticsComputerTest, NumFormat_NoDetection_GenericIntegers) {
     const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("count"));
     EXPECT_TRUE(fd.num_format.empty());
 }
+
+// --- FR-3: Percentile tests ---
+
+TEST(StatisticsComputerTest, Percentiles_SortedInput) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 1; i <= 100; ++i) {
+        owned.push_back(make_obs({{"val", i}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 100;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_TRUE(fd.has_percentiles);
+    EXPECT_NEAR(fd.p50, 50.0, 2.0);
+    EXPECT_NEAR(fd.p95, 95.0, 3.0);
+    EXPECT_NEAR(fd.p99, 99.0, 2.0);
+}
+
+TEST(StatisticsComputerTest, Percentiles_SmallDataset) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"val"}, g_intern);
+    std::vector<ObjectObservation> owned = {
+        make_obs({{"val", 10}}),
+        make_obs({{"val", 20}}),
+        make_obs({{"val", 30}})
+    };
+    set_ptrs(rt, owned);
+    rt.count = 3;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("val"));
+    EXPECT_TRUE(fd.has_percentiles);
+    EXPECT_DOUBLE_EQ(fd.p50, 20.0);
+    EXPECT_DOUBLE_EQ(fd.p99, 30.0);
+}
+
+TEST(StatisticsComputerTest, Percentiles_FloatValues) {
+    TypeRegistry reg;
+    RegisteredType rt;
+    rt.field_union = autoschema::test::intern_fields({"score"}, g_intern);
+    std::vector<ObjectObservation> owned;
+    for (int i = 0; i < 1000; ++i) {
+        owned.push_back(make_obs({{"score", i * 0.1}}));
+    }
+    set_ptrs(rt, owned);
+    rt.count = 1000;
+    reg.add_type(std::move(rt));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("score"));
+    EXPECT_TRUE(fd.has_percentiles);
+    EXPECT_NEAR(fd.p50, 50.0, 1.0);
+    EXPECT_NEAR(fd.p95, 95.0, 1.0);
+    EXPECT_NEAR(fd.p99, 99.0, 1.0);
+}

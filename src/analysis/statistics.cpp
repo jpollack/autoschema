@@ -77,6 +77,11 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
     double welford_m2 = 0.0;
     size_t welford_n = 0;
 
+    // Reservoir sampling for percentiles
+    static constexpr size_t RESERVOIR_SIZE = 1000;
+    std::vector<double> reservoir;
+    reservoir.reserve(RESERVOIR_SIZE);
+
     // Boolean accumulator
     size_t true_count = 0;
 
@@ -117,6 +122,16 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             double delta2 = v - welford_mean;
             welford_m2 += delta * delta2;
             if (!std::isfinite(v) || std::floor(v) != v) all_int = false;
+            // Reservoir sampling (Algorithm R)
+            if (reservoir.size() < RESERVOIR_SIZE) {
+                reservoir.push_back(v);
+            } else {
+                size_t hash = static_cast<size_t>(number_count) * 2654435761ULL;
+                size_t j = hash % number_count;
+                if (j < RESERVOIR_SIZE) {
+                    reservoir[j] = v;
+                }
+            }
         } else if (ev_is_boolean(val)) {
             boolean_count++;
             if (ev_get_boolean(val)) true_count++;
@@ -274,6 +289,16 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.num_format = NumericFormatDetector::detect(
             fd.num_min, fd.num_max, fd.is_integer,
             number_count, field_name);
+
+        // Percentile computation from reservoir
+        if (!reservoir.empty()) {
+            std::sort(reservoir.begin(), reservoir.end());
+            size_t n = reservoir.size();
+            fd.has_percentiles = true;
+            fd.p50 = reservoir[n / 2];
+            fd.p95 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.95))];
+            fd.p99 = reservoir[std::min(n - 1, static_cast<size_t>(n * 0.99))];
+        }
     }
 
     // Boolean stats (post-loop)
