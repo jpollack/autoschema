@@ -1,0 +1,5 @@
+{"id":1,"payload":{"kind":"metric","name":"cpu","value":92.5}}
+{"id":2,"payload":{"kind":"metric","name":"mem","value":71.0}}
+{"id":3,"payload":{"kind":"metric","name":"disk","value":45.2}}
+{"id":4,"payload":{"kind":"event","name":"deploy","timestamp":"2026-01-15T10:00:00Z","source":"ci"}}
+{"id":5,"payload":{"kind":"event","name":"alert","timestamp":"2026-01-15T11:00:00Z","source":"monitor"}}

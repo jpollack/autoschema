@@ -68,11 +68,13 @@ TEST(TypeRegistryTest, FieldTypeRefs) {
     RegisteredType rt;
     rt.index = 0;
     rt.count = 5;
-    rt.field_type_refs[g_intern.intern("address")] = 1;
-    rt.field_type_refs[g_intern.intern("billing")] = 2;
+    rt.field_type_refs[g_intern.intern("address")] = {1};
+    rt.field_type_refs[g_intern.intern("billing")] = {2};
     reg.add_type(std::move(rt));
-    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("address")), 1u);
-    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("billing")), 2u);
+    ASSERT_EQ(reg.at(0).field_type_refs.at(g_intern.find("address")).size(), 1u);
+    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("address"))[0], 1u);
+    ASSERT_EQ(reg.at(0).field_type_refs.at(g_intern.find("billing")).size(), 1u);
+    EXPECT_EQ(reg.at(0).field_type_refs.at(g_intern.find("billing"))[0], 2u);
 }
 
 TEST(TypeRegistryTest, TypeWithDiscriminator) {

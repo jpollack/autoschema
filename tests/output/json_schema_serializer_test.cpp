@@ -1010,3 +1010,84 @@ TEST(JsonSchemaSerializerTest, NoDiscriminatorWhenDifferentFields) {
     // Different discriminator fields → no discriminator object
     EXPECT_FALSE(output.contains("discriminator"));
 }
+
+TEST(JsonSchemaSerializerTest, MultiTypeFieldRef_OneOfWithRefs) {
+    // A field with mixed_types pointing to multiple child types should produce oneOf with $refs
+    TypeRegistry reg;
+
+    // Type 0: root with "payload" field
+    RegisteredType rt_root = make_simple_type("root", {"payload"}, 5);
+    FieldDescriptor fd_payload;
+    fd_payload.presence = 1.0;
+    fd_payload.count = 5;
+    fd_payload.is_uniform_type = false;
+    TypeFrequency tf1;
+    tf1.type_ref.is_primitive = false;
+    tf1.type_ref.type_index = 1;
+    tf1.frequency = 0.6;
+    fd_payload.mixed_types.push_back(tf1);
+    TypeFrequency tf2;
+    tf2.type_ref.is_primitive = false;
+    tf2.type_ref.type_index = 2;
+    tf2.frequency = 0.4;
+    fd_payload.mixed_types.push_back(tf2);
+    rt_root.field_descriptors[g_intern.intern("payload")] = fd_payload;
+    reg.add_type(std::move(rt_root));
+
+    // Type 1: metric
+    RegisteredType rt_metric = make_simple_type("root.payload", {"kind", "value"}, 3);
+    rt_metric.discriminator = Discriminator{"kind", "metric"};
+    FieldDescriptor fd_metric;
+    fd_metric.presence = 1.0;
+    fd_metric.count = 3;
+    fd_metric.is_uniform_type = true;
+    fd_metric.uniform_type.is_primitive = true;
+    fd_metric.uniform_type.primitive_name = "string";
+    rt_metric.field_descriptors[g_intern.intern("kind")] = fd_metric;
+    rt_metric.field_descriptors[g_intern.intern("value")] = fd_metric;
+    reg.add_type(std::move(rt_metric));
+
+    // Type 2: event
+    RegisteredType rt_event = make_simple_type("root.payload", {"kind", "source"}, 2);
+    rt_event.discriminator = Discriminator{"kind", "event"};
+    FieldDescriptor fd_event;
+    fd_event.presence = 1.0;
+    fd_event.count = 2;
+    fd_event.is_uniform_type = true;
+    fd_event.uniform_type.is_primitive = true;
+    fd_event.uniform_type.primitive_name = "string";
+    rt_event.field_descriptors[g_intern.intern("kind")] = fd_event;
+    rt_event.field_descriptors[g_intern.intern("source")] = fd_event;
+    reg.add_type(std::move(rt_event));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    // payload property should have oneOf with $refs
+    auto& prop = output["$defs"]["root"]["properties"]["payload"];
+    ASSERT_TRUE(prop.contains("oneOf")) << "Multi-type field should use oneOf, got: " << prop.dump();
+    EXPECT_EQ(prop["oneOf"].size(), 2u);
+    EXPECT_TRUE(prop["oneOf"][0].contains("$ref"));
+    EXPECT_TRUE(prop["oneOf"][1].contains("$ref"));
+}
+
+TEST(JsonSchemaSerializerTest, BareObjectField_ProducesTypeObject) {
+    // A field typed "object" without a type ref should produce {"type": "object"}, not null
+    TypeRegistry reg;
+    RegisteredType rt = make_simple_type("root", {"metadata"}, 5);
+
+    FieldDescriptor fd;
+    fd.presence = 1.0;
+    fd.count = 5;
+    fd.is_uniform_type = true;
+    fd.uniform_type.is_primitive = true;
+    fd.uniform_type.primitive_name = "object";
+    rt.field_descriptors[g_intern.intern("metadata")] = fd;
+    reg.add_type(std::move(rt));
+
+    JsonSchemaSerializer js(g_intern);
+    json output = js.serialize(reg, 5, InputFormat::ndjson);
+
+    auto& prop = output["$defs"]["root"]["properties"]["metadata"];
+    EXPECT_EQ(prop["type"], "object") << "Bare object field should produce {\"type\": \"object\"}, got: " << prop.dump();
+}

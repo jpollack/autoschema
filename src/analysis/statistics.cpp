@@ -23,7 +23,7 @@ int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable&
         for (size_t i = 0; i < n; ++i) {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id, intern);
+                compute_field_stats(type, field_id, intern, registry);
             }
             detect_sparse_fields(type);
         }
@@ -37,7 +37,7 @@ int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable&
         futures.push_back(std::async(std::launch::async, [this, &registry, &intern, i]() {
             auto& type = registry.at_mut(i);
             for (uint32_t field_id : type.field_union) {
-                compute_field_stats(type, field_id, intern);
+                compute_field_stats(type, field_id, intern, registry);
             }
             detect_sparse_fields(type);
         }));
@@ -51,7 +51,8 @@ int StatisticsComputer::compute(TypeRegistry& registry, const StringInternTable&
 
 void StatisticsComputer::compute_field_stats(RegisteredType& type,
                                               uint32_t field_id,
-                                              const StringInternTable& intern) {
+                                              const StringInternTable& intern,
+                                              const TypeRegistry& registry) {
     FieldDescriptor fd;
 
     // --- Single-pass accumulators ---
@@ -186,9 +187,25 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.uniform_type.primitive_name = type_counts[0].first;
         if (type_counts[0].first == "object") {
             auto ref_it = type.field_type_refs.find(field_id);
-            if (ref_it != type.field_type_refs.end()) {
+            if (ref_it != type.field_type_refs.end() && ref_it->second.size() == 1) {
                 fd.uniform_type.is_primitive = false;
-                fd.uniform_type.type_index = ref_it->second;
+                fd.uniform_type.type_index = ref_it->second[0];
+            } else if (ref_it != type.field_type_refs.end() && ref_it->second.size() > 1) {
+                // Multi-type object field: emit mixed_types with count-based frequencies
+                fd.is_uniform_type = false;
+                size_t sum_counts = 0;
+                for (size_t tidx : ref_it->second) {
+                    sum_counts += registry.at(tidx).count;
+                }
+                for (size_t tidx : ref_it->second) {
+                    TypeFrequency tf;
+                    tf.type_ref.is_primitive = false;
+                    tf.type_ref.type_index = tidx;
+                    tf.frequency = sum_counts > 0
+                        ? static_cast<double>(registry.at(tidx).count) / static_cast<double>(sum_counts)
+                        : 0.0;
+                    fd.mixed_types.push_back(tf);
+                }
             }
         }
     } else if (type_counts.size() == 1 && null_count > 0) {
@@ -199,9 +216,35 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         tf.type_ref.primitive_name = type_counts[0].first;
         if (type_counts[0].first == "object") {
             auto ref_it = type.field_type_refs.find(field_id);
-            if (ref_it != type.field_type_refs.end()) {
+            if (ref_it != type.field_type_refs.end() && ref_it->second.size() == 1) {
                 tf.type_ref.is_primitive = false;
-                tf.type_ref.type_index = ref_it->second;
+                tf.type_ref.type_index = ref_it->second[0];
+            } else if (ref_it != type.field_type_refs.end() && ref_it->second.size() > 1) {
+                // Multi-type object + null: emit per-child-type entries plus null
+                size_t sum_counts = 0;
+                for (size_t tidx : ref_it->second) {
+                    sum_counts += registry.at(tidx).count;
+                }
+                for (size_t tidx : ref_it->second) {
+                    TypeFrequency child_tf;
+                    child_tf.type_ref.is_primitive = false;
+                    child_tf.type_ref.type_index = tidx;
+                    double child_share = sum_counts > 0
+                        ? static_cast<double>(registry.at(tidx).count) / static_cast<double>(sum_counts)
+                        : 0.0;
+                    child_tf.frequency = total_with_null > 0
+                        ? child_share * static_cast<double>(non_null) / static_cast<double>(total_with_null)
+                        : 0.0;
+                    fd.mixed_types.push_back(child_tf);
+                }
+                TypeFrequency tf_null;
+                tf_null.type_ref.is_primitive = true;
+                tf_null.type_ref.primitive_name = "null";
+                tf_null.frequency = total_with_null > 0
+                    ? static_cast<double>(null_count) / static_cast<double>(total_with_null)
+                    : 0.0;
+                fd.mixed_types.push_back(tf_null);
+                goto after_type_detection;
             }
         }
         tf.frequency = total_with_null > 0
@@ -220,6 +263,29 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
         fd.is_uniform_type = false;
         size_t total = non_null + null_count;
         for (const auto& [tname, tcount] : type_counts) {
+            if (tname == "object") {
+                auto ref_it = type.field_type_refs.find(field_id);
+                if (ref_it != type.field_type_refs.end() && !ref_it->second.empty()) {
+                    // Expand object count into per-child-type entries
+                    size_t sum_child_counts = 0;
+                    for (size_t tidx : ref_it->second) {
+                        sum_child_counts += registry.at(tidx).count;
+                    }
+                    for (size_t tidx : ref_it->second) {
+                        TypeFrequency tf;
+                        tf.type_ref.is_primitive = false;
+                        tf.type_ref.type_index = tidx;
+                        double child_share = sum_child_counts > 0
+                            ? static_cast<double>(registry.at(tidx).count) / static_cast<double>(sum_child_counts)
+                            : 0.0;
+                        tf.frequency = total > 0
+                            ? child_share * static_cast<double>(tcount) / static_cast<double>(total)
+                            : 0.0;
+                        fd.mixed_types.push_back(tf);
+                    }
+                    continue;
+                }
+            }
             TypeFrequency tf;
             tf.type_ref.is_primitive = true;
             tf.type_ref.primitive_name = tname;
@@ -229,6 +295,8 @@ void StatisticsComputer::compute_field_stats(RegisteredType& type,
             fd.mixed_types.push_back(tf);
         }
     }
+
+    after_type_detection:
 
     // String stats (post-loop)
     if (string_count > 0) {

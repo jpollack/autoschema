@@ -173,9 +173,7 @@ void Refiner::detect_structural_refs(const CollectionNode& node,
 
                 auto child_it = context_to_types.find(child.context().str());
                 if (child_it != context_to_types.end() && !child_it->second.empty()) {
-                    if (child_it->second.size() == 1) {
-                        rt.field_type_refs[field_id] = child_it->second[0];
-                    }
+                    rt.field_type_refs[field_id] = child_it->second;
                 }
 
                 if (child.has_element_child()) {

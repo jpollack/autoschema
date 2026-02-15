@@ -369,7 +369,7 @@ TEST(StatisticsComputerTest, ObjectFieldWithTypeRef) {
     };
     set_ptrs(parent, parent_owned);
     parent.count = 1;
-    parent.field_type_refs[g_intern.intern("address")] = 1;
+    parent.field_type_refs[g_intern.intern("address")] = {1};
     reg.add_type(std::move(parent));
 
     // Type 1: address
@@ -1491,4 +1491,107 @@ TEST(StatisticsComputerTest, Percentiles_FloatValues) {
     EXPECT_NEAR(fd.p50, 50.0, 1.0);
     EXPECT_NEAR(fd.p95, 95.0, 1.0);
     EXPECT_NEAR(fd.p99, 99.0, 1.0);
+}
+
+// --- Multi-type field ref tests ---
+
+TEST(StatisticsComputerTest, MultiTypeFieldRef_UniformObject) {
+    // A field that is always an object but maps to 2 child types.
+    // Should produce mixed_types with count-based frequencies.
+    TypeRegistry reg;
+
+    // Type 0: parent with "payload" field pointing to types 1 and 2
+    RegisteredType parent;
+    parent.field_union = autoschema::test::intern_fields({"id", "payload"}, g_intern);
+    std::vector<ObjectObservation> parent_owned = {
+        make_obs({{"id", 1}, {"payload", json::object({{"kind", "metric"}, {"value", 42}})}}),
+        make_obs({{"id", 2}, {"payload", json::object({{"kind", "metric"}, {"value", 99}})}}),
+        make_obs({{"id", 3}, {"payload", json::object({{"kind", "metric"}, {"value", 55}})}}),
+        make_obs({{"id", 4}, {"payload", json::object({{"kind", "event"}, {"source", "ci"}})}}),
+        make_obs({{"id", 5}, {"payload", json::object({{"kind", "event"}, {"source", "monitor"}})}})
+    };
+    set_ptrs(parent, parent_owned);
+    parent.count = 5;
+    parent.field_type_refs[g_intern.intern("payload")] = {1, 2};
+    reg.add_type(std::move(parent));
+
+    // Type 1: metric (3 records)
+    RegisteredType metric;
+    metric.field_union = autoschema::test::intern_fields({"kind", "value"}, g_intern);
+    metric.count = 3;
+    reg.add_type(std::move(metric));
+
+    // Type 2: event (2 records)
+    RegisteredType event_type;
+    event_type.field_union = autoschema::test::intern_fields({"kind", "source"}, g_intern);
+    event_type.count = 2;
+    reg.add_type(std::move(event_type));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("payload"));
+    // Multi-type field ref should produce mixed_types
+    EXPECT_FALSE(fd.is_uniform_type);
+    ASSERT_EQ(fd.mixed_types.size(), 2u);
+
+    // Frequencies should be count-based: 3/5 and 2/5
+    EXPECT_FALSE(fd.mixed_types[0].type_ref.is_primitive);
+    EXPECT_EQ(fd.mixed_types[0].type_ref.type_index, 1u);
+    EXPECT_NEAR(fd.mixed_types[0].frequency, 3.0 / 5.0, 0.001);
+
+    EXPECT_FALSE(fd.mixed_types[1].type_ref.is_primitive);
+    EXPECT_EQ(fd.mixed_types[1].type_ref.type_index, 2u);
+    EXPECT_NEAR(fd.mixed_types[1].frequency, 2.0 / 5.0, 0.001);
+
+    // Frequencies should sum to 1.0
+    double sum = 0.0;
+    for (const auto& tf : fd.mixed_types) sum += tf.frequency;
+    EXPECT_NEAR(sum, 1.0, 0.001);
+}
+
+TEST(StatisticsComputerTest, MultiTypeFieldRef_ObjectPlusNull) {
+    // A field that is sometimes object (with 2 child types) and sometimes null.
+    TypeRegistry reg;
+
+    RegisteredType parent;
+    parent.field_union = autoschema::test::intern_fields({"payload"}, g_intern);
+    std::vector<ObjectObservation> parent_owned = {
+        make_obs({{"payload", json::object({{"kind", "metric"}})}}),
+        make_obs({{"payload", json::object({{"kind", "metric"}})}}),
+        make_obs({{"payload", json::object({{"kind", "event"}})}}),
+        make_obs({{"payload", nullptr}})
+    };
+    set_ptrs(parent, parent_owned);
+    parent.count = 4;
+    parent.field_type_refs[g_intern.intern("payload")] = {1, 2};
+    reg.add_type(std::move(parent));
+
+    RegisteredType metric;
+    metric.count = 2;
+    metric.field_union = autoschema::test::intern_fields({"kind"}, g_intern);
+    reg.add_type(std::move(metric));
+
+    RegisteredType event_type;
+    event_type.count = 1;
+    event_type.field_union = autoschema::test::intern_fields({"kind"}, g_intern);
+    reg.add_type(std::move(event_type));
+
+    StatisticsComputer sc;
+    EXPECT_EQ(sc.compute(reg, g_intern), 0);
+
+    const auto& fd = reg.at(0).field_descriptors.at(g_intern.find("payload"));
+    EXPECT_FALSE(fd.is_uniform_type);
+    // Should have 3 entries: type 1, type 2, null
+    ASSERT_EQ(fd.mixed_types.size(), 3u);
+
+    // Last entry should be null
+    EXPECT_TRUE(fd.mixed_types.back().type_ref.is_primitive);
+    EXPECT_EQ(fd.mixed_types.back().type_ref.primitive_name, "null");
+    EXPECT_NEAR(fd.mixed_types.back().frequency, 0.25, 0.001);
+
+    // Total should sum to 1.0
+    double sum = 0.0;
+    for (const auto& tf : fd.mixed_types) sum += tf.frequency;
+    EXPECT_NEAR(sum, 1.0, 0.001);
 }

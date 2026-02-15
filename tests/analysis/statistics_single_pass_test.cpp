@@ -45,7 +45,7 @@ TEST(StatisticsSinglePassTest, AllFieldTypes_IdenticalOutput) {
     // Type 1: complex parent type with every field type
     RegisteredType rt;
     rt.field_union = autoschema::test::intern_fields({"name", "score", "active", "tags", "address", "maybe_null", "mixed"}, g_intern);
-    rt.field_type_refs[g_intern.intern("address")] = 0;  // object ref to type 0 (child)
+    rt.field_type_refs[g_intern.intern("address")] = {0};  // object ref to type 0 (child)
     rt.array_element_type_refs[g_intern.intern("tags")] = {};  // no element type refs (string array)
 
     std::vector<ObjectObservation> owned;

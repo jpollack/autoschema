@@ -93,6 +93,8 @@ json JsonSchemaSerializer::primitive_to_schema(const std::string& type_name_str,
         schema["type"] = "boolean";
     } else if (type_name_str == "null") {
         schema["type"] = "null";
+    } else if (type_name_str == "object") {
+        schema["type"] = "object";
     } else if (type_name_str == "array") {
         schema["type"] = "array";
         if (fd.has_array_stats) {

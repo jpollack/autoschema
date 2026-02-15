@@ -32,7 +32,8 @@ public:
 
 private:
     void compute_field_stats(RegisteredType& type, uint32_t field_id,
-                             const StringInternTable& intern);
+                             const StringInternTable& intern,
+                             const TypeRegistry& registry);
     static void detect_sparse_fields(RegisteredType& type);
 
     size_t sample_count_ = 10;

@@ -232,7 +232,8 @@ TEST(RefinerTest, StructuralRelationship_FieldPointsToType) {
     // The root type should have a field_type_ref mapping "address" -> addr_idx
     auto it = refiner.registry().at(root_idx).field_type_refs.find(g_intern.find("address"));
     ASSERT_NE(it, refiner.registry().at(root_idx).field_type_refs.end());
-    EXPECT_EQ(it->second, addr_idx);
+    ASSERT_EQ(it->second.size(), 1u);
+    EXPECT_EQ(it->second[0], addr_idx);
 }
 
 TEST(RefinerTest, StructuralRelationship_ArrayOfObjects) {
@@ -587,4 +588,44 @@ TEST(RefinerTest, OrderIndependence_ShuffledInput) {
         EXPECT_EQ(refiner.registry().at(0).count, 3u)
             << "permutation " << p;
     }
+}
+
+TEST(RefinerTest, PolymorphicNestedObject_MultiTypeFieldRef) {
+    // Nested object field that clusters into 2+ child types should produce
+    // field_type_refs with multiple entries (not silently dropped).
+    std::vector<json> records = {
+        json::parse(R"({"id":1,"payload":{"kind":"metric","name":"cpu","value":92.5}})"),
+        json::parse(R"({"id":2,"payload":{"kind":"metric","name":"mem","value":71.0}})"),
+        json::parse(R"({"id":3,"payload":{"kind":"metric","name":"disk","value":45.2}})"),
+        json::parse(R"({"id":4,"payload":{"kind":"event","name":"deploy","timestamp":"2026-01-15T10:00:00Z","source":"ci"}})"),
+        json::parse(R"({"id":5,"payload":{"kind":"event","name":"alert","timestamp":"2026-01-15T11:00:00Z","source":"monitor"}})")
+    };
+
+    Collector collector(g_intern);
+    collector.collect(records);
+
+    VariantDetector vd(g_intern);
+    auto node_variants = vd.detect_all(collector.root());
+
+    Refiner refiner(g_intern);
+    int result = refiner.refine(node_variants, collector.root());
+    EXPECT_EQ(result, 0);
+
+    // Find the root type
+    size_t root_idx = SIZE_MAX;
+    for (size_t i = 0; i < refiner.registry().size(); ++i) {
+        for (const auto& ctx : refiner.registry().at(i).contexts) {
+            if (ctx.str() == "root") { root_idx = i; break; }
+        }
+        if (root_idx != SIZE_MAX) break;
+    }
+    ASSERT_NE(root_idx, SIZE_MAX);
+
+    // The root type should have field_type_refs for "payload"
+    auto ref_it = refiner.registry().at(root_idx).field_type_refs.find(g_intern.find("payload"));
+    ASSERT_NE(ref_it, refiner.registry().at(root_idx).field_type_refs.end())
+        << "payload field should have type refs (not silently dropped)";
+    // Should have 2+ child types (metric vs event)
+    EXPECT_GE(ref_it->second.size(), 2u)
+        << "Polymorphic payload should map to 2+ child types, got " << ref_it->second.size();
 }

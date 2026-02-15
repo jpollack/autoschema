@@ -22,7 +22,7 @@ struct RegisteredType {
     std::vector<const ObjectObservation*> object_ptrs;  // pointers into collector's data (for stats in Pass 4)
 
     // Field-to-child-type mappings keyed by interned field ID.
-    std::unordered_map<uint32_t, size_t> field_type_refs;
+    std::unordered_map<uint32_t, std::vector<size_t>> field_type_refs;
 
     // Array-element-to-child-type mappings keyed by interned field ID.
     std::unordered_map<uint32_t, std::vector<size_t>> array_element_type_refs;

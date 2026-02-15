@@ -931,3 +931,116 @@ TEST(EndToEndTest, CombinedFilters) {
         }
     }
 }
+
+// --- Polymorphic field tests (multi-type nested objects) ---
+
+TEST(EndToEndTest, AllObjectFieldsResolveToTypeRefs) {
+    // Invariant: every field typed "object" must resolve to type index(es).
+    // This catches silent drops of multi-type refs and bare "object" fallbacks.
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/polymorphic_field.ndjson", output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    for (const auto& type : actual["types"]) {
+        for (const auto& [fname, fdesc] : type["fields"].items()) {
+            if (fdesc.contains("type") && fdesc["type"].is_string() && fdesc["type"] == "object") {
+                ADD_FAILURE() << "Field '" << fname << "' has bare string \"object\" type. "
+                              << "Object fields should resolve to numeric type index(es).";
+            }
+            if (fdesc.contains("types")) {
+                for (const auto& tf : fdesc["types"]) {
+                    if (tf.contains("type") && tf["type"].is_string() && tf["type"] == "object") {
+                        ADD_FAILURE() << "Field '" << fname << "' has bare string \"object\" in types array. "
+                                      << "Object entries should resolve to numeric type index(es).";
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(EndToEndTest, PolymorphicField_PayloadHasMultipleTypes) {
+    // The polymorphic_field.ndjson fixture has a "payload" field that should cluster
+    // into 2+ child types (metric vs event). The output should show "types" array
+    // with numeric type indices, not bare "type": "object".
+    std::string output;
+    int rc = run_autoschema(std::string(TEST_DATA_DIR) + "/polymorphic_field.ndjson", output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    EXPECT_EQ(actual["meta"]["total_records"], 5);
+
+    // Find the root type (contains "id" and "payload" fields)
+    bool found_payload = false;
+    for (const auto& type : actual["types"]) {
+        if (!type["fields"].contains("payload")) continue;
+        found_payload = true;
+        const auto& payload = type["fields"]["payload"];
+
+        // payload should have "types" array (multi-type), not bare "type"
+        ASSERT_TRUE(payload.contains("types"))
+            << "payload should have 'types' array for multi-type field, got: " << payload.dump();
+        ASSERT_GE(payload["types"].size(), 2u)
+            << "payload should have 2+ type entries, got: " << payload["types"].dump();
+
+        // Each entry should have numeric "type" and "frequency"
+        for (const auto& tf : payload["types"]) {
+            ASSERT_TRUE(tf.contains("type")) << "Missing 'type' in types entry";
+            EXPECT_TRUE(tf["type"].is_number())
+                << "Type should be numeric index, got: " << tf["type"].dump();
+            ASSERT_TRUE(tf.contains("frequency")) << "Missing 'frequency' in types entry";
+            EXPECT_GT(tf["frequency"].get<double>(), 0.0);
+        }
+        break;
+    }
+    EXPECT_TRUE(found_payload) << "Should find a type with payload field";
+
+    // Verify child types exist with correct discriminator
+    bool found_metric = false, found_event = false;
+    for (const auto& type : actual["types"]) {
+        if (type.contains("discriminator") && !type["discriminator"].is_null()) {
+            if (type["discriminator"]["value"] == "metric") found_metric = true;
+            if (type["discriminator"]["value"] == "event") found_event = true;
+        }
+    }
+    EXPECT_TRUE(found_metric) << "Should find a 'metric' child type";
+    EXPECT_TRUE(found_event) << "Should find an 'event' child type";
+}
+
+TEST(EndToEndTest, PolymorphicField_JsonSchema_OneOfRefs) {
+    // JSON Schema output for polymorphic_field.ndjson should produce oneOf with $refs
+    // for the payload property.
+    std::string output;
+    int rc = run_autoschema(
+        "--output-format json-schema " + std::string(TEST_DATA_DIR) + "/polymorphic_field.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+
+    ASSERT_TRUE(actual.contains("$defs"));
+
+    // Find the root type definition that contains a "payload" property
+    bool found_payload = false;
+    for (const auto& [name, def] : actual["$defs"].items()) {
+        if (!def.contains("properties") || !def["properties"].contains("payload")) continue;
+        found_payload = true;
+        const auto& payload_prop = def["properties"]["payload"];
+
+        // Should use oneOf with $refs (not bare {"type": "object"} or null)
+        ASSERT_TRUE(payload_prop.contains("oneOf"))
+            << "payload should use oneOf for polymorphic field, got: " << payload_prop.dump();
+        EXPECT_GE(payload_prop["oneOf"].size(), 2u);
+
+        // Each entry should be a $ref
+        for (const auto& entry : payload_prop["oneOf"]) {
+            EXPECT_TRUE(entry.contains("$ref"))
+                << "Each oneOf entry should be a $ref, got: " << entry.dump();
+        }
+        break;
+    }
+    EXPECT_TRUE(found_payload) << "Should find a type definition with payload property";
+}
