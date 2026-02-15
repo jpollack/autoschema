@@ -27,6 +27,8 @@ struct AnalysisConfig {
     size_t max_string_length = 0;  // 0 = unlimited
     std::string output_format = "autoschema";
     std::string output_file;             // empty = stdout
+    size_t sample_limit = 0;             // 0 = no limit (--sample N)
+    double sample_rate = 0.0;            // 0.0 = no sampling (--sample-rate R, 0.0-1.0)
 };
 
 } // namespace autoschema

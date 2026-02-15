@@ -7,8 +7,31 @@
 #include "analysis/extracted_value.h"
 #include <simdjson.h>
 #include <algorithm>
+#include <random>
 
 namespace autoschema {
+
+// Sampling helper: returns true if record should be included.
+struct RecordSampler {
+    size_t sample_limit = 0;
+    double sample_rate = 0.0;
+    std::minstd_rand rng{42};  // deterministic seed
+    size_t included = 0;
+
+    bool is_active() const { return sample_limit > 0 || sample_rate > 0.0; }
+
+    bool should_include() {
+        if (sample_limit > 0 && included >= sample_limit) return false;
+        if (sample_rate > 0.0) {
+            std::uniform_real_distribution<double> dist(0.0, 1.0);
+            if (dist(rng) > sample_rate) return false;
+            // Re-check limit after rate pass
+            if (sample_limit > 0 && included >= sample_limit) return false;
+        }
+        ++included;
+        return true;
+    }
+};
 
 static void walk_simdjson_element(simdjson::dom::element value,
                                    CollectionNode& node,
@@ -150,7 +173,7 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
                                   StringInternTable& intern,
                                   SimdjsonParseResult& out_result,
                                   std::string& out_error,
-                                  size_t max_string_length) {
+                                  const ParseOptions& opts) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -167,6 +190,7 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
 
     size_t max_depth = collector.max_depth();
     size_t record_count = 0;
+    RecordSampler sampler{opts.sample_limit, opts.sample_rate};
     for (auto doc_result : docs) {
         simdjson::dom::element doc;
         auto doc_err = doc_result.get(doc);
@@ -175,7 +199,19 @@ static int parse_ndjson_simdjson(std::string& content, Collector& collector,
                         ": " + std::string(simdjson::error_message(doc_err));
             return 1;
         }
-        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
+        if (sampler.is_active()) {
+            if (!sampler.should_include()) {
+                // Check if we've hit the limit and can stop early
+                if (opts.sample_limit > 0 && sampler.included >= opts.sample_limit && opts.sample_rate == 0.0) {
+                    record_count++;
+                    break;
+                }
+                record_count++;
+                continue;
+            }
+            out_result.sampled = true;
+        }
+        walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
         record_count++;
     }
 
@@ -188,7 +224,7 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
                                       StringInternTable& intern,
                                       SimdjsonParseResult& out_result,
                                       std::string& out_error,
-                                      size_t max_string_length) {
+                                      const ParseOptions& opts) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -212,8 +248,20 @@ static int parse_json_array_simdjson(std::string& content, Collector& collector,
 
     size_t max_depth = collector.max_depth();
     size_t record_count = 0;
+    RecordSampler sampler{opts.sample_limit, opts.sample_rate};
     for (auto elem : arr) {
-        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
+        if (sampler.is_active()) {
+            if (!sampler.should_include()) {
+                if (opts.sample_limit > 0 && sampler.included >= opts.sample_limit && opts.sample_rate == 0.0) {
+                    record_count++;
+                    break;
+                }
+                record_count++;
+                continue;
+            }
+            out_result.sampled = true;
+        }
+        walk_simdjson_element(elem, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
         record_count++;
     }
 
@@ -226,7 +274,7 @@ static int parse_single_simdjson(std::string& content, Collector& collector,
                                   StringInternTable& intern,
                                   SimdjsonParseResult& out_result,
                                   std::string& out_error,
-                                  size_t max_string_length) {
+                                  const ParseOptions& opts) {
     if (content.capacity() < content.size() + simdjson::SIMDJSON_PADDING) {
         content.reserve(content.size() + simdjson::SIMDJSON_PADDING);
     }
@@ -242,7 +290,7 @@ static int parse_single_simdjson(std::string& content, Collector& collector,
     }
 
     size_t max_depth = collector.max_depth();
-    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, max_string_length);
+    walk_simdjson_element(doc, collector.root_mut(), intern, "", 0, max_depth, opts.max_string_length);
 
     out_result.record_count = 1;
     out_result.format = InputFormat::single_object;
@@ -254,9 +302,8 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
                                                 StringInternTable& /*intern*/,
                                                 SimdjsonParseResult& out_result,
                                                 std::string& out_error,
-                                                size_t max_string_length,
-                                                bool finalize) {
-    collector.set_max_string_length(max_string_length);
+                                                const ParseOptions& opts) {
+    collector.set_max_string_length(opts.max_string_length);
     ParseResult parse_result;
     int rc = parse_json(content, parse_result, out_error);
     if (rc != 0) return rc;
@@ -269,13 +316,28 @@ static int nlohmann_fallback_parse_and_collect(std::string& content,
         return 0;
     }
 
-    rc = collector.collect(parse_result.records, finalize);
+    // Apply sampling to nlohmann fallback path
+    if (opts.sample_limit > 0 || opts.sample_rate > 0.0) {
+        RecordSampler sampler{opts.sample_limit, opts.sample_rate};
+        std::vector<nlohmann::json> sampled;
+        for (auto& rec : parse_result.records) {
+            if (sampler.should_include()) {
+                sampled.push_back(std::move(rec));
+            }
+        }
+        out_result.sampled = true;
+        out_result.record_count = parse_result.records.size();
+        rc = collector.collect(sampled, opts.finalize);
+    } else {
+        out_result.record_count = parse_result.records.size();
+        rc = collector.collect(parse_result.records, opts.finalize);
+    }
+
     if (rc != 0) {
         out_error = "Collection failed during lenient fallback";
         return 1;
     }
 
-    out_result.record_count = parse_result.records.size();
     return 0;
 }
 
@@ -284,8 +346,7 @@ int simdjson_parse_and_collect(std::string& content,
                                 StringInternTable& intern_table,
                                 SimdjsonParseResult& out_result,
                                 std::string& out_error,
-                                size_t max_string_length,
-                                bool finalize) {
+                                const ParseOptions& opts) {
     // Strip BOM
     if (strip_bom(content)) {
         out_result.warnings.push_back("Stripped UTF-8 BOM from input");
@@ -307,13 +368,13 @@ int simdjson_parse_and_collect(std::string& content,
     std::string simdjson_error;
     switch (format) {
     case InputFormat::ndjson:
-        rc = parse_ndjson_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
+        rc = parse_ndjson_simdjson(content, collector, intern_table, out_result, simdjson_error, opts);
         break;
     case InputFormat::json_array:
-        rc = parse_json_array_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
+        rc = parse_json_array_simdjson(content, collector, intern_table, out_result, simdjson_error, opts);
         break;
     case InputFormat::single_object:
-        rc = parse_single_simdjson(content, collector, intern_table, out_result, simdjson_error, max_string_length);
+        rc = parse_single_simdjson(content, collector, intern_table, out_result, simdjson_error, opts);
         break;
     case InputFormat::empty:
     case InputFormat::multi_file:
@@ -322,7 +383,7 @@ int simdjson_parse_and_collect(std::string& content,
 
     if (rc == 0) {
         // simdjson succeeded — compute absent counts (unless caller defers)
-        if (finalize) collector.finalize();
+        if (opts.finalize) collector.finalize();
         return 0;
     }
 
@@ -335,7 +396,7 @@ int simdjson_parse_and_collect(std::string& content,
         out_error = simdjson_error;
         return 1;
     }
-    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error, max_string_length, finalize);
+    rc = nlohmann_fallback_parse_and_collect(content, collector, intern_table, out_result, out_error, opts);
     return rc;
 }
 

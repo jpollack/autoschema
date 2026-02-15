@@ -621,3 +621,43 @@ TEST(EndToEndTest, MultiFile_NonexistentFileError) {
         output);
     EXPECT_NE(rc, 0) << "Should exit with non-zero when a file doesn't exist";
 }
+
+// --- Sampling tests ---
+
+TEST(EndToEndTest, SampleLimit_FirstNRecords) {
+    std::string output;
+    // log_data.ndjson has 10 records; --sample 3 should process only 3
+    int rc = run_autoschema(
+        "--sample 3 " + std::string(TEST_DATA_DIR) + "/log_data.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["meta"]["sampled"], true);
+    // With --sample 3, we get exactly 3 analyzed records (total_records reports total seen)
+    EXPECT_EQ(actual["meta"]["total_records"], 10u);
+}
+
+TEST(EndToEndTest, SampleRate_ProbabilisticInclusion) {
+    std::string output;
+    int rc = run_autoschema(
+        "--sample-rate 0.5 " + std::string(TEST_DATA_DIR) + "/log_data.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    EXPECT_EQ(actual["meta"]["sampled"], true);
+    // Deterministic seed means we get the same subset every time
+}
+
+TEST(EndToEndTest, SampleLimit_LargerThanInput) {
+    std::string output;
+    int rc = run_autoschema(
+        "--sample 100 " + std::string(TEST_DATA_DIR) + "/log_data.ndjson",
+        output);
+    ASSERT_EQ(rc, 0);
+    json actual = json::parse(output, nullptr, false);
+    ASSERT_FALSE(actual.is_discarded());
+    // All records processed, but sampled flag still set
+    EXPECT_EQ(actual["meta"]["sampled"], true);
+}

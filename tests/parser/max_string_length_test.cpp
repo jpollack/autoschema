@@ -17,7 +17,9 @@ TEST(MaxStringLengthTest, SimdjsonTruncatesLongStrings) {
     SimdjsonParseResult result;
     std::string error;
 
-    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, 10);
+    ParseOptions opts;
+    opts.max_string_length = 10;
+    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, opts);
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(result.record_count, 1u);
 
@@ -41,7 +43,7 @@ TEST(MaxStringLengthTest, SimdjsonNoTruncationWhenZero) {
     SimdjsonParseResult result;
     std::string error;
 
-    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, 0);
+    int rc = simdjson_parse_and_collect(content, collector, intern, result, error);
     EXPECT_EQ(rc, 0);
 
     const auto& obs = collector.root().objects()[0];
@@ -60,7 +62,9 @@ TEST(MaxStringLengthTest, SimdjsonShortStringsUnchanged) {
     SimdjsonParseResult result;
     std::string error;
 
-    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, 10);
+    ParseOptions opts;
+    opts.max_string_length = 10;
+    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, opts);
     EXPECT_EQ(rc, 0);
 
     const auto& obs = collector.root().objects()[0];
@@ -81,7 +85,9 @@ TEST(MaxStringLengthTest, NlohmannFallbackTruncatesLongStrings) {
     SimdjsonParseResult result;
     std::string error;
 
-    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, 10);
+    ParseOptions opts;
+    opts.max_string_length = 10;
+    int rc = simdjson_parse_and_collect(content, collector, intern, result, error, opts);
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(result.record_count, 1u);
 
