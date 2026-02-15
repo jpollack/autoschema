@@ -33,7 +33,7 @@ Tests: `./build/tests/autoschema_tests`
 
 ## Architecture
 
-Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async. NumericFormatDetector for epoch/percentage/port semantic range detection. Reservoir sampling (size 1000) for approximate percentiles (p50/p95/p99).
+Four-pass analysis pipeline: Collect → Cluster → Refine → Profile. C++20, no exceptions. simdjson for fast input parsing with nlohmann/json lenient fallback. String interning (uint32_t IDs) for all field names. Bit-vector Jaccard for clustering. Parallel per-type statistics via std::async. NumericFormatDetector for epoch/percentage/port semantic range detection. Reservoir sampling (size 1000) for approximate percentiles (p50/p95/p99). Multi-file input combines multiple files into a single analysis. JSON-in-string recursion parses embedded JSON into $json child nodes.
 
 ## Code Conventions
 
@@ -80,11 +80,18 @@ When executing implementation plans (superpowers:executing-plans), execute ALL t
 - `-o, --output FILE` — Write schema output to file instead of stdout
 - `--timing` — Print per-phase timing to stderr
 - `--compact` — Minified JSON output
+- `-q, --quiet` — Suppress progress output on stderr
 - `--output-format {autoschema,json-schema}` — Output format selection
 - `--max-string-length N` — Truncate string values during collection
 - `--max-string-values N` — Limit stored unique string values per field
 - `--min-distinctness N` — Discriminator minimum distinctness threshold
 - `--max-cardinality N` — Discriminator maximum cardinality threshold
+- `--sample N` — Analyze only the first N records
+- `--sample-rate R` — Probabilistic sampling rate (0.0-1.0, deterministic seed)
+- `--recurse-json-strings` — Parse JSON embedded in string values into $json child nodes
+- `--type-filter PREFIX` — Only output types whose context path starts with PREFIX
+- `--fields f1,f2,...` — Only include named fields in output
+- `--min-records N` — Omit types with count below N
 
 ## Key Documents
 
