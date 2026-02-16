@@ -2,10 +2,22 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
+#include <sys/stat.h>
 
 namespace autoschema {
 
 int read_file(const std::string& path, std::string& out_content, std::string& out_error) {
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0) {
+        out_error = "Cannot stat file: " + path;
+        out_content.clear();
+        return 1;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        out_error = "Not a regular file: " + path;
+        out_content.clear();
+        return 1;
+    }
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         out_error = "Cannot open file: " + path;

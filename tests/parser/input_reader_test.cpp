@@ -81,3 +81,12 @@ TEST(InputReaderTest, ReadBomFile) {
     EXPECT_TRUE(had_bom);
     EXPECT_NE(content.find("Alice"), std::string::npos);
 }
+
+TEST(InputReaderTest, ReadDirectoryFails) {
+    std::string content, error;
+    // test_data/ is a directory, not a regular file
+    int rc = autoschema::read_file(kTestDataDir, content, error);
+    EXPECT_NE(rc, 0);
+    EXPECT_FALSE(error.empty());
+    EXPECT_NE(error.find("Not a regular file"), std::string::npos);
+}
