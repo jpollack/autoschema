@@ -203,4 +203,4 @@ autoschema runs a four-pass analysis pipeline:
 
 ## License
 
-MIT
+"talk to me"
